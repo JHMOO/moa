@@ -12,12 +12,12 @@ interface RoutineRowProps {
   isFirst: boolean;
   onToggle: () => void;
   onEdit: () => void;
-  /** 순서 편집 모드 — 체크 대신 위/아래 이동 버튼을 보여 준다 */
+  /** 순서 편집 모드 — 체크 대신 드래그 핸들(≡)을 보여 준다 */
   editing?: boolean;
-  canMoveUp?: boolean;
-  canMoveDown?: boolean;
-  onMoveUp?: () => void;
-  onMoveDown?: () => void;
+  /** 순서 편집에서 지금 손가락으로 끌고 있는 줄인지 (살짝 떠 보이게) */
+  dragging?: boolean;
+  /** 드래그 핸들에 붙는 팬 제스처 (편집 모드에서만) */
+  dragHandlers?: Record<string, unknown>;
 }
 
 /**
@@ -25,7 +25,7 @@ interface RoutineRowProps {
  * 카드·배경 없이 1px 헤어라인만으로 나눈다. 높이 56pt로 한 화면에 넉넉히 들어간다.
  * - 행 아무 곳이나 누르면 완료/해제
  * - 길게 누르면 수정·삭제 시트
- * - 순서 편집 모드에서는 오른쪽의 ↑ / ↓ 버튼으로만 움직인다 (실수로 체크되지 않게).
+ * - 순서 편집 모드에서는 오른쪽 ≡ 핸들을 잡아 위아래로 끌어 순서를 바꾼다 (실수로 체크되지 않게).
  */
 export function RoutineRow({
   routine,
@@ -35,27 +35,13 @@ export function RoutineRow({
   onToggle,
   onEdit,
   editing = false,
-  canMoveUp = false,
-  canMoveDown = false,
-  onMoveUp,
-  onMoveDown,
+  dragging = false,
+  dragHandlers,
 }: RoutineRowProps) {
   const { colors } = useTheme();
 
-  return (
-    <Pressable
-      onPress={editing ? undefined : onToggle}
-      onLongPress={editing ? undefined : onEdit}
-      delayLongPress={320}
-      disabled={editing}
-      accessibilityRole={editing ? 'text' : 'checkbox'}
-      accessibilityState={editing ? undefined : { checked: completed }}
-      accessibilityLabel={routine.title}
-      accessibilityHint={
-        editing ? '오른쪽 버튼으로 순서를 바꿉니다.' : '두 번 탭하면 완료를 켜거나 끕니다. 길게 누르면 수정합니다.'
-      }
-      style={({ pressed }) => [styles.row, { opacity: pressed && !editing ? 0.5 : 1 }]}
-    >
+  const content = (
+    <>
       {!isFirst ? (
         <View style={[styles.separator, { backgroundColor: colors.separator }]} />
       ) : null}
@@ -72,45 +58,66 @@ export function RoutineRow({
       </Text>
 
       {editing ? (
-        <View style={styles.moveButtons}>
-          <Pressable
-            onPress={onMoveUp}
-            disabled={!canMoveUp}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={`${routine.title} 위로 이동`}
-            accessibilityState={{ disabled: !canMoveUp }}
-            style={({ pressed }) => [
-              styles.moveButton,
-              {
-                backgroundColor: colors.fill,
-                opacity: !canMoveUp ? 0.28 : pressed ? 0.55 : 1,
-              },
-            ]}
+        <View
+          {...dragHandlers}
+          accessibilityRole="adjustable"
+          accessibilityLabel={`${routine.title} 순서 바꾸기`}
+          accessibilityHint="잡고 위아래로 끌어 순서를 바꿉니다."
+          style={[
+            styles.handle,
+            {
+              backgroundColor: dragging ? colors.label : colors.fill,
+              opacity: dragging ? 1 : 0.9,
+            },
+          ]}
+        >
+          <Text
+            style={[styles.handleGlyph, { color: dragging ? colors.background : colors.tertiaryLabel }]}
           >
-            <Text style={[styles.moveGlyph, { color: colors.label }]}>↑</Text>
-          </Pressable>
-          <Pressable
-            onPress={onMoveDown}
-            disabled={!canMoveDown}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={`${routine.title} 아래로 이동`}
-            accessibilityState={{ disabled: !canMoveDown }}
-            style={({ pressed }) => [
-              styles.moveButton,
-              {
-                backgroundColor: colors.fill,
-                opacity: !canMoveDown ? 0.28 : pressed ? 0.55 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.moveGlyph, { color: colors.label }]}>↓</Text>
-          </Pressable>
+            ≡
+          </Text>
         </View>
       ) : (
         <CheckCircle completed={completed} color={color} size={26} />
       )}
+    </>
+  );
+
+  // 편집 중에는 누름 동작이 없어야 핸들 드래그가 매끄럽다 — Pressable 대신 View 로 그린다.
+  if (editing) {
+    return (
+      <View
+        style={[
+          styles.row,
+          dragging && {
+            backgroundColor: colors.surface,
+            borderRadius: 14,
+            shadowColor: '#000000',
+            shadowOpacity: 0.18,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 8,
+            transform: [{ scale: 1.015 }],
+          },
+        ]}
+      >
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      onPress={onToggle}
+      onLongPress={onEdit}
+      delayLongPress={320}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: completed }}
+      accessibilityLabel={routine.title}
+      accessibilityHint="두 번 탭하면 완료를 켜거나 끕니다. 길게 누르면 수정합니다."
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.5 : 1 }]}
+    >
+      {content}
     </Pressable>
   );
 }
@@ -140,20 +147,16 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     letterSpacing: -0.3,
   },
-  moveButtons: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  moveButton: {
-    width: 34,
+  handle: {
+    width: 44,
     height: 34,
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  moveGlyph: {
-    fontSize: 16,
-    fontWeight: '800',
+  handleGlyph: {
+    fontSize: 18,
+    fontWeight: '700',
     lineHeight: 20,
   },
 });

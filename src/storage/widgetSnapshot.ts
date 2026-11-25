@@ -136,7 +136,10 @@ export interface WidgetStatsItem {
   isGoalReached: boolean;
   /** 주간: 월~일 완료 여부 */
   completedDays?: boolean[];
-  /** 월간: 이번 달 7열 그리드 (달 시작 전 빈칸은 `null`) */
+  /**
+   * 월간: 이번 달 7열 그리드 (달 시작 전 빈칸은 `null`).
+   * 위젯은 `null` 을 빼고 1~말일만 **16열 × 2줄 짜은 정사각형**으로 접어 그린다.
+   */
   monthCells?: Array<WidgetMonthCell | null>;
   /** 연간: 52~53주 × 월~일 잔디 */
   yearWeeks?: WidgetYearWeek[];
@@ -181,8 +184,8 @@ export const DEFAULT_WIDGET_APPEARANCE: WidgetAppearance = {
   accentColor: '#2C7FF9',
 };
 
-/** 안드로이드 위젯이 실제 크기에 맞춰 쓸 수 있게 싣는 달성률 항목 상한 (2열 × 6줄) */
-export const ANDROID_STATS_MAX_ITEMS = 12;
+/** 안드로이드 위젯이 실제 크기에 맞춰 쓸 수 있게 싣는 달성률 항목 상한 (2열 × 8줄) */
+export const ANDROID_STATS_MAX_ITEMS = 16;
 
 export interface WidgetSnapshot {
   version: 3;

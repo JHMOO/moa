@@ -65,13 +65,14 @@ internal object WidgetStyle {
  * 값이 없으면(예전 스냅샷) 앱의 라이트 기본 팔레트를 쓴다.
  */
 internal class WidgetPalette private constructor(val isDark: Boolean, accent: Int?) {
-    val label: Int = if (isDark) 0xFFF4F2EE.toInt() else 0xFF111111.toInt()
-    val secondary: Int = if (isDark) 0xFF9B968D.toInt() else 0xFF7A756C.toInt()
-    val tertiary: Int = if (isDark) 0xFF66625B.toInt() else 0xFFACA69C.toInt()
-    val track: Int = if (isDark) 0xFF262626.toInt() else 0xFFEFECE6.toInt()
-    val hairline: Int = if (isDark) 0xFF3A3A3A.toInt() else 0xFFD8D2C7.toInt()
-    val widget: Int = if (isDark) 0xFF191919.toInt() else 0xFFFFFFFF.toInt()
-    val widgetBorder: Int = if (isDark) 0xFF2B2B2B.toInt() else 0xFFE9E5DD.toInt()
+    // 다크 위젯도 앱과 같은 짙은 그레이 — 순수 블랙은 홈 화면 배경과 붙어 버려 카드 경계가 사라졌다.
+    val label: Int = if (isDark) 0xFFF2F4F8.toInt() else 0xFF111111.toInt()
+    val secondary: Int = if (isDark) 0xFFA6AAB3.toInt() else 0xFF7A756C.toInt()
+    val tertiary: Int = if (isDark) 0xFF858A94.toInt() else 0xFFACA69C.toInt()
+    val track: Int = if (isDark) 0xFF2C2E33.toInt() else 0xFFEFECE6.toInt()
+    val hairline: Int = if (isDark) 0xFF43474F.toInt() else 0xFFD8D2C7.toInt()
+    val widget: Int = if (isDark) 0xFF1F2126.toInt() else 0xFFFFFFFF.toInt()
+    val widgetBorder: Int = if (isDark) 0xFF3A3D44.toInt() else 0xFFE9E5DD.toInt()
     /** 앱 포인트 색 — 진행 막대·오늘 표시에 쓴다 */
     val tint: Int = accent ?: label
 
@@ -189,6 +190,10 @@ internal object WidgetRender {
     private const val MAX_HEIGHT_DP = 2400f
     /** 위젯 상자의 가로:세로 허용 범위 — 이보다 벌어지면 비율을 보정한다 (최대 3.2:1) */
     private const val MAX_ASPECT = 3.2f
+
+    /** 월간 미니 표시의 열·줄 — 1~31일을 작은 정사각형 두 줄로 접는다 (앱 미리보기와 같은 값) */
+    private const val MONTH_COLUMNS = 16
+    private const val MONTH_ROWS = 2
 
     /**
      * 통째로 그리는 달성률 위젯 Bitmap 의 상한.
@@ -779,11 +784,11 @@ internal object WidgetRender {
         val footerHeight = lineHeight(subtitlePaint)
 
         var bottom = h - metrics.padding.toFloat()
-        var capacity = statsCapacity(metrics, columns, bottom - cursorY)
+        var capacity = statsCapacity(metrics, columns, bottom - cursorY, period)
         var drawn = min(totalItems, capacity)
         if (totalItems > drawn) {
             bottom -= footerHeight + metrics.px(2f)
-            capacity = statsCapacity(metrics, columns, bottom - cursorY)
+            capacity = statsCapacity(metrics, columns, bottom - cursorY, period)
             drawn = min(totalItems, capacity)
         }
         val hidden = max(0, totalItems - drawn)
@@ -819,11 +824,15 @@ internal object WidgetRender {
     }
 
     /** 가용 높이에 들어가는 칸 수 (2열이면 한 줄에 두 개) */
-    private fun statsCapacity(metrics: Metrics, columns: Int, height: Float): Int {
+    private fun statsCapacity(metrics: Metrics, columns: Int, height: Float, period: String): Int {
         if (height <= 0f) return 0
         // 칸 하나에 들어가는 것은 이모지·이름 한 줄 + 기간 시각화(도트/달력/잔디)다.
-        // 예전 46pt 는 너무 넉넉해 4×2 위젯에서 두 줄밖에 안 들어갔다.
-        val minCell = if (columns > 1) metrics.px(34f) else metrics.px(30f)
+        // 월간은 1~31일을 작은 정사각형 두 줄로 접어 그리므로 한 줄이 더 낮아 더 많이 들어간다.
+        val minCell = when {
+            period == "month" -> if (columns > 1) metrics.px(30f) else metrics.px(26f)
+            columns > 1 -> metrics.px(34f)
+            else -> metrics.px(30f)
+        }
         val rows = max(1, (height / minCell).toInt())
         return rows * columns
     }
@@ -935,7 +944,12 @@ internal object WidgetRender {
                 )
             }
             "month" -> {
-                val vizWidth = monthGridWidth(metrics, height)
+                // 소형 위젯은 카드가 좁아 16열이면 제목 자리를 다 잡아먹는다 — 11열×3줄로 더 좁게 접는다.
+                val narrow = width < metrics.px(210f)
+                val columns = if (narrow) 11 else MONTH_COLUMNS
+                val rows = if (narrow) 3 else MONTH_ROWS
+                val maxCell = if (narrow) metrics.px(3.4f) else metrics.px(6f)
+                val vizWidth = monthGridWidth(metrics, height, columns, rows, maxCell)
                 val titleWidth = max(1f, vizRight - vizWidth - gap - titleLeft)
                 drawText(
                     canvas,
@@ -945,7 +959,7 @@ internal object WidgetRender {
                     titlePaint,
                     Paint.Align.LEFT,
                 )
-                drawMonthGrid(
+                drawMonthDots(
                     canvas = canvas,
                     item = item,
                     left = vizRight - vizWidth,
@@ -955,7 +969,9 @@ internal object WidgetRender {
                     metrics = metrics,
                     color = color,
                     palette = palette,
-                    squareCells = true,
+                    maxCell = maxCell,
+                    columns = columns,
+                    rows = rows,
                 )
             }
             "year" -> {
@@ -1088,7 +1104,7 @@ internal object WidgetRender {
                 color = color,
                 palette = palette,
             )
-            "month" -> drawMonthGrid(
+            "month" -> drawMonthDots(
                 canvas = canvas,
                 item = item,
                 left = innerLeft,
@@ -1098,7 +1114,7 @@ internal object WidgetRender {
                 metrics = metrics,
                 color = color,
                 palette = palette,
-                squareCells = false,
+                maxCell = metrics.px(6f),
             )
             "year" -> drawYearGrass(
                 canvas = canvas,
@@ -1176,20 +1192,32 @@ internal object WidgetRender {
         }
     }
 
-    private fun monthCellSize(metrics: Metrics, rowHeight: Float): Float {
-        // 미리보기와 같은 식: 6줄 달력이 줄 높이 안에 들어가는 칸 크기
-        val byHeight = (rowHeight - metrics.px(3f)) / 6f - metrics.px(0.7f)
-        return max(metrics.px(2.5f), min(metrics.px(10f), byHeight))
+    /** 월간 점 하나의 크기 — 여러 줄이 줄 높이에 꼭 들어가는 크기 (규격 상한 포함) */
+    private fun monthCellSize(metrics: Metrics, rowHeight: Float, rows: Int, maxCell: Float): Float {
+        val gap = metrics.px(1f)
+        val byHeight = (rowHeight - gap * (rows - 1)) / rows
+        return max(metrics.px(1.5f), min(maxCell, byHeight))
     }
 
-    private fun monthGridWidth(metrics: Metrics, rowHeight: Float): Float {
-        val cell = monthCellSize(metrics, rowHeight)
-        val gap = max(metrics.px(0.4f), cell * 0.16f)
-        return cell * 7 + gap * 6
+    private fun monthGridWidth(
+        metrics: Metrics,
+        rowHeight: Float,
+        columns: Int,
+        rows: Int,
+        maxCell: Float,
+    ): Float {
+        val cell = monthCellSize(metrics, rowHeight - metrics.px(2f), rows, maxCell)
+        return cell * columns + metrics.px(1f) * (columns - 1)
     }
 
-    /** 월간 미니 달력 — 7열 사각박스, 완료한 날은 루틴 색, 오늘은 포인트 색 테두리 */
-    private fun drawMonthGrid(
+    /**
+     * 월간 미니 표시 — 1일~말일을 **작은 정사각형 여러 줄(기본 16열 × 2줄, 소형 11열 × 3줄)** 로 접어 그린다.
+     *
+     * 예전에는 7열 × 5~6줄짜리 가로로 넓은 사각박스라 루틴 한 줄의 높이가 크게 잡혀
+     * 위젯에 들어가는 루틴 수가 적었다. 연간 잔디와 같은 점 모양으로 바꾸면서
+     * 같은 높이에 두 배 남짓 많은 루틴이 들어간다. 오늘은 포인트 색 테두리로 표시.
+     */
+    private fun drawMonthDots(
         canvas: Canvas,
         item: JSONObject,
         left: Float,
@@ -1199,53 +1227,52 @@ internal object WidgetRender {
         metrics: Metrics,
         color: Int,
         palette: WidgetPalette,
-        squareCells: Boolean,
+        maxCell: Float,
+        columns: Int = MONTH_COLUMNS,
+        rows: Int = MONTH_ROWS,
     ) {
         val cells = item.optJSONArray("monthCells") ?: return
         val total = cells.length()
         if (total <= 0 || right <= left || height <= 0f) return
 
-        val rows = (total + 6) / 7
-        var gap = max(metrics.px(0.4f), min(metrics.px(1.2f), (right - left) * 0.012f))
-        val byWidth = (right - left - gap * 6) / 7f
-        var cellWidth = if (squareCells) min(monthCellSize(metrics, height), byWidth) else min(metrics.px(24f), byWidth)
-        cellWidth = max(metrics.px(2f), cellWidth)
-
-        var cellHeight = (height - gap * (rows - 1)) / rows
-        cellHeight = if (squareCells) {
-            min(cellHeight, cellWidth)
-        } else {
-            min(cellHeight, min(metrics.px(12f), cellWidth * 2f))
+        // 달 시작 전 빈칸(null)은 빼고 1~말일만 날짜 순서로 모은다.
+        val days = ArrayList<JSONObject>(total)
+        for (index in 0 until total) {
+            cells.optJSONObject(index)?.let { days.add(it) }
         }
-        cellHeight = max(metrics.px(2f), cellHeight)
+        if (days.isEmpty()) return
 
-        val gridWidth = cellWidth * 7 + gap * 6
-        val gridHeight = cellHeight * rows + gap * (rows - 1)
+        val gap = metrics.px(1f)
+        val byWidth = (right - left - gap * (columns - 1)) / columns
+        val byHeight = (height - gap * (rows - 1)) / rows
+        val cell = max(metrics.px(1.5f), min(min(maxCell, byWidth), byHeight))
+        val gridWidth = cell * columns + gap * (columns - 1)
+        val gridHeight = cell * rows + gap * (rows - 1)
         val startX = right - gridWidth
         val startY = top + (height - gridHeight) / 2f
-        val radius = min(cellWidth, cellHeight) * 0.26f
+        val radius = max(0.8f, cell * 0.28f)
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.style = Paint.Style.FILL
         val ring = Paint(Paint.ANTI_ALIAS_FLAG)
         ring.style = Paint.Style.STROKE
         ring.strokeWidth = max(1f, metrics.px(1f))
         ring.color = palette.tint
 
-        for (index in 0 until total) {
-            val cell = cells.optJSONObject(index) ?: continue
-            val x = startX + (index % 7) * (cellWidth + gap)
-            val y = startY + (index / 7) * (cellHeight + gap)
-            val rect = RectF(x, y, x + cellWidth, y + cellHeight)
-            val done = cell.optBoolean("done", false)
-            val isFuture = cell.optBoolean("isFuture", false)
+        for (index in days.indices) {
+            val day = days[index]
+            val x = startX + (index % columns) * (cell + gap)
+            val y = startY + (index / columns) * (cell + gap)
+            val rect = RectF(x, y, x + cell, y + cell)
+            val done = day.optBoolean("done", false)
+            val isFuture = day.optBoolean("isFuture", false)
 
-            paint.style = Paint.Style.FILL
             paint.color = if (done) color else palette.track
             paint.alpha = if (!done && isFuture) 115 else 255
             canvas.drawRoundRect(rect, radius, radius, paint)
             paint.alpha = 255
 
-            if (cell.optBoolean("isToday", false)) {
+            if (day.optBoolean("isToday", false)) {
                 canvas.drawRoundRect(rect, radius, radius, ring)
             }
         }

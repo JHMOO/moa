@@ -8,7 +8,7 @@ import { DEFAULT_APP_SETTINGS, POINT_COLOR, type ThemeMode } from './storage/app
  * 미니멀 팔레트 — 따뜻한 오프화이트 / 딥 다크.
  *
  * 유리 카드·블러·그라디언트·그림자를 모두 걷어내고,
- *  - 바탕: 라이트 `#FAF9F6` / 다크 `#111111`
+ *  - 바탕: 라이트 `#FAF9F6` / 다크 `#1C1C1E` (순수 블랙 대신 짙은 그레이)
  *  - 항목 구분: 1px 헤어라인(`separator`)
  *  - 강조: 루틴 이모지의 포인트 컬러 + 앱 포인트 컬러(`tint`)
  * 만 남긴다. 화면 코드는 항상 `useTheme()`의 colors만 쓴다.
@@ -79,24 +79,40 @@ const lightBase: BasePalette = {
   widgetBorder: '#E9E5DD',
 };
 
+/**
+ * 다크 테마 — 순수 블랙(#000000) 대신 짙은 그레이를 쓴다.
+ *
+ * 블랙 바탕에서는 헤어라인·비활성 글자가 "꺼진 픽셀"처럼 묻혀 라이트 모드보다
+ * 읽기 어려웠다. 그래서 바탕을 한 톤 올리고(#1C1C1E), 떠 있는 면을 두 단계 더 밝게
+ * 쌓아(#25272C → #2C2E33) 층이 눈에 보이게 했다. 글자·구분선도 명도를 올려
+ * 라이트 모드와 같은 대비(본문 약 13:1, 보조 글자 약 7:1, 구분선 약 2:1)를 만든다.
+ */
 const darkBase: BasePalette = {
-  background: '#111111',
-  surface: '#1B1B1B',
-  fill: '#1F1F1F',
+  /** 화면 바탕 — 짙은 그레이 */
+  background: '#1C1C1E',
+  /** 카드·모달·탭바 — 바탕보다 한 톤 밝은 그레이 */
+  surface: '#25272C',
+  /** 입력·칩·세그먼트 트랙 — 한 단계 더 들어간 면 */
+  fill: '#2C2E33',
 
-  label: '#F4F2EE',
-  secondaryLabel: '#9B968D',
-  tertiaryLabel: '#66625B',
+  /** 기본 글자 — 순백 대신 살짝 푸른 회백 */
+  label: '#F2F4F8',
+  /** 보조 글자 */
+  secondaryLabel: '#A6AAB3',
+  /** 3순위 글자 (요일, 힌트, 미래 날짜) — 바탕 대비 4.6:1 이상 */
+  tertiaryLabel: '#858A94',
 
-  separator: '#262626',
-  hairline: '#3A3A3A',
+  /** 행 사이 1px 헤어라인 — 바탕에서 또렷하게 보이는 명도 */
+  separator: '#383B42',
+  /** 동그라미·입력 테두리 */
+  hairline: '#43474F',
 
   danger: '#FF6B61',
-  track: '#262626',
+  track: '#2C2E33',
 
-  widget: '#191919',
-  widgetFill: '#232323',
-  widgetBorder: '#2B2B2B',
+  widget: '#1F2126',
+  widgetFill: '#2A2D33',
+  widgetBorder: '#3A3D44',
 };
 
 /** 앱 포인트 컬러(아이콘의 파랑)를 입힌 팔레트 하나 */

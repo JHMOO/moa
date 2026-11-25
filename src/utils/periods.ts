@@ -50,8 +50,10 @@ function daysBetween(start: Date, end: Date): number {
 export function getPeriodRange(
   period: StatsPeriod,
   reference: Date = new Date(),
+  /** '오늘' — 과거 주·월·년을 볼 때 '지나간 날 수'(분모)를 실제 오늘 기준으로 센다 */
+  today: Date = reference,
 ): PeriodRange {
-  const today = startOfDay(reference);
+  const todayStart = startOfDay(today);
 
   if (period === 'week') {
     const start = startOfWeek(reference);
@@ -60,7 +62,7 @@ export function getPeriodRange(
       period,
       startKey: toDateKey(start),
       lastKey: toDateKey(last),
-      elapsedDays: Math.max(0, Math.min(7, daysBetween(start, today))),
+      elapsedDays: Math.max(0, Math.min(7, daysBetween(start, todayStart))),
       totalDays: 7,
       label: `${formatWeekRange(reference)} · 월~일`,
       year: reference.getFullYear(),
@@ -74,7 +76,10 @@ export function getPeriodRange(
       period,
       startKey: toDateKey(start),
       lastKey: toDateKey(last),
-      elapsedDays: Math.max(0, Math.min(daysBetween(start, last), daysBetween(start, today))),
+      elapsedDays: Math.max(
+        0,
+        Math.min(daysBetween(start, last), daysBetween(start, todayStart)),
+      ),
       totalDays: last.getDate(),
       label: `${formatYearMonth(reference)} · 1일~${last.getDate()}일`,
       year: reference.getFullYear(),
@@ -87,7 +92,7 @@ export function getPeriodRange(
     period,
     startKey: toDateKey(start),
     lastKey: toDateKey(last),
-    elapsedDays: Math.max(0, Math.min(365, daysBetween(start, today))),
+    elapsedDays: Math.max(0, Math.min(365, daysBetween(start, todayStart))),
     totalDays: daysBetween(start, last),
     label: `${reference.getFullYear()}년 · 1월~12월`,
     year: reference.getFullYear(),
@@ -158,8 +163,9 @@ export function getPeriodStat(
   routines: Routine[],
   log: CompletionLog,
   reference: Date = new Date(),
+  today: Date = reference,
 ): PeriodStat {
-  const range = getPeriodRange(period, reference);
+  const range = getPeriodRange(period, reference, today);
   const counts = countCompletions(log, range.startKey, range.lastKey);
   const unit: '회' | '일' = period === 'week' ? '회' : '일';
 
@@ -206,6 +212,8 @@ export interface MonthCell {
 /** 월간: 월~일 7칸 × (4~6)줄 */
 export function getMonthGrid(
   reference: Date = new Date(),
+  /** '오늘' — 과거 달을 볼 때 isToday/isFuture 를 실제 오늘 기준으로 판단한다 */
+  today: Date = reference,
 ): Array<MonthCell | null> {
   const year = reference.getFullYear();
   const month = reference.getMonth();
@@ -213,7 +221,7 @@ export function getMonthGrid(
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const leading = weekdayIndex(first);
   const cells: Array<MonthCell | null> = [];
-  const today = startOfDay(reference);
+  const todayStart = startOfDay(today);
 
   for (let index = 0; index < leading; index += 1) cells.push(null);
   for (let day = 1; day <= daysInMonth; day += 1) {
@@ -221,8 +229,8 @@ export function getMonthGrid(
     cells.push({
       dateKey: toDateKey(date),
       day,
-      isToday: date.getTime() === today.getTime(),
-      isFuture: date.getTime() > today.getTime(),
+      isToday: date.getTime() === todayStart.getTime(),
+      isFuture: date.getTime() > todayStart.getTime(),
     });
   }
   while (cells.length % 7 !== 0) cells.push(null);
@@ -248,11 +256,15 @@ export interface GrassWeek {
  * 연간: 1월 1일이 속한 주(월요일 시작)부터 12월 31일이 속한 주까지.
  * 열 = 한 주, 행 = 월~일 → GitHub 잔디와 같은 모양이 된다.
  */
-export function getYearGrass(reference: Date = new Date()): GrassWeek[] {
+export function getYearGrass(
+  reference: Date = new Date(),
+  /** '오늘' — 과거 연도를 볼 때 isToday/isFuture 를 실제 오늘 기준으로 판단한다 */
+  today: Date = reference,
+): GrassWeek[] {
   const year = reference.getFullYear();
   const firstDay = new Date(year, 0, 1);
   const lastDay = new Date(year, 11, 31);
-  const today = startOfDay(reference);
+  const todayStart = startOfDay(today);
 
   const weeks: GrassWeek[] = [];
   let cursor = startOfWeek(firstDay);
@@ -265,8 +277,8 @@ export function getYearGrass(reference: Date = new Date()): GrassWeek[] {
       days.push({
         dateKey: toDateKey(date),
         inYear: date.getFullYear() === year,
-        isToday: date.getTime() === today.getTime(),
-        isFuture: date.getTime() > today.getTime(),
+        isToday: date.getTime() === todayStart.getTime(),
+        isFuture: date.getTime() > todayStart.getTime(),
       });
     }
     weeks.push({ weekKey: toDateKey(cursor), days });

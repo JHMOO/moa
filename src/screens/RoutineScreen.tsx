@@ -1,11 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  PanResponder,
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import { routinePointColor } from '../constants/emojiPalette';
@@ -14,6 +17,8 @@ import { SCREEN_PADDING, useTheme } from '../theme';
 import { WEEKDAY_LABELS, fromDateKey, weekdayIndex } from '../utils/date';
 import { getDayProgress, isCompleted } from '../utils/week';
 import { RoutineRow } from '../components/RoutineRow';
+import { SortableRoutineList } from '../components/SortableRoutineList';
+import { usePageSwipe } from '../hooks/usePageSwipe';
 
 interface RoutineScreenProps {
   routines: Routine[];
@@ -41,9 +46,11 @@ interface RoutineScreenProps {
  *
  * - 좌상단 날짜를 누르면 달력에서 **과거 날짜**를 고를 수 있고,
  *   화면을 좌→우로 스와이프하면 전날, 우→좌로 스와이프하면 다음날로 간다 (오늘까지만).
+ *   손가락을 따라 화면이 밀리고, 넘으면 새 날짜가 반대쪽에서 미끄러져 들어온다.
+ *   오늘에서 미래로 밀면 고무줄처럼 조금만 따라오고 제자리로 돌아온다.
  * - 과거 날짜에서도 그 날의 체크를 켜고 끌 수 있다.
- * - 우상단 '편집'을 누르면 순서 편집 모드 — 각 줄의 ↑ / ↓ 로 자리를 바꾸고
- *   '완료'를 누르면 저장된다 (저장되면 위젯 스냅샷도 자동으로 새로 만들어진다).
+ * - 우상단 '편집'을 누르면 순서 편집 모드 — 각 줄의 ≡ 핸들을 잡아 위아래로 끌어
+ *   자리를 바꾸고 '완료'를 누르면 저장된다 (저장되면 위젯 스냅샷도 자동으로 새로 만들어진다).
  */
 export function RoutineScreen({
   routines,
@@ -70,6 +77,22 @@ export function RoutineScreen({
   const [isEditing, setEditing] = useState(false);
   /** 편집 중인 순서 (루틴 id 배열). '완료'를 눌러야 실제로 저장된다. */
   const [draftOrder, setDraftOrder] = useState<string[] | null>(null);
+  /** 드래그 중인지 — 그동안은 좌우 날짜 넘김을 잠근다 */
+  const [isDragging, setDragging] = useState(false);
+
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollOffsetRef = useRef(0);
+
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+  };
+
+  /** 드래그 중 가장자리 자동 스크롤 */
+  const scrollBy = useCallback((dy: number) => {
+    const next = Math.max(0, scrollOffsetRef.current + dy);
+    scrollRef.current?.scrollTo({ y: next, animated: false });
+    scrollOffsetRef.current = next;
+  }, []);
 
   const startEditing = () => {
     setDraftOrder(routines.map((routine) => routine.id));
@@ -85,18 +108,6 @@ export function RoutineScreen({
   const cancelEditing = () => {
     setEditing(false);
     setDraftOrder(null);
-  };
-
-  const move = (index: number, direction: -1 | 1) => {
-    setDraftOrder((current) => {
-      const base = current ?? routines.map((routine) => routine.id);
-      const target = index + direction;
-      if (target < 0 || target >= base.length) return base;
-      const next = [...base];
-      const [moved] = next.splice(index, 1);
-      next.splice(target, 0, moved);
-      return next;
-    });
   };
 
   /** 화면에 그릴 순서 — 편집 중이면 임시 순서, 아니면 저장된 순서 */
@@ -116,31 +127,32 @@ export function RoutineScreen({
     return ordered;
   }, [isEditing, draftOrder, routines]);
 
-  // 스와이프로 날짜 이동 — 세로 스크롤·체크 터치와 겹치지 않게 수평 성분이 확실할 때만 잡는다.
-  const shiftRef = useRef(onShiftDate);
-  shiftRef.current = onShiftDate;
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: (_event, gesture) =>
-          Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
-        onPanResponderTerminationRequest: () => true,
-        onPanResponderRelease: (_event, gesture) => {
-          if (Math.abs(gesture.dx) <= 40 || Math.abs(gesture.dx) <= Math.abs(gesture.dy) * 1.5) {
-            return;
-          }
-          // 손가락이 오른쪽으로 = 전날, 왼쪽으로 = 다음날
-          shiftRef.current(gesture.dx > 0 ? -1 : 1);
-        },
-      }),
-    [],
+  // 좌우 스와이프로 날짜 이동 — 세로 스크롤·체크 터치·드래그와 겹치지 않게 처리한다.
+  const shiftDate = useCallback(
+    (direction: -1 | 1) => {
+      // 손가락이 오른쪽으로 = 전날, 왼쪽으로 = 다음날
+      if (direction === 1 && isToday) return;
+      onShiftDate(direction);
+    },
+    [isToday, onShiftDate],
   );
 
+  const { translateX, panHandlers } = usePageSwipe({
+    onSwipe: shiftDate,
+    canGoNext: !isToday,
+    enabled: !isEditing && !isDragging,
+  });
+
   return (
-    <View style={styles.root} {...panResponder.panHandlers}>
+    <Animated.View
+      style={[styles.root, { transform: [{ translateX }] }]}
+      {...panHandlers}
+    >
       <ScrollView
+        ref={scrollRef}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        scrollEnabled={!isDragging}
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
         showsVerticalScrollIndicator={false}
       >
@@ -222,6 +234,14 @@ export function RoutineScreen({
               오른쪽 아래 + 버튼으로 매일 지키고 싶은 일을 추가해 보세요.
             </Text>
           </View>
+        ) : isEditing ? (
+          <SortableRoutineList
+            routines={orderedRoutines}
+            onOrderChange={(ids) => setDraftOrder(ids)}
+            onDragActiveChange={setDragging}
+            getScrollOffset={() => scrollOffsetRef.current}
+            onScrollBy={scrollBy}
+          />
         ) : (
           <View style={styles.list}>
             {orderedRoutines.map((routine, index) => (
@@ -231,11 +251,6 @@ export function RoutineScreen({
                 completed={isCompleted(completions, dateKey, routine.id)}
                 color={routinePointColor(routine)}
                 isFirst={index === 0}
-                editing={isEditing}
-                canMoveUp={index > 0}
-                canMoveDown={index < orderedRoutines.length - 1}
-                onMoveUp={() => move(index, -1)}
-                onMoveDown={() => move(index, 1)}
                 onToggle={() => onToggle(routine.id, dateKey)}
                 onEdit={() => onEdit(routine)}
               />
@@ -246,7 +261,7 @@ export function RoutineScreen({
         {routines.length > 0 ? (
           <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
             {isEditing
-              ? '↑ ↓ 로 순서를 바꾸고 완료를 누르면 위젯에도 그대로 반영돼요'
+              ? '오른쪽 ≡ 를 잡고 위아래로 끌어 순서를 바꾸고, 완료를 누르면 위젯에도 그대로 반영돼요'
               : isToday
                 ? '길게 누르면 수정할 수 있어요 · 좌우로 밀면 날짜가 바뀌어요'
                 : '과거 기록을 보고 있어요 · 체크를 누르면 그 날 기록이 바뀌어요'}
@@ -264,7 +279,7 @@ export function RoutineScreen({
           </Pressable>
         ) : null}
       </ScrollView>
-    </View>
+    </Animated.View>
   );
 }
 

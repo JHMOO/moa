@@ -143,6 +143,11 @@ const CELL = {
   check: 15,
   gap: 4,
 } as const;
+/** 월간 미니 표시의 열·줄 — 기본은 1~31일을 두 줄(16열)로, 소형은 더 좁은 세 줄(11열)로 접는다 */
+const MONTH_LAYOUT = {
+  wide: { columns: 16, rows: 2 },
+  narrow: { columns: 11, rows: 3 },
+} as const;
 /** 위젯 카드 테두리 두께 — 안쪽 폭을 계산할 때도 빼야 목록이 카드 밖으로 넘치지 않는다 */
 const SHELL_BORDER = StyleSheet.hairlineWidth * 2;
 
@@ -518,12 +523,19 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
   const paddingH = Math.max(4, metrics.padding * 0.4);
   const countWidth = 44;
 
-  // 월간 칸은 줄 높이에 맞춰 줄인다 — 어떤 규격에서도 카드 밖으로 넘치지 않게.
+  // 월간은 1~31일을 작은 정사각형 여러 줄로 접어 그린다.
+  // 소형(1:1)은 카드가 좁아 16열이면 제목 자리를 다 잡아먹으므로 11열×3줄로 더 좁게 접는다.
+  const monthLayout = size === 'small' ? MONTH_LAYOUT.narrow : MONTH_LAYOUT.wide;
+  const monthGap = 1;
   const monthCell = Math.max(
-    2.5,
-    Math.min(10, Math.floor(((rowHeight - 3) / 6 - 0.7) * 10) / 10),
+    2,
+    Math.min(
+      size === 'small' ? 3.4 : size === 'medium' ? 5.5 : 6,
+      (rowHeight - 4 - monthGap * (monthLayout.rows - 1)) / monthLayout.rows,
+    ),
   );
-  const monthGap = Math.max(0.4, monthCell * 0.16);
+  const monthWidth =
+    monthCell * monthLayout.columns + monthGap * (monthLayout.columns - 1);
 
   // 연간 잔디는 남는 가로 폭을 정확히 나눠 쓴다 (제목 폭은 고정).
   const yearWidth = Math.max(
@@ -590,12 +602,14 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
         <WeekDots item={item} dot={weekDot} />
       ) : null}
       {period === 'month' && item.monthCells ? (
-        <MiniMonth
+        <MonthDots
           cells={item.monthCells}
           color={item.color}
-          cellW={monthCell}
-          cellH={monthCell}
-          cellGap={monthGap}
+          width={monthWidth}
+          maxHeight={rowHeight - 2}
+          maxCell={monthCell}
+          columns={monthLayout.columns}
+          rows={monthLayout.rows}
         />
       ) : null}
       {period === 'year' && item.yearWeeks ? (
@@ -658,12 +672,8 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
   // 주간 도트는 칸 폭과 높이 중 작은 쪽에 맞춘다.
   const weekDot = Math.max(3, Math.min(10, (innerWidth - 1.6 * 6) / 7, vizHeight));
 
-  // 월간 칸은 7열 · 6줄 — 가로는 칸 폭을 끝까지 쓰고 세로만 높이에 맞춘다
-  // (정사각형으로 줄이면 6pt 남짓으로 작아져, 달력 모양이 뭉개진다).
-  const monthGap = Math.max(0.4, Math.min(1.2, innerWidth * 0.012));
-  const monthCellW = Math.max(2.5, Math.min(24, (innerWidth - monthGap * 6) / 7));
-  const monthCellH = Math.max(2.5, Math.min(12, (vizHeight - monthGap * 5) / 6));
-
+  // 월간도 같은 점 모양 — 16열 × 2줄짜리 작은 정사각형 (칸 폭을 다 쓰지 않고 오른쪽 정렬)
+  const monthCell = Math.max(2, Math.min(6, vizHeight <= 0 ? 2 : (vizHeight - 1) / 2));
   return (
     <View
       style={{
@@ -708,12 +718,14 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
           <WeekDots item={item} dot={weekDot} />
         ) : null}
         {period === 'month' && item.monthCells ? (
-          <MiniMonth
+          <MonthDots
             cells={item.monthCells}
             color={item.color}
-            cellW={monthCellW}
-            cellH={monthCellH}
-            cellGap={monthGap}
+            width={innerWidth}
+            maxHeight={vizHeight}
+            maxCell={monthCell}
+            columns={MONTH_LAYOUT.wide.columns}
+            rows={MONTH_LAYOUT.wide.rows}
           />
         ) : null}
         {period === 'year' && item.yearWeeks ? (
@@ -753,58 +765,64 @@ const WeekDots = memo(function WeekDots({ item, dot }: { item: WidgetStatsItem; 
 });
 
 /**
- * 월간 미니 그리드 — 7열 사각박스, 완료한 날은 루틴 포인트 컬러.
+ * 월간 미니 표시 — 1일~말일을 **작은 정사각형 여러 줄**로 접어 보여 준다 (기본 16열 × 2줄, 소형 11열 × 3줄).
  *
- * `flexWrap`으로 흘려보내면 소수점 폭 때문에 6칸에서 줄이 바뀌어 계단처럼 어긋난다.
- * 그래서 7칸씩 줄을 직접 만들고 `space-between`으로 폭을 정확히 나눠 쓴다.
+ * 예전에는 7열 × 5~6줄짜리 가로로 넓은 사각박스라서 루틴 한 줄의 높이가 크게 잡혔고,
+ * 그만큼 위젯에 들어가는 루틴 수가 적었다. 이제 하루를 점 하나로 줄여 몇 줄에 모아
+ * 연간 잔디와 같은 인상(작은 정사각형)을 주면서, 같은 높이에 더 많은 루틴이 들어간다.
+ * 날짜 순서대로 왼쪽 위에서부터 채우며, 오늘은 포인트 색 테두리로 표시한다.
  */
-const MiniMonth = memo(function MiniMonth({
+const MonthDots = memo(function MonthDots({
   cells,
   color,
-  cellW,
-  cellH,
-  cellGap,
+  width,
+  maxHeight,
+  maxCell,
+  columns,
+  rows,
 }: {
   cells: Array<WidgetMonthCell | null>;
   color: string;
-  cellW: number;
-  cellH: number;
-  cellGap: number;
+  width: number;
+  maxHeight: number;
+  /** 규격별 칸 최대 크기 (이보다 커지지 않게) */
+  maxCell: number;
+  /** 한 줄에 며칠씩 놓을지 */
+  columns: number;
+  rows: number;
 }) {
   const { colors } = useTheme();
 
-  const rows = useMemo(() => {
-    const rowsOfWeek: Array<Array<WidgetMonthCell | null>> = [];
-    for (let index = 0; index < cells.length; index += 7) {
-      rowsOfWeek.push(cells.slice(index, index + 7));
-    }
-    return rowsOfWeek;
-  }, [cells]);
+  /** 달 시작 전 빈칸(null)은 빼고 1~말일만 날짜 순서대로 */
+  const days = useMemo(() => cells.filter((cell): cell is WidgetMonthCell => cell !== null), [cells]);
+
+  const gap = 1;
+  const cell = Math.max(
+    1.5,
+    Math.min(
+      maxCell,
+      (width - gap * (columns - 1)) / columns,
+      (maxHeight - gap * (rows - 1)) / rows,
+    ),
+  );
+  const gridWidth = cell * columns + gap * (columns - 1);
 
   return (
-    <View style={{ width: cellW * 7 + cellGap * 6, rowGap: cellGap }}>
-      {rows.map((week, weekIndex) => (
-        <View
-          key={`week-${weekIndex}`}
-          style={{ flexDirection: 'row', justifyContent: 'space-between' }}
-        >
-          {Array.from({ length: 7 }, (_, dayIndex) => {
-            const day = week[dayIndex] ?? null;
+    <View style={{ width: Math.max(width, gridWidth), alignItems: 'flex-end', gap }}>
+      {Array.from({ length: rows }, (_, rowIndex) => (
+        <View key={`row-${rowIndex}`} style={{ flexDirection: 'row', gap }}>
+          {Array.from({ length: columns }, (_, columnIndex) => {
+            const day = days[rowIndex * columns + columnIndex];
             if (!day) {
-              return (
-                <View
-                  key={`empty-${weekIndex}-${dayIndex}`}
-                  style={{ width: cellW, height: cellH }}
-                />
-              );
+              return <View key={`empty-${rowIndex}-${columnIndex}`} style={{ width: cell, height: cell }} />;
             }
             return (
               <View
                 key={day.dateKey}
                 style={{
-                  width: cellW,
-                  height: cellH,
-                  borderRadius: Math.max(1, Math.min(cellW, cellH) * 0.26),
+                  width: cell,
+                  height: cell,
+                  borderRadius: Math.max(0.8, cell * 0.28),
                   backgroundColor: day.done ? color : colors.track,
                   opacity: !day.done && day.isFuture ? 0.45 : 1,
                   borderWidth: day.isToday ? 1 : 0,

@@ -11,7 +11,7 @@ interface SettingsScreenProps {
   /** 플로팅 탭바·+ 버튼에 가리지 않도록 주는 아래 여백 */
   bottomPadding: number;
   onUpdate: (patch: Partial<AppSettings>) => void;
-  /** 테스트용 루틴 14개로 갈아 끼우기 — 확인 창 없이 바로 (brief 요청) */
+  /** 테스트용 루틴 30개로 갈아 끼우기 — 확인 창 없이 바로 (brief 요청) */
   onFillTestRoutines: () => void;
 }
 
@@ -22,7 +22,7 @@ const APP_VERSION = appConfig.expo.version;
  *
  *  - 테마: 시스템 · 라이트 · 다크 — 고르는 즉시 화면 색이 바뀐다.
  *  - 햅틱: 체크할 때 가볍게 울리는 진동.
- *  - 테스트: 루틴 14개를 한 번에 채우는 버튼 (위젯이 꽉 찼는지 바로 확인할 때)
+ *  - 테스트: 루틴 30개를 한 번에 채우는 버튼 (위젯이 꽉 찼는지 바로 확인할 때)
  * 두 값은 AsyncStorage에 저장돼 앱을 다시 켜도 유지된다.
  * 포인트 컬러는 아이콘의 파랑으로 고정이라 여기서 고를 것이 없다.
  */

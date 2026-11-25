@@ -80,10 +80,17 @@ export const WIDGET_STATS_CAPACITY: Record<WidgetSize, number> = {
 
 /**
  * 달성률 위젯의 규격·기간별 표시 루틴 수.
- * 대형은 2열 × 4줄 = 8개 — 주간·월간·연간 모두 같은 8개로 맞춘다.
- * 소·중형은 한 줄에 하나씩이라 예전과 같다.
+ *
+ * - 주간: 7개 점 한 줄이라 소 2 · 중 3 · 대 8(2열 × 4줄)
+ * - 월간: 1~말일을 **작은 정사각형 두 줄(16열 × 2줄)** 로 접어 보여 주므로
+ *   한 줄 높이가 훨씬 낮다 — 소 3 · 중 4 · 대 12(2열 × 6줄)
+ * - 연간: 52주 잔디라 주간과 같은 2 · 3 · 8
  */
 export function statsCapacity(size: WidgetSize, period: WidgetStatsPeriod): number {
+  if (period === 'month') {
+    if (size === 'large') return 12;
+    return size === 'medium' ? 4 : 3;
+  }
   if (period === 'week') return WIDGET_STATS_CAPACITY[size];
   if (size === 'large') return 8;
   return 2;

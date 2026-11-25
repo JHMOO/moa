@@ -9,8 +9,10 @@ import type { RoutinePeriodStat } from '../utils/periods';
 interface YearRoutineRowProps {
   stat: RoutinePeriodStat;
   completions: CompletionLog;
-  /** 기준 날짜 (연도·오늘 표시) */
+  /** 기준 연도 (보고 있는 해) */
   reference: Date;
+  /** '오늘' — 과거 연도를 볼 때 미래 날짜를 흐리게 칠하는 기준 */
+  today: Date;
   isFirst: boolean;
   onEdit: (routine: Routine) => void;
 }
@@ -34,6 +36,7 @@ export const YearRoutineRow = memo(function YearRoutineRow({
   stat,
   completions,
   reference,
+  today,
   isFirst,
   onEdit,
 }: YearRoutineRowProps) {
@@ -41,7 +44,7 @@ export const YearRoutineRow = memo(function YearRoutineRow({
   const [width, setWidth] = useState(0);
 
   const year = reference.getFullYear();
-  const today = useMemo(() => startOfDay(reference), [reference]);
+  const todayStart = useMemo(() => startOfDay(today), [today]);
   const percent = Math.round(stat.ratio * 100);
 
   const dot =
@@ -71,12 +74,12 @@ export const YearRoutineRow = memo(function YearRoutineRow({
           return {
             dateKey: toDateKey(date),
             done: doneDays.has(toDateKey(date)),
-            isFuture: date.getTime() > today.getTime(),
+            isFuture: date.getTime() > todayStart.getTime(),
           };
         }),
       };
     });
-  }, [year, doneDays, today]);
+  }, [year, doneDays, todayStart]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     setWidth(event.nativeEvent.layout.width);

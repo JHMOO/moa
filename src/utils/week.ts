@@ -45,9 +45,13 @@ export interface WeekDay {
 }
 
 /** 기준일이 속한 주(월~일)의 7일 */
-export function getWeekDays(reference: Date = new Date()): WeekDay[] {
+export function getWeekDays(
+  reference: Date = new Date(),
+  /** '오늘' — 과거 주를 볼 때 isToday/isFuture 를 실제 오늘 기준으로 판단한다 */
+  today: Date = reference,
+): WeekDay[] {
   const monday = startOfWeek(reference);
-  const today = startOfDay(reference);
+  const todayStart = startOfDay(today);
   return WEEKDAY_LABELS.map((label, index) => {
     const date = addDays(monday, index);
     return {
@@ -55,8 +59,8 @@ export function getWeekDays(reference: Date = new Date()): WeekDay[] {
       weekdayIndex: index,
       weekdayLabel: label,
       dayOfMonth: date.getDate(),
-      isToday: date.getTime() === today.getTime(),
-      isFuture: date.getTime() > today.getTime(),
+      isToday: date.getTime() === todayStart.getTime(),
+      isFuture: date.getTime() > todayStart.getTime(),
     };
   });
 }

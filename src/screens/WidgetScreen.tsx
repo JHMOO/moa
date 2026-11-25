@@ -284,7 +284,7 @@ export function WidgetScreen({
 
       <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
         크기·기간을 고르면 미리보기와 위젯 스냅샷이 바로 함께 바뀌어요.{'\n'}
-        대형은 체크 16개(2열 × 8줄), 달성률 8개(2열 × 4줄)까지 보여요.
+        대형은 체크 16개(2열 × 8줄), 달성률은 주간·연간 8개(2열 × 4줄) · 월간 12개(2열 × 6줄)까지 보여요.
       </Text>
     </ScrollView>
   );

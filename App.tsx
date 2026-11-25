@@ -20,7 +20,7 @@ import { buildWidgetSnapshot, writeWidgetSnapshot } from './src/storage/widgetSn
 import { ThemeProvider, floatingBottomPadding, useTheme } from './src/theme';
 
 /**
- * 매일 루틴 체크 앱 — 미니멀 리스트 디자인
+ * 모아 — 매일 루틴을 체크하는 미니멀 리스트 앱
  *
  * 화면은 네 개다.
  *  - 오늘: 오늘의 루틴을 체크 (헤어라인 목록 + 동그란 체크)

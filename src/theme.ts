@@ -1,15 +1,17 @@
 import { useColorScheme } from 'react-native';
 
 /**
- * Apple "Liquid Glass" 팔레트 (iOS 26 스타일).
+ * 토스 스타일 "맑은 글래스" 팔레트.
+ *
+ * 레퍼런스(토스 3D 목업)의 톤을 그대로 옮겼다.
+ *  - 배경: 보라·핑크·시안 그라디언트와 큰 광원(오브)을 걷어내고
+ *    아주 은은한 쿨그레이/아이스 화이트 한 방향 그라디언트만 남긴다.
+ *  - 카드: 깨끗한 반투명 밀키 화이트(라이트 0.85 / 다크 0.84) + 얇고 선명한 1px 테두리
+ *    + 부드럽게 퍼지는 그림자. 아래쪽에만 아주 약한 블루 틴트를 포인트로 얹는다.
+ *  - 컨트롤: 주요 CTA·활성 탭·활성 세그먼트는 부드러운 블루 그라디언트(#5A96FF → #2E6FF2),
+ *    보조 버튼은 맑은 아이스/화이트 글래스 + 얇은 테두리.
  *
  * 화면 코드는 항상 `useTheme()`이 돌려주는 colors만 쓴다.
- *
- * 유리 질감은 세 겹으로 만든다.
- *  1) BlurView(뒤 배경 흐림)  → `src/components/Glass.tsx`
- *  2) `glassFill` 반투명 색 + 위에서 아래로 사라지는 `glassSheen`
- *  3) `glassBorder` 1px 반사 테두리 + 상단 `glassHighlight`
- *
  * 밀도를 높이면서도 항목 구분이 흐려지지 않도록
  * `separator`(행 구분선)와 `hairline`(항목 경계)을 또렷하게 따로 둔다.
  */
@@ -18,18 +20,16 @@ export interface ThemeColors {
   background: string;
   /** 화면 배경 그라디언트 (위 → 아래) */
   backdrop: readonly [string, string, string];
-  /** 배경에 띄우는 은은한 광원(오브) 색 */
-  orbA: string;
-  orbB: string;
-  orbC: string;
+  /** 배경 위쪽에 아주 옅게 깔리는 빛 (오브 대신 쓰는 부드러운 광) */
+  backdropLight: string;
 
-  /** 유리 카드 위에 얹는 반투명 색 */
+  /** 유리 카드 위에 얹는 반투명 밀키 색 */
   glassFill: string;
   /** 조금 더 진한 유리 (탭바·시트·세그먼트) */
   glassFillStrong: string;
-  /** 1px 반사 테두리 */
+  /** 1px 실루엣 테두리 (차분한 쿨그레이 톤) */
   glassBorder: string;
-  /** 안쪽의 약한 테두리 */
+  /** 테두리 안쪽의 밝은 베벨선 */
   glassBorderSoft: string;
   /** 유리 상단의 빛나는 선 */
   glassHighlight: string;
@@ -37,8 +37,10 @@ export interface ThemeColors {
   glassSheen: readonly [string, string];
   /** 유리 아래쪽에 깔리는 그늘 (두께감) */
   glassShade: string;
-  /** 유리 그림자 색 */
+  /** 유리 그림자 색 (부드러운 확산) */
   glassShadow: string;
+  /** 카드 하단에만 얹는 아주 약한 블루 틴트 (위 → 아래) */
+  glassTint: readonly [string, string];
 
   /** 기본 글자 */
   label: string;
@@ -55,6 +57,12 @@ export interface ThemeColors {
   tint: string;
   /** 강조색의 연한 배경 */
   tintSoft: string;
+  /** 주요 CTA 그라디언트 (위 → 아래) */
+  tintGradient: readonly [string, string];
+  /** 주요 CTA 그림자 */
+  tintShadow: string;
+  /** 주요 CTA 글자 */
+  onTint: string;
   /** 완료 상태 색 */
   success: string;
   /** 완료 상태의 연한 배경 */
@@ -73,71 +81,75 @@ export interface ThemeColors {
 }
 
 const light: ThemeColors = {
-  background: '#E7EEFB',
-  backdrop: ['#D5E5FF', '#EBD9FF', '#FFDCE7'],
-  orbA: 'rgba(70, 140, 255, 0.62)',
-  orbB: 'rgba(150, 100, 255, 0.50)',
-  orbC: 'rgba(255, 105, 150, 0.34)',
+  background: '#EDF1F7',
+  backdrop: ['#F5F7FB', '#EFF3F9', '#E6ECF5'],
+  backdropLight: 'rgba(255, 255, 255, 0.85)',
 
-  glassFill: 'rgba(255, 255, 255, 0.16)',
-  glassFillStrong: 'rgba(255, 255, 255, 0.40)',
-  glassBorder: 'rgba(255, 255, 255, 0.95)',
-  glassBorderSoft: 'rgba(255, 255, 255, 0.55)',
+  glassFill: 'rgba(255, 255, 255, 0.85)',
+  glassFillStrong: 'rgba(255, 255, 255, 0.93)',
+  glassBorder: 'rgba(150, 173, 208, 0.34)',
+  glassBorderSoft: 'rgba(255, 255, 255, 0.98)',
   glassHighlight: 'rgba(255, 255, 255, 1)',
-  glassSheen: ['rgba(255, 255, 255, 0.26)', 'rgba(255, 255, 255, 0.01)'],
-  glassShade: 'rgba(20, 30, 70, 0.06)',
-  glassShadow: 'rgba(23, 43, 99, 0.22)',
+  glassSheen: ['rgba(255, 255, 255, 0.55)', 'rgba(255, 255, 255, 0.02)'],
+  glassShade: 'rgba(32, 56, 98, 0.05)',
+  glassShadow: 'rgba(45, 74, 122, 0.16)',
+  glassTint: ['rgba(90, 150, 255, 0)', 'rgba(90, 150, 255, 0.09)'],
 
-  label: '#0A0E1A',
-  secondaryLabel: 'rgba(16, 24, 40, 0.64)',
-  tertiaryLabel: 'rgba(16, 24, 40, 0.38)',
-  separator: 'rgba(16, 24, 40, 0.13)',
-  hairline: 'rgba(16, 24, 40, 0.22)',
+  label: '#0E1524',
+  secondaryLabel: 'rgba(18, 30, 50, 0.62)',
+  tertiaryLabel: 'rgba(18, 30, 50, 0.38)',
+  separator: 'rgba(18, 30, 50, 0.11)',
+  hairline: 'rgba(18, 30, 50, 0.20)',
 
-  tint: '#0A84FF',
-  tintSoft: 'rgba(10, 132, 255, 0.14)',
+  tint: '#2E6FF2',
+  tintSoft: 'rgba(90, 150, 255, 0.12)',
+  tintGradient: ['#5A96FF', '#2E6FF2'],
+  tintShadow: 'rgba(46, 111, 242, 0.30)',
+  onTint: '#FFFFFF',
   success: '#0FA968',
-  successSoft: 'rgba(15, 169, 104, 0.16)',
-  track: 'rgba(16, 24, 40, 0.12)',
-  danger: '#FF3B30',
+  successSoft: 'rgba(15, 169, 104, 0.14)',
+  track: 'rgba(18, 30, 50, 0.10)',
+  danger: '#F04452',
 
-  widget: 'rgba(255, 255, 255, 0.82)',
-  widgetFill: 'rgba(16, 24, 40, 0.05)',
-  widgetBorder: 'rgba(255, 255, 255, 0.92)',
+  widget: 'rgba(255, 255, 255, 0.90)',
+  widgetFill: 'rgba(18, 30, 50, 0.045)',
+  widgetBorder: 'rgba(150, 173, 208, 0.30)',
 };
 
 const dark: ThemeColors = {
-  background: '#05060C',
-  backdrop: ['#070C1A', '#0B1024', '#150B20'],
-  orbA: 'rgba(37, 99, 235, 0.55)',
-  orbB: 'rgba(124, 58, 237, 0.50)',
-  orbC: 'rgba(236, 72, 153, 0.34)',
+  background: '#0E1117',
+  backdrop: ['#0E1117', '#111620', '#141A24'],
+  backdropLight: 'rgba(120, 160, 220, 0.10)',
 
-  glassFill: 'rgba(255, 255, 255, 0.06)',
-  glassFillStrong: 'rgba(255, 255, 255, 0.12)',
-  glassBorder: 'rgba(255, 255, 255, 0.34)',
-  glassBorderSoft: 'rgba(255, 255, 255, 0.16)',
-  glassHighlight: 'rgba(255, 255, 255, 0.65)',
-  glassSheen: ['rgba(255, 255, 255, 0.18)', 'rgba(255, 255, 255, 0)'],
-  glassShade: 'rgba(255, 255, 255, 0.05)',
-  glassShadow: 'rgba(0, 0, 0, 0.7)',
+  glassFill: 'rgba(26, 32, 44, 0.84)',
+  glassFillStrong: 'rgba(33, 41, 55, 0.90)',
+  glassBorder: 'rgba(255, 255, 255, 0.11)',
+  glassBorderSoft: 'rgba(255, 255, 255, 0.07)',
+  glassHighlight: 'rgba(255, 255, 255, 0.18)',
+  glassSheen: ['rgba(255, 255, 255, 0.07)', 'rgba(255, 255, 255, 0)'],
+  glassShade: 'rgba(0, 0, 0, 0.14)',
+  glassShadow: 'rgba(0, 0, 0, 0.55)',
+  glassTint: ['rgba(90, 150, 255, 0)', 'rgba(90, 150, 255, 0.10)'],
 
-  label: '#FFFFFF',
-  secondaryLabel: 'rgba(235, 235, 245, 0.64)',
-  tertiaryLabel: 'rgba(235, 235, 245, 0.38)',
-  separator: 'rgba(235, 235, 245, 0.14)',
-  hairline: 'rgba(235, 235, 245, 0.26)',
+  label: '#F2F6FC',
+  secondaryLabel: 'rgba(224, 233, 247, 0.62)',
+  tertiaryLabel: 'rgba(224, 233, 247, 0.36)',
+  separator: 'rgba(224, 233, 247, 0.10)',
+  hairline: 'rgba(224, 233, 247, 0.18)',
 
-  tint: '#4DA3FF',
-  tintSoft: 'rgba(77, 163, 255, 0.18)',
+  tint: '#6FA8FF',
+  tintSoft: 'rgba(111, 168, 255, 0.16)',
+  tintGradient: ['#5F9BFF', '#2F6FF0'],
+  tintShadow: 'rgba(0, 0, 0, 0.45)',
+  onTint: '#FFFFFF',
   success: '#32D583',
-  successSoft: 'rgba(50, 213, 131, 0.18)',
-  track: 'rgba(235, 235, 245, 0.14)',
+  successSoft: 'rgba(50, 213, 131, 0.16)',
+  track: 'rgba(224, 233, 247, 0.12)',
   danger: '#FF6B61',
 
-  widget: 'rgba(28, 28, 30, 0.92)',
-  widgetFill: 'rgba(255, 255, 255, 0.08)',
-  widgetBorder: 'rgba(255, 255, 255, 0.18)',
+  widget: 'rgba(23, 29, 40, 0.94)',
+  widgetFill: 'rgba(255, 255, 255, 0.06)',
+  widgetBorder: 'rgba(255, 255, 255, 0.10)',
 };
 
 export const palettes = { light, dark } as const;

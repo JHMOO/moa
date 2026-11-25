@@ -1,6 +1,6 @@
 # 매일 루틴 (Daily Routine)
 
-매일 지키고 싶은 일을 체크하는 **Apple Liquid Glass(iOS 26 스타일)** 루틴 앱입니다.
+매일 지키고 싶은 일을 체크하는 **토스 스타일 맑은 글래스** 루틴 앱입니다.
 **Expo(React Native) + TypeScript** 로 만들어서, Windows PC에서 `npx expo start` 를 켜고
 아이폰 **Expo Go** 앱으로 QR만 찍으면 네이티브 빌드 없이 바로 실행됩니다.
 
@@ -10,8 +10,8 @@
 | **달성률** | `주간 / 월간 / 연간` 전환. 루틴별 달성률 % + 월간·연간은 **이모지 포인트 컬러 사각박스(잔디)** |
 | **위젯** | iOS 홈 화면 위젯 **미리보기 2종**(오늘 체크 · 주간 달성 횟수) + 위젯 설정 |
 
-> 디자인: 반투명 유리 카드, 빛나는 1px 반사 테두리, 떠 있는 유리 필 탭바.
-> 라이트/다크 모드 모두에서 유리가 비치는 배경 그라디언트 + 광원(오브)을 함께 구성했습니다.
+> 디자인: 차분한 쿨그레이/아이스 화이트 바탕 위의 **깨끗한 밀키 화이트 유리 카드**, 얇고 선명한 1px 테두리, 부드러운 확산 그림자.
+> 주요 CTA·활성 탭·활성 세그먼트는 **부드러운 블루 그라디언트**(`#5A96FF → #2E6FF2`), 보조 버튼은 맑은 아이스 글래스입니다. 라이트/다크 모두 구성했습니다.
 
 ---
 
@@ -105,20 +105,24 @@ npx expo start
 
 ---
 
-## 3. 디자인: Apple Liquid Glass
+## 3. 디자인: 토스 스타일 맑은 글래스
 
-유리 카드는 **네 겹**을 포개서 만듭니다 (`src/components/Glass.tsx`).
+유리 카드는 **한 겹의 밀키 화이트 표면**을 여러 레이어로 다듬어 만듭니다 (`src/components/Glass.tsx`).
 
 | 겹 | 역할 |
 | --- | --- |
-| `BlurView` (`expo-blur`) | 뒤 배경(그라디언트·광원·다른 카드)을 흐림 |
-| `glassFill` + `glassSheen` | 유리 자체의 반투명 색 + 위에서 아래로 사라지는 광택 |
-| 1px 테두리 + 상단 하이라이트 | 빛을 받는 유리 모서리 (specular highlight) |
-| 아래쪽 그늘 | 유리에 두께감 |
+| `BlurView` (`expo-blur`) | 뒤 배경을 아주 살짝 흐려 유리 질감을 더함 |
+| `glassFill` + `glassSheen` | 밀키 화이트 채움(라이트 0.85 / 다크 0.84) + 위에서 아래로 사라지는 광택 |
+| 1px 실루엣 테두리 + 안쪽 베벨 | 선명하지만 과하지 않은 경계 |
+| 상단 하이라이트 | 위쪽 모서리에만 걸리는 밝은 선 |
+| (선택) 블루 틴트 | 요약·강조 카드의 **아래쪽에만** 아주 옅게 까는 포인트 |
 
-- 배경은 `GlassBackdrop` — 그라디언트 3색 + 은은한 광원(오브) 3개
-- **플로팅 유리 필 탭바**: 화면 위에 떠 있고, 활성 탭은 유리 알약으로 강조
-- **세그먼트 컨트롤**: 유리 트랙 위에서 흰 썸이 스프링으로 미끄러짐
+- 배경은 `GlassBackdrop` — 보라/핑크/시안 그라디언트와 큰 광원(오브)을 걷어내고
+  `#F5F7FB → #E6ECF5`(다크 `#0E1117 → #141A24`)의 은은한 세로 그라디언트 + 위쪽의 옅은 빛만 남겼습니다.
+- **주요 CTA**: `PrimaryButton` — `#5A96FF → #2E6FF2` 그라디언트 + 상단 하이라이트 + 블루 그림자
+- **보조 버튼**: `GlassButton` — 맑은 아이스/화이트 글래스 + 얇은 테두리
+- **플로팅 유리 필 탭바**: 활성 탭만 블루 그라디언트 알약으로 채움
+- **세그먼트 컨트롤**: 유리 트랙 위에서 블루 그라디언트 썸이 스프링으로 미끄러짐
 - 밀도 원칙: 카드 안쪽 여백은 줄이되, **행 사이 1px 구분선 · 항목 경계 테두리 · 이모지 포인트 컬러**로
   서로 헷갈리지 않게 구분했습니다. (한 화면에 최대한 많은 루틴이 보이도록)
 
@@ -133,7 +137,7 @@ src/
   models/types.ts              Routine, CompletionLog, PersistedState (2단계 위젯과 공유할 모델)
   constants/routines.ts        이모지 40종, 주간 목표 선택지, 샘플 루틴 3개, id 생성
   constants/emojiPalette.ts    이모지 → 포인트 컬러 매핑 + 기본 팔레트
-  theme.ts                     Liquid Glass 라이트/다크 팔레트, useTheme()
+  theme.ts                     맑은 글래스 라이트/다크 팔레트, useTheme()
   utils/date.ts                YYYY-MM-DD 변환, 월요일 시작 주차, 한국어 날짜 포맷
   utils/week.ts                완료 키, 요일별 도트, 이번 주 n/목표, 연속 달성
   utils/periods.ts             주간·월간·연간 기간 집계, 월 그리드, 연간 잔디
@@ -145,6 +149,7 @@ src/
   hooks/useWidgetSettings.ts   위젯 설정 상태 + 저장
   hooks/useTodayKey.ts         오늘 날짜 키 (자정 넘김 자동 반영)
   components/Glass.tsx         유리 표면(GlassSurface) + 배경(GlassBackdrop)
+  components/PrimaryButton.tsx 블루 그라디언트 CTA(TintSurface·PrimaryButton) + 보조 GlassButton
   components/SegmentedControl.tsx  유리 세그먼트 (주간/월간/연간, 개수 선택)
   components/TabBar.tsx        플로팅 유리 필 탭바 (오늘/달성률/위젯)
   components/RoutineRow.tsx    오늘 화면의 루틴 한 줄
@@ -230,7 +235,7 @@ export type CompletionLog = Record<CompletionKey, number>;
 | `npx expo export --platform ios` | iOS 번들 생성 성공 (Hermes 1.6MB) |
 | `npx expo-doctor` | 20/20 검사 통과 |
 | 유틸 런타임 검증 (30건) | 이모지 추천 18건(한글·영문, 매칭 실패·빈 문자열 포함), 포인트 컬러, 주/월/연 기간 경계, 월 그리드(11월 1일=일요일), 연간 잔디(53주·365일), 기간별 완료 수, 주간/월간/연간 달성률 분모, 목표 달성 판정, 빈 목록 분모 0 — 전부 통과 |
-| 화면 렌더 확인 | 웹 빌드로 라이트/다크 × (오늘·주간·월간·연간·위젯·시트) 실제 렌더를 캡처해 레이아웃·밀도·유리 질감 확인 |
+| 화면 렌더 확인 | 이번 리디자인은 코드 변경 + `tsc`·`expo export`·`expo-doctor` 검증으로 확인했습니다. 실기기(Expo Go)에서 한 번 눈으로 확인해 주세요. |
 
 아이폰 실기기 화면은 Expo Go로 `npx expo start` 후 확인해 주세요 (이 저장소는 실기기 없이 작성됨).
 `BlurView` 는 iOS에서 네이티브 재질로 그려져 웹 미리보기보다 유리에 더 가깝게 보입니다.

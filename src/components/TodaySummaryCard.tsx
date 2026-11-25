@@ -17,7 +17,7 @@ export function TodaySummaryCard({ dayProgress, weekSummary }: TodaySummaryCardP
   const allDone = dayProgress.allDone && dayProgress.total > 0;
 
   return (
-    <GlassSurface contentStyle={styles.card}>
+    <GlassSurface tint contentStyle={styles.card}>
       <View style={styles.topRow}>
         <Text style={[styles.caption, { color: colors.secondaryLabel }]}>오늘의 달성</Text>
         <Text style={[styles.weekLine, { color: colors.secondaryLabel }]}>
@@ -46,8 +46,9 @@ export function TodaySummaryCard({ dayProgress, weekSummary }: TodaySummaryCardP
       <ProgressBar
         ratio={dayProgress.ratio}
         color={allDone ? colors.success : colors.tint}
+        gradient={allDone ? undefined : colors.tintGradient}
         trackColor={colors.track}
-        borderColor={colors.glassBorderSoft}
+        borderColor={colors.hairline}
         height={7}
       />
     </GlassSurface>

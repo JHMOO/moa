@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { routinePointColor } from '../constants/emojiPalette';
 import type { CompletionLog, Routine } from '../models/types';
@@ -14,6 +14,7 @@ import {
   isCompleted,
 } from '../utils/week';
 import { GlassSurface } from '../components/Glass';
+import { PrimaryButton } from '../components/PrimaryButton';
 import { RoutineRow } from '../components/RoutineRow';
 import { TodaySummaryCard } from '../components/TodaySummaryCard';
 
@@ -68,21 +69,15 @@ export function TodayScreen({
         <Text style={[styles.sectionTitle, { color: colors.secondaryLabel }]}>
           루틴 {routines.length}개
         </Text>
-        <Pressable
+        <PrimaryButton
+          label="＋ 추가"
           onPress={onAdd}
-          accessibilityRole="button"
           accessibilityLabel="루틴 추가"
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.addChip,
-            {
-              backgroundColor: pressed ? colors.tintSoft : colors.glassFill,
-              borderColor: colors.glassBorder,
-            },
-          ]}
-        >
-          <Text style={[styles.addChipText, { color: colors.tint }]}>＋ 추가</Text>
-        </Pressable>
+          height={28}
+          radius={999}
+          labelStyle={styles.addChipText}
+          style={styles.addChip}
+        />
       </View>
 
       {routines.length === 0 ? (
@@ -94,18 +89,14 @@ export function TodayScreen({
             매일 지키고 싶은 일을 하나 추가해 보세요.{'\n'}
             주간 목표만큼 채우면 달성률 화면에 색으로 쌓여요.
           </Text>
-          <Pressable
+          <PrimaryButton
+            label="＋ 첫 루틴 추가하기"
             onPress={onAdd}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.emptyButton,
-              { backgroundColor: pressed ? colors.tintSoft : colors.glassFill },
-            ]}
-          >
-            <Text style={[styles.emptyButtonText, { color: colors.tint }]}>
-              ＋ 첫 루틴 추가하기
-            </Text>
-          </Pressable>
+            height={42}
+            radius={13}
+            labelStyle={styles.emptyButtonText}
+            style={styles.emptyButton}
+          />
         </GlassSurface>
       ) : (
         <GlassSurface contentStyle={styles.list}>
@@ -169,16 +160,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   addChip: {
-    paddingHorizontal: 10,
-    height: 26,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth * 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minWidth: 62,
   },
   addChipText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
+    letterSpacing: -0.1,
   },
   list: {
     paddingVertical: 2,
@@ -198,14 +185,9 @@ const styles = StyleSheet.create({
   },
   emptyButton: {
     marginTop: 6,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   emptyButtonText: {
     fontSize: 14,
-    fontWeight: '700',
   },
   hint: {
     fontSize: 11.5,

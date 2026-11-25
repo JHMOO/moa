@@ -77,7 +77,7 @@ export function StatsScreen({
         onChange={(next) => setPeriod(next)}
       />
 
-      <GlassSurface contentStyle={styles.summary}>
+      <GlassSurface tint contentStyle={styles.summary}>
         <View style={styles.summaryTop}>
           <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
             {period === 'week' ? '이번 주 달성' : period === 'month' ? '이번 달 달성' : '올해 달성'}
@@ -97,8 +97,9 @@ export function StatsScreen({
         <ProgressBar
           ratio={stat.ratio}
           color={colors.tint}
+          gradient={colors.tintGradient}
           trackColor={colors.track}
-          borderColor={colors.glassBorderSoft}
+          borderColor={colors.hairline}
           height={7}
         />
         <Text style={[styles.summaryDetail, { color: colors.secondaryLabel }]}>

@@ -21,6 +21,7 @@ import { RADIUS, useTheme } from '../theme';
 import type { RoutineDraft } from '../hooks/useRoutineStore';
 import { suggestEmojis } from '../utils/emoji';
 import { GlassBackdrop, GlassSurface } from './Glass';
+import { PrimaryButton, TintSurface } from './PrimaryButton';
 
 interface AddRoutineSheetProps {
   visible: boolean;
@@ -149,7 +150,10 @@ export function AddRoutineSheet({
             hitSlop={10}
             style={({ pressed }) => [
               styles.headerButton,
-              { backgroundColor: pressed ? colors.tintSoft : colors.glassFill, borderColor: colors.glassBorder },
+              {
+                backgroundColor: pressed ? colors.tintSoft : colors.glassFillStrong,
+                borderColor: colors.glassBorder,
+              },
             ]}
           >
             <Text style={[styles.headerButtonText, { color: colors.label }]}>취소</Text>
@@ -169,19 +173,19 @@ export function AddRoutineSheet({
             style={({ pressed }) => [
               styles.headerButton,
               {
-                backgroundColor: canSubmit
-                  ? pressed
-                    ? colors.tintSoft
-                    : withAlpha(colors.tint, 0.18)
-                  : colors.glassFill,
-                borderColor: canSubmit ? withAlpha(colors.tint, 0.5) : colors.glassBorder,
+                opacity: pressed ? 0.88 : 1,
+                backgroundColor: canSubmit ? 'transparent' : colors.glassFill,
+                borderColor: canSubmit ? 'transparent' : colors.glassBorder,
               },
             ]}
           >
+            {canSubmit ? (
+              <TintSurface radius={999} style={StyleSheet.absoluteFill} />
+            ) : null}
             <Text
               style={[
                 styles.headerButtonText,
-                { color: canSubmit ? colors.tint : colors.tertiaryLabel, fontWeight: '800' },
+                { color: canSubmit ? colors.onTint : colors.tertiaryLabel, fontWeight: '800' },
               ]}
             >
               저장
@@ -202,8 +206,8 @@ export function AddRoutineSheet({
             style={[
               styles.inputWrap,
               {
-                backgroundColor: colors.glassFill,
-                borderColor: title.length > 0 ? withAlpha(emojiColor, 0.5) : colors.hairline,
+                backgroundColor: colors.glassFillStrong,
+                borderColor: title.length > 0 ? withAlpha(emojiColor, 0.45) : colors.glassBorder,
               },
             ]}
           >
@@ -274,10 +278,10 @@ export function AddRoutineSheet({
                       styles.suggestChip,
                       {
                         backgroundColor: selected
-                          ? withAlpha(candidateColor, 0.24)
-                          : colors.glassFill,
-                        borderColor: selected ? candidateColor : colors.hairline,
-                        borderWidth: selected ? 1.8 : 1,
+                          ? withAlpha(candidateColor, 0.20)
+                          : colors.glassFillStrong,
+                        borderColor: selected ? candidateColor : colors.glassBorder,
+                        borderWidth: selected ? 1.6 : 1,
                       },
                     ]}
                   >
@@ -309,9 +313,9 @@ export function AddRoutineSheet({
                   style={[
                     styles.emojiCell,
                     {
-                      backgroundColor: selected ? withAlpha(choiceColor, 0.24) : colors.glassFill,
+                      backgroundColor: selected ? withAlpha(choiceColor, 0.20) : colors.glassFillStrong,
                       borderColor: selected ? choiceColor : 'transparent',
-                      borderWidth: selected ? 1.8 : 1,
+                      borderWidth: selected ? 1.6 : 1,
                     },
                   ]}
                 >
@@ -337,15 +341,16 @@ export function AddRoutineSheet({
                   style={[
                     styles.goalChip,
                     {
-                      backgroundColor: selected ? colors.tint : colors.glassFill,
-                      borderColor: selected ? colors.tint : colors.hairline,
+                      backgroundColor: selected ? 'transparent' : colors.glassFillStrong,
+                      borderColor: selected ? 'transparent' : colors.glassBorder,
                     },
                   ]}
                 >
+                  {selected ? <TintSurface radius={10} style={StyleSheet.absoluteFill} /> : null}
                   <Text
                     style={[
                       styles.goalChipText,
-                      { color: selected ? '#FFFFFF' : colors.label },
+                      { color: selected ? colors.onTint : colors.label },
                     ]}
                   >
                     {option === 7 ? '매일' : option}
@@ -368,7 +373,7 @@ export function AddRoutineSheet({
           <View
             style={[
               styles.previewCard,
-              { backgroundColor: colors.glassFill, borderColor: colors.hairline },
+              { backgroundColor: colors.glassFillStrong, borderColor: colors.glassBorder },
             ]}
           >
             <View style={[styles.previewAccent, { backgroundColor: emojiColor }]} />
@@ -411,32 +416,14 @@ export function AddRoutineSheet({
           flat
           contentStyle={[styles.footer, { paddingBottom: insets.bottom + 10 }]}
         >
-          <Pressable
+          <PrimaryButton
+            label={editing ? '수정 저장' : '루틴 저장'}
             onPress={handleSubmit}
             disabled={!canSubmit}
-            accessibilityRole="button"
-            accessibilityLabel="저장"
-            accessibilityState={{ disabled: !canSubmit }}
-            style={({ pressed }) => [
-              styles.saveButton,
-              {
-                backgroundColor: canSubmit
-                  ? pressed
-                    ? withAlpha(colors.tint, 0.8)
-                    : colors.tint
-                  : colors.track,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.saveButtonText,
-                { color: canSubmit ? '#FFFFFF' : colors.tertiaryLabel },
-              ]}
-            >
-              {editing ? '수정 저장' : '루틴 저장'}
-            </Text>
-          </Pressable>
+            height={50}
+            radius={16}
+            labelStyle={styles.saveButtonText}
+          />
           {!canSubmit ? (
             <Text style={[styles.footerHint, { color: colors.tertiaryLabel }]}>
               이름을 입력하면 저장할 수 있어요
@@ -641,12 +628,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 8,
     gap: 4,
-  },
-  saveButton: {
-    height: 50,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   saveButtonText: {
     fontSize: 16,

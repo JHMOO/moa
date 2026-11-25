@@ -10,6 +10,7 @@ import {
 
 import { useTheme } from '../theme';
 import { GlassSurface } from './Glass';
+import { TintSurface } from './PrimaryButton';
 
 interface Segment<T extends string> {
   key: T;
@@ -26,7 +27,10 @@ interface SegmentedControlProps<T extends string> {
 
 const PADDING = 3;
 
-/** 유리 알약(pill) 안에서 흰 썸(thumb)이 미끄러지는 iOS 세그먼트 컨트롤 */
+/**
+ * 유리 트랙 안에서 활성 썸이 블루 그라디언트로 미끄러지는 세그먼트 컨트롤.
+ * (레퍼런스의 활성 토글처럼 "지금 고른 것"만 파랗게 채운다)
+ */
 export function SegmentedControl<T extends string>({
   segments,
   value,
@@ -65,12 +69,13 @@ export function SegmentedControl<T extends string>({
               styles.thumb,
               {
                 width: itemWidth,
-                backgroundColor: colors.glassFillStrong,
-                borderColor: colors.glassBorder,
                 transform: [{ translateX }],
+                shadowColor: colors.tintShadow,
               },
             ]}
-          />
+          >
+            <TintSurface radius={999} style={StyleSheet.absoluteFill} />
+          </Animated.View>
         ) : null}
 
         {segments.map((segment) => {
@@ -81,7 +86,7 @@ export function SegmentedControl<T extends string>({
               onPress={() => onChange(segment.key)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              style={styles.item}
+              style={({ pressed }) => [styles.item, { opacity: pressed ? 0.85 : 1 }]}
               hitSlop={4}
             >
               <Text
@@ -89,14 +94,21 @@ export function SegmentedControl<T extends string>({
                 style={[
                   styles.label,
                   {
-                    color: active ? colors.label : colors.secondaryLabel,
-                    fontWeight: active ? '700' : '600',
+                    color: active ? colors.onTint : colors.secondaryLabel,
+                    fontWeight: active ? '800' : '600',
                   },
                 ]}
               >
                 {segment.label}
                 {segment.badge ? (
-                  <Text style={{ color: colors.tertiaryLabel }}> {segment.badge}</Text>
+                  <Text
+                    style={{
+                      color: active ? 'rgba(255,255,255,0.72)' : colors.tertiaryLabel,
+                    }}
+                  >
+                    {' '}
+                    {segment.badge}
+                  </Text>
                 ) : null}
               </Text>
             </Pressable>
@@ -124,12 +136,11 @@ const styles = StyleSheet.create({
     left: PADDING,
     bottom: PADDING,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    shadowColor: '#000000',
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    overflow: 'hidden',
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
   item: {
     flex: 1,

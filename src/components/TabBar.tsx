@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../theme';
 import { GlassSurface } from './Glass';
+import { TintSurface } from './PrimaryButton';
 
 export type TabKey = 'today' | 'stats' | 'widget';
 
@@ -13,10 +14,7 @@ interface TabBarProps {
 }
 
 /** 탭 아이콘을 View로 그려 아이콘 폰트 의존성을 없앴다. */
-function TabIcon({ tab, active }: { tab: TabKey; active: boolean }) {
-  const { colors } = useTheme();
-  const color = active ? colors.tint : colors.secondaryLabel;
-
+function TabIcon({ tab, active, color }: { tab: TabKey; active: boolean; color: string }) {
   if (tab === 'today') {
     return (
       <View style={[styles.todayRing, { borderColor: color }]}>
@@ -50,7 +48,7 @@ function TabIcon({ tab, active }: { tab: TabKey; active: boolean }) {
   );
 }
 
-/** 화면 위에 떠 있는 유리 알약 탭바 */
+/** 화면 위에 떠 있는 밀키 유리 알약 탭바 — 활성 탭만 블루 그라디언트로 채운다 */
 export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
   const { colors } = useTheme();
   const items: Array<{ key: TabKey; label: string }> = [
@@ -61,43 +59,43 @@ export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
 
   return (
     <View
-      style={[
-        styles.wrap,
-        { bottom: Math.max(bottomInset, 8) + 6, left: 14, right: 14 },
-      ]}
+      style={[styles.wrap, { bottom: Math.max(bottomInset, 8) + 6, left: 14, right: 14 }]}
     >
-      <GlassSurface radius={999} intensity={46} strong contentStyle={styles.pill}>
+      <GlassSurface radius={999} intensity={42} strong contentStyle={styles.pill}>
         <View style={styles.row}>
           {items.map((item) => {
             const isActive = item.key === active;
+            const iconColor = isActive ? colors.onTint : colors.secondaryLabel;
+            const label = (
+              <View style={styles.itemInner}>
+                <TabIcon tab={item.key} active={isActive} color={iconColor} />
+                <Text
+                  style={[
+                    styles.label,
+                    { color: isActive ? colors.onTint : colors.secondaryLabel },
+                  ]}
+                >
+                  {item.label}
+                </Text>
+              </View>
+            );
+
             return (
               <Pressable
                 key={item.key}
                 onPress={() => onChange(item.key)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
-                style={styles.item}
+                style={({ pressed }) => [styles.item, { opacity: pressed ? 0.85 : 1 }]}
                 hitSlop={4}
               >
-                <View
-                  style={[
-                    styles.itemInner,
-                    isActive && {
-                      backgroundColor: colors.tintSoft,
-                      borderColor: colors.glassBorderSoft,
-                    },
-                  ]}
-                >
-                  <TabIcon tab={item.key} active={isActive} />
-                  <Text
-                    style={[
-                      styles.label,
-                      { color: isActive ? colors.tint : colors.secondaryLabel },
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </View>
+                {isActive ? (
+                  <TintSurface radius={999} style={styles.activePill}>
+                    {label}
+                  </TintSurface>
+                ) : (
+                  label
+                )}
               </Pressable>
             );
           })}
@@ -118,10 +116,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     padding: 5,
-    gap: 2,
+    gap: 4,
   },
   item: {
     flex: 1,
+  },
+  activePill: {
+    borderRadius: 999,
   },
   itemInner: {
     flexDirection: 'row',
@@ -131,8 +132,6 @@ const styles = StyleSheet.create({
     height: 40,
     paddingHorizontal: 6,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent',
   },
   label: {
     fontSize: 12.5,

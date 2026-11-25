@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { withAlpha } from '../constants/emojiPalette';
 import type { CompletionLog, Routine } from '../models/types';
 import {
   WIDGET_MAX_ITEMS_OPTIONS,
@@ -214,7 +213,7 @@ export function WidgetScreen({
           <Switch
             value={settings.showCompleted}
             onValueChange={(value) => onUpdateSettings({ showCompleted: value })}
-            trackColor={{ false: colors.track, true: withAlpha(colors.tint, 0.55) }}
+            trackColor={{ false: colors.track, true: colors.tint }}
             thumbColor="#FFFFFF"
             ios_backgroundColor={colors.track}
           />

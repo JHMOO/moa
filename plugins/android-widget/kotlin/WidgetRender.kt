@@ -21,6 +21,7 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.StrikethroughSpan
+import android.util.Log
 import android.util.Size
 import android.util.SizeF
 import android.util.TypedValue
@@ -177,6 +178,8 @@ internal object WidgetRender {
     private const val MAX_BITMAP_SIDE_PX = 1000f
     private const val MAX_BITMAP_DENSITY = 2.0f
 
+    private const val TAG = "RoutineWidget"
+
     // ---------------------------------------------------------------- 갱신 진입점
 
     fun updateAll(context: Context) {
@@ -201,6 +204,8 @@ internal object WidgetRender {
         val views = try {
             buildToday(context, manager, appWidgetId)
         } catch (error: Throwable) {
+            // 조용한 실패는 원인을 숨긴다 — 다음에 같은 일이 생기면 logcat 에서 볼 수 있게 남긴다.
+            Log.w(TAG, "오늘 체크 위젯을 그리지 못해 폴백 화면으로 갱신합니다", error)
             try {
                 todayFallback(context)
             } catch (fallbackError: Throwable) {
@@ -211,6 +216,7 @@ internal object WidgetRender {
             manager.updateAppWidget(appWidgetId, views)
         } catch (error: Throwable) {
             // 런처가 갱신을 받지 못해도(예: 너무 큰 Bitmap) 앱 동작에는 영향이 없다.
+            Log.w(TAG, "오늘 체크 위젯 갱신을 런처가 받지 못했습니다", error)
         }
     }
 
@@ -224,6 +230,7 @@ internal object WidgetRender {
         val views = try {
             buildStats(context, manager, appWidgetId)
         } catch (error: Throwable) {
+            Log.w(TAG, "달성률 위젯을 그리지 못해 폴백 화면으로 갱신합니다", error)
             try {
                 statsFallback(context, WidgetPalette.of(readSnapshotQuietly(context)))
             } catch (fallbackError: Throwable) {
@@ -233,6 +240,7 @@ internal object WidgetRender {
         try {
             manager.updateAppWidget(appWidgetId, views)
         } catch (error: Throwable) {
+            Log.w(TAG, "달성률 위젯 갱신을 런처가 받지 못했습니다", error)
             try {
                 manager.updateAppWidget(
                     appWidgetId,

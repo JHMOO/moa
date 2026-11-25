@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 안내 문구 한 줄 ("앱을 열면 루틴이 표시돼요", "+3개 더") -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rw_message"
+    android:layout_width="match_parent"
+    android:layout_height="24dp"
+    android:ellipsize="end"
+    android:gravity="center_vertical"
+    android:singleLine="true"
+    android:textColor="#8C8880"
+    android:textSize="11sp" />

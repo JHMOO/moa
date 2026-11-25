@@ -7,6 +7,9 @@
     "icon": "./assets/icon.png",
     "scheme": "dailyroutine",
     "userInterfaceStyle": "automatic",
+    "plugins": [
+      "./plugins/withAndroidWidgets"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.jhmo.dailyroutine"

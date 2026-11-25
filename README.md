@@ -110,6 +110,10 @@ npx expo start
 - 설정은 `AsyncStorage`에 저장되고, 같은 값이 **위젯 스냅샷 JSON v3**(`widgetSnapshot.ts`)에도 함께 기록됨
   (2단계 WidgetKit이 그대로 읽습니다. 화면에 마지막 동기화 시각이 표시됩니다)
 
+**안드로이드도 같은 위젯 2종을 실제 홈 화면에서 씁니다** (Expo Go에는 없고, APK/개발 빌드에서만).
+안드로이드 위젯은 홈 화면에서 늘린 크기에 맞춰 표시 개수·2열 그리드가 자동으로 바뀌고,
+위젯의 루틴을 누르면 앱을 열지 않아도 바로 체크/해제됩니다. 자세한 구조와 빌드 방법은 **[10장](#10-안드로이드-홈-화면-위젯--apk-빌드)**.
+
 ### 설정
 - **앱 포인트 색상**: 동그란 스와치 12색(블랙·그레이·브라운·레드·오렌지·앰버·그린·틸·블루·인디고·퍼플·핑크)
   - 고른 색이 `+` FAB, 스위치 on 색, 오늘 표시 점, 선택 강조 등 **테마의 포인트 색을 쓰는 모든 곳**에 즉시 반영
@@ -164,8 +168,9 @@ src/
   storage/routineStorage.ts    AsyncStorage 읽기/쓰기, 스키마 버전, 샘플 시드
   storage/appSettings.ts       앱 설정(포인트 색 12종·테마·햅틱) + 저장
   storage/widgetSettings.ts    위젯 설정(규격 소/중/대·기간·표시 루틴·완료 표시) 저장 + 예전 설정 마이그레이션
-  storage/widgetSnapshot.ts    위젯 스냅샷 JSON v3 빌더 (미리보기·2단계 위젯 공용)
-  hooks/useRoutineStore.ts     상태 + 저장 (체크/추가/수정/삭제)
+  storage/widgetSnapshot.ts    위젯 스냅샷 JSON v3.1 빌더 (미리보기·iOS WidgetKit·안드로이드 위젯 공용)
+  storage/androidWidget.ts     안드로이드 위젯과 파일로 주고받기 (snapshot.json 쓰기 / pending.json 읽기)
+  hooks/useRoutineStore.ts     상태 + 저장 (체크/추가/수정/삭제, 위젯 체크 합치기)
   hooks/useAppSettings.ts      앱 설정 상태 + 저장
   hooks/useWidgetSettings.ts   위젯 설정 상태 + 저장
   hooks/useTodayKey.ts         오늘 날짜 키 (자정 넘김 자동 반영)
@@ -182,6 +187,10 @@ src/
   screens/StatsScreen.tsx      달성률 화면
   screens/WidgetScreen.tsx     위젯 설정 화면
   screens/SettingsScreen.tsx   설정 화면 (포인트 색·테마·햅틱·버전)
+plugins/
+  withAndroidWidgets.js        Expo Config Plugin: prebuild 때 안드로이드 위젯 코드·리소스·리시버를 넣는다
+  android-widget/kotlin/       위젯 Kotlin 소스 (Provider 2개 · RemoteViews 렌더 · 파일 저장소 · 새로고침 모듈)
+  android-widget/res/          위젯 레이아웃·문자열·drawable·appwidget-provider 정보
 ```
 
 ---
@@ -285,10 +294,19 @@ export type CompletionLog = Record<CompletionKey, number>;
 | 위젯 페이로드 검증 (7건) | 대형 체크 위젯 `items 16 / capacity 16`, 달성률 `8` (주간·월간·연간 모두), 중형은 예전 그대로(4/3), 완료 숨김·선택 루틴, 스냅샷 JSON v3 직렬화 — 전부 통과 |
 | 웹 빌드 실측 | ① 대형 위젯: 체크 16개(2열 × 8줄) / 달성률 8개(2열 × 4줄)가 카드 밖으로 넘치지 않음(375·390 폭 모두) ② 수정 저장: 이름 변경 → 저장 → 목록 반영·시트 닫힘 ③ 빈 이름으로 저장 → `이름을 입력하면 저장할 수 있어요` 안내 + 시트 유지 ④ 취소 후 다시 열기·같은 루틴 재수정·연타·새 루틴 추가까지 12개 시나리오 통과 |
 | 새 클론 검증 | `git clone` → `npm ci` → `npx tsc --noEmit` 통과 (제거한 두 패키지가 `node_modules` 에 없음) |
+| `npx expo prebuild --platform android --clean` (안드로이드 위젯 추가 후) | Kotlin 6개 → `app/src/main/java/com/jhmo/dailyroutine/widget/`, 레이아웃 8개·drawable 2개·strings·appwidget-provider 2개가 생성되고, 매니페스트에 AppWidgetProvider 리시버 2개, `MainApplication.kt` 의 `PackageList` 에 `RoutineWidgetPackage()` 가 추가됨. 두 번 연속 실행해도 중복 없음(멱등) |
+| `npx tsc --noEmit` (안드로이드 위젯 추가 후) | 타입 오류 0건 |
+| `npx expo export --platform android` | Android 번들 생성 성공 (648 modules, Hermes 1.7MB) |
+| `npx expo export --platform ios` | iOS 번들 생성 성공 (650 modules, Hermes 1.7MB) — Expo Go 화면은 그대로 |
+| `npx expo-doctor` | 20/20 checks passed |
 
 아이폰 실기기 화면은 Expo Go로 `npx expo start` 후 확인해 주세요 (이 저장소는 실기기 없이 작성됨).
 `expo-blur`·`expo-linear-gradient` 는 **제거**했습니다 — 화면에서 쓰지 않으므로 설치할 필요가 없습니다.
 `npm install` 을 한 번 실행하면 예전 `node_modules` 에 남아 있던 두 패키지도 정리됩니다.
+
+> 안드로이드 위젯의 Kotlin·레이아웃은 이 환경에서 풀 Gradle 빌드까지는 돌리지 못했습니다(Android SDK/NDK 없음).
+> `prebuild` 산출물(파일 배치·매니페스트·리소스 참조 이름)은 위처럼 확인했고, 실제 컴파일은
+> EAS Build 또는 `npx expo run:android` 가 처음 하는 단계입니다. 빌드 로그에서 `:app:compileDebugKotlin` 오류가 나오면 알려 주세요.
 
 ---
 
@@ -415,7 +433,109 @@ npx eas-cli@latest build --profile development --platform ios
 
 ---
 
-## 10. 다음에 붙이면 좋은 것
+## 10. 안드로이드 홈 화면 위젯 + APK 빌드
+
+아이폰은 Expo Go로 그대로 쓰고, **안드로이드만 APK로 빌드해 홈 화면 위젯을 시험**할 수 있게 만들었습니다.
+위젯은 서드파티 위젯 라이브러리 없이 **Expo Config Plugin + 순수 Kotlin(AppWidgetProvider + RemoteViews)** 로 붙였습니다.
+
+### 10.1 구조 (파일 4개면 끝)
+
+```
+plugins/withAndroidWidgets.js      prebuild 때 ① Kotlin 복사 ② res 복사 ③ 매니페스트에 리시버 2개 ④ MainApplication 에 모듈 등록
+plugins/android-widget/kotlin/
+  TodayWidgetProvider.kt          ① 위젯 리시버 — 탭(체크/해제) · 날짜 변경 · 크기 변경 처리
+  StatsWidgetProvider.kt          ② 위젯 리시버 — 표시 전용, 탭하면 앱 열림
+  WidgetRender.kt                 RemoteViews 로 그리기 (위젯 크기 → 표시 개수·2열 판단)
+  WidgetStore.kt                  스냅샷 JSON 읽기 · 체크 기록 파일 쓰기 · 날짜 계산
+  RoutineWidgetModule.kt          앱(JS) → 위젯 새로고침 (`refreshWidgets()`)
+  RoutineWidgetPackage.kt         위 모듈을 RN 패키지 목록에 넣는 클래스
+plugins/android-widget/res/       위젯 레이아웃 · 문자열 · 색 · appwidget-provider 정보
+src/storage/androidWidget.ts      앱 쪽 파일 통로 (expo-file-system)
+```
+
+**데이터는 "앱 전용 저장소의 JSON 파일"로 주고받습니다.** 위젯은 React Native 밖에서 돌기 때문에
+AsyncStorage 를 읽을 수 없어서, 앱이 이미 만들어 두는 위젯 스냅샷(v3)을 그대로 파일로 내려 줍니다.
+
+| 방향 | 파일 | 내용 |
+| --- | --- | --- |
+| 앱 → 위젯 | `filesDir/widget/snapshot.json` | 위젯 스냅샷 JSON v3.1 (`today.allItems`·`stats.allItems` 포함) |
+| 위젯 → 앱 | `filesDir/widget/pending.json` | 위젯에서 누른 체크 `[{routineId, dateKey, done, at}]` |
+| 위젯 내부 | `SharedPreferences` | 방금 누른 체크(overlay) + 마지막 스냅샷 캐시 |
+
+- 앱은 상태가 바뀔 때마다(180ms 묶음) 스냅샷을 쓰고, **쓴 직후 `RoutineWidget` 모듈로 위젯을 바로 다시 그립니다.**
+- 앱은 처음 열릴 때와 `AppState === 'active'` 로 돌아올 때 `pending.json` 을 읽어 **실제 기록에 합치고 파일을 지웁니다**
+  (`useRoutineStore.applyWidgetToggles`, 같은 기록이 두 번 적용되지 않도록 읽자마자 삭제).
+- 위젯은 탭 즉시 SharedPreferences 의 overlay 로 화면을 바꾸므로 앱을 열지 않아도 반응이 빠릅니다.
+  overlay 는 스냅샷의 `generatedAt` 이 바뀔 때(앱이 새로 쓸 때) 자동으로 무시됩니다.
+
+### 10.2 위젯 2종 동작
+
+**① 오늘 루틴 체크** (기본 2×2, 자유 리사이즈)
+- 홈 화면에서 늘린 크기에 맞춰 표시 개수가 바뀝니다: 2×2 → 3개, 4×2 → 5~6개, 4×4 → **2열 × 8줄 = 16개**
+- 위젯의 루틴을 탭하면 즉시 `○ → ✓` (루틴 색), 한 번 더 탭하면 해제
+- 완료한 개수/전체(`2/5`)가 머리에 표시되고, 남은 개수는 `+3개 더` 로 표시
+- 앱의 `위젯에 표시할 루틴`·`완료한 항목 표시` 설정을 그대로 따릅니다
+
+**② 달성률** (기본 4×2)
+- 앱에서 고른 기간(`주간 | 월간 | 연간`)의 제목·기간(`11월 23일 – 29일 · 월~일`)·전체 달성률(%)·`9/14회`
+- 루틴별 한 줄: 이모지 · 이름(루틴 색) · `3/5회` · **10칸 달성 막대**(루틴 색으로 채움)
+- 크기를 늘리면 더 많은 루틴이 보입니다 (최대 8개)
+
+**갱신 시점**: 앱에서 루틴·설정을 바꾸면 즉시 / 위젯을 탭할 때 / 날짜가 바뀔 때(`DATE_CHANGED`·자정) /
+시간대·시간 변경 / 30분마다 / 폰 재부팅 후 시스템이 다시 그릴 때.
+
+> 제약: 안드로이드 위젯은 **라이트 톤 고정**입니다(앱의 다크 테마를 따라가지 않음).
+> 달성률 위젯은 체크 입력이 없어서, ① 위젯에서 체크한 결과가 ②에 반영되는 시점은 **앱이 기록을 합친 뒤**(앱을 한 번 열면)입니다.
+> Expo Go(아이폰·안드로이드)에는 이 네이티브 코드가 없으므로, 위 기능은 전부 조용히 꺼지고 앱은 예전 그대로 동작합니다.
+
+### 10.3 expo.dev 에서 무료 APK 만들기 (윈도우에서도 가능, Android Studio 없이)
+
+`eas.json` 의 `preview` 프로파일에 `android.buildType = "apk"` 를 넣어 두었습니다(EAS 무료 플랜의 Android 빌드 사용).
+
+**방법 A — 웹에서 클릭 몇 번**
+1. <https://expo.dev> 로그인 → **Projects** → `daily-routine-app`
+2. **Builds** → **Create a build** → Platform **Android** → Build profile **preview** → **Create build**
+3. 대기열이 지나면 빌드 상세 화면에 **Install**(QR) / **Download** 가 나옵니다 → `.apk` 다운로드
+
+**방법 B — 윈도우 터미널**
+```bash
+cd daily-routine-app
+npx eas-cli@latest login          # 최초 1회
+npx eas-cli@latest build --platform android --profile preview
+# 끝나면 빌드 페이지 링크가 찍힙니다 (거기서 .apk 다운로드)
+```
+
+> 무료 플랜은 대기열 때문에 몇 분~수십 분 걸릴 수 있습니다. 빌드가 도는 동안 이 저장소는 그대로 두면 됩니다.
+> `ios` 프로파일은 건드리지 않았으니, 아이폰은 계속 `npx expo start` + **Expo Go** 로 쓰면 됩니다.
+
+### 10.4 Windows Android Studio 에뮬레이터에 설치하고 위젯 올리기
+
+1. **에뮬레이터 준비** — Android Studio → **Device Manager** → **Create Virtual Device**
+   → Pixel 7 (또는 아무 폰) → System Image **API 34 이상** → Finish → ▶ 로 부팅
+2. **APK 설치** — 아래 둘 중 하나
+   - 에뮬레이터 창에 받은 `.apk` 파일을 **끌어다 놓기** (드래그 & 드롭)
+   - 또는 터미널: `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe install -r 다운로드\매일-루틴.apk`
+3. 앱을 열어 루틴 몇 개를 체크하고 **홈 화면으로 나갑니다** (스냅샷이 파일로 저장됩니다)
+4. 홈 화면 **빈 곳을 길게 누르기** → **위젯** → 목록에서 **매일 루틴** →
+   **오늘 루틴 체크** / **루틴 달성률** 을 길게 눌러 홈 화면으로 드래그 → 놓기
+   (에뮬레이터 기본 런처에서 위젯 목록이 안 보이면 하단의 `위젯` 버튼 → 앱 목록에서 선택)
+5. 위젯을 길게 눌러 **모서리를 끌면 크기가 바뀌고**, 표시 개수·2열 배치가 자동으로 맞춰집니다
+6. 위젯의 루틴을 **탭 → 즉시 체크** → 앱으로 돌아오면 오늘 화면·달성률에 그대로 반영
+
+> 위젯을 지우려면 위젯을 길게 눌러 **Remove**(또는 휴지통)로 끌어다 놓으면 됩니다.
+
+### 10.5 직접 네이티브 빌드로 설치하려면 (선택)
+
+Android Studio(SDK·JDK)가 이미 있는 PC라면 EAS 없이 바로 빌드·설치할 수 있습니다.
+```bash
+npx expo run:android      # prebuild + gradle 빌드 + 연결된 기기/에뮬레이터에 설치
+```
+`withAndroidWidgets.js` 플러그인은 `expo prebuild` 단계에서 돌기 때문에 이 경로에서도 위젯이 그대로 들어갑니다.
+(첫 빌드는 Gradle·NDK 다운로드 때문에 10~30분 걸릴 수 있습니다.)
+
+---
+
+## 11. 다음에 붙이면 좋은 것
 
 - 알림 리마인더 (`expo-notifications`, 시간대별 루틴 알림)
 - 루틴 순서 변경(드래그) · 루틴 그룹

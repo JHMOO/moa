@@ -16,6 +16,7 @@ import {
   type StatsPeriod,
 } from '../utils/periods';
 import {
+  WIDGET_STATS_CAPACITY,
   WIDGET_TODAY_CAPACITY,
   isPeriodAllowed,
   statsCapacity,
@@ -41,6 +42,11 @@ import {
  *
  * v3: 위젯을 아이폰 고정 규격(소 1:1 / 중 2:1 / 대 2:2)에 맞춰
  *     `today.size`·`stats.size`·`stats.period`를 싣고, 임의 개수(maxItems)를 없앴다.
+ *
+ * v3.1 (추가 필드만): `today.allItems`·`stats.allItems` 를 더했다.
+ *     아이폰 위젯은 규격이 정해져 있어 `items`(규격 상한만큼 자른 목록)를 쓰고,
+ *     안드로이드 위젯은 홈 화면에서 사용자가 리사이즈한 실제 크기에 맞춰
+ *     `allItems`(최대 16개 / 8개)에서 필요한 만큼 잘라 그린다. 기존 필드는 그대로다.
  */
 export const WIDGET_SNAPSHOT_KEY = 'daily-routine-app:widget-snapshot';
 
@@ -75,6 +81,11 @@ export interface WidgetTodayPayload {
   /** 그중 오늘 완료한 수 */
   completedToday: number;
   items: WidgetRoutineItem[];
+  /**
+   * 규격 상한과 무관한 전체 목록 (최대 16개).
+   * 안드로이드 위젯이 실제 위젯 크기에 맞춰 잘라 쓴다. 아이폰 위젯은 `items`만 쓴다.
+   */
+  allItems: WidgetRoutineItem[];
   /** 규격 상한으로 접힌 항목 수 */
   hiddenCount: number;
 }
@@ -143,6 +154,11 @@ export interface WidgetStatsPayload {
   completedTotal: number;
   denominatorTotal: number;
   items: WidgetStatsItem[];
+  /**
+   * 규격 상한과 무관한 전체 목록 (최대 8개) — 안드로이드 위젯이 실제 크기에 맞춰 자른다.
+   * `items` 는 `allItems` 의 앞부분이라 시각화 데이터도 그대로 들어 있다.
+   */
+  allItems: WidgetStatsItem[];
   capacity: number;
   hiddenCount: number;
 }
@@ -204,7 +220,9 @@ export function buildTodayWidgetPayload(
   ];
 
   const capacity = WIDGET_TODAY_CAPACITY[settings.todaySize];
-  const items = ordered.slice(0, capacity);
+  // 안드로이드 위젯은 홈 화면에서 늘린 크기만큼 더 보여 줄 수 있게 대형 상한(16개)까지 싣는다.
+  const allItems = ordered.slice(0, Math.max(capacity, WIDGET_TODAY_CAPACITY.large));
+  const items = allItems.slice(0, capacity);
 
   return {
     kind: 'today',
@@ -214,6 +232,7 @@ export function buildTodayWidgetPayload(
     totalCount: all.length,
     completedToday: all.filter((item) => item.isCompletedToday).length,
     items,
+    allItems,
     hiddenCount: Math.max(0, ordered.length - items.length),
   };
 }
@@ -238,7 +257,8 @@ export function buildStatsWidgetPayload(
   const selected = pickWidgetRoutines(routines, settings);
   const stat = getPeriodStat(period, selected, log, reference);
   const capacity = statsCapacity(size, period);
-  const visible = stat.routines.slice(0, capacity);
+  // 아이폰 규격 상한(대형 8개)까지만 담는다 — 안드로이드 위젯도 이 안에서 잘라 그린다.
+  const visible = stat.routines.slice(0, Math.max(capacity, WIDGET_STATS_CAPACITY.large));
 
   const days = period === 'week' ? getWeekDays(reference) : [];
   const monthGrid = period === 'month' ? getMonthGrid(reference) : [];
@@ -260,7 +280,7 @@ export function buildStatsWidgetPayload(
   const doneDatesOf = (routineId: string) =>
     doneDatesByRoutine.get(routineId) ?? new Set<string>();
 
-  const items: WidgetStatsItem[] = visible.map((routineStat) => {
+  const allItems: WidgetStatsItem[] = visible.map((routineStat) => {
     const base: WidgetStatsItem = {
       id: routineStat.routine.id,
       title: routineStat.routine.title,
@@ -313,6 +333,8 @@ export function buildStatsWidgetPayload(
     };
   });
 
+  const items = allItems.slice(0, capacity);
+
   return {
     kind: 'stats',
     title: periodTitle(period),
@@ -324,6 +346,7 @@ export function buildStatsWidgetPayload(
     completedTotal: stat.totalCompleted,
     denominatorTotal: stat.totalDenominator,
     items,
+    allItems,
     capacity,
     hiddenCount: Math.max(0, stat.routines.length - items.length),
   };

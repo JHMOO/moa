@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
 import type { CompletionLog, Routine } from '../models/types';
+import { isAndroidWidgetAvailable } from '../storage/androidWidget';
 import {
   buildStatsWidgetPayload,
   buildTodayWidgetPayload,
@@ -125,6 +126,14 @@ export function WidgetScreen({
           체크를 누르면 실제 기록도 함께 바뀝니다.
         </Text>
       </Text>
+
+      {isAndroidWidgetAvailable ? (
+        <Text style={[styles.note, { color: colors.secondaryLabel }]}>
+          안드로이드 빌드에서는 홈 화면에 위젯을 두 개까지 올릴 수 있어요{': '}
+          ① 오늘 루틴 체크 ② 달성률. 위젯을 누르면 앱을 열지 않아도 체크가 바뀌고,
+          앱으로 돌아오면 기록이 자동으로 합쳐집니다.
+        </Text>
+      ) : null}
 
       <View style={styles.sectionHead}>
         <Text style={[styles.sectionTitle, { color: colors.label }]}>

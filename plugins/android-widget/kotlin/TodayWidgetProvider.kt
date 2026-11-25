@@ -1,0 +1,63 @@
+package __WIDGET_PACKAGE__
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+
+/**
+ * ① 오늘 루틴 체크 위젯.
+ *
+ * 위젯의 루틴을 누르면 이 리시버가 브로드캐스트를 받아
+ * SharedPreferences(overlay)에 바뀐 체크를 남기고, 앱에 넘길 기록(pending.json)도 함께 남긴 뒤
+ * 화면을 즉시 다시 그린다. 앱을 열면 pending.json 을 읽어 실제 기록에 합친다.
+ */
+class TodayWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        for (appWidgetId in appWidgetIds) {
+            WidgetRender.renderTodayWidget(context, appWidgetManager, appWidgetId)
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        WidgetRender.renderTodayWidget(context, appWidgetManager, appWidgetId)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_TOGGLE -> {
+                val routineId = intent.getStringExtra(EXTRA_ROUTINE_ID)
+                if (!routineId.isNullOrEmpty()) {
+                    WidgetStore.toggle(context, routineId)
+                    WidgetRender.updateAll(context)
+                }
+                return
+            }
+
+            Intent.ACTION_DATE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                // 날짜가 바뀌면 오늘 체크 상태를 새로 그린다 (달성률 위젯도 함께).
+                WidgetRender.updateAll(context)
+                return
+            }
+        }
+        super.onReceive(context, intent)
+    }
+
+    companion object {
+        const val ACTION_TOGGLE = "__APP_PACKAGE__.widget.action.TOGGLE_TODAY"
+        const val EXTRA_ROUTINE_ID = "routine_id"
+    }
+}

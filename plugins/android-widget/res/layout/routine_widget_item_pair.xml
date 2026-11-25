@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 오늘 체크 위젯의 한 줄에 루틴 둘 (대형 위젯 2열 그리드) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="24dp"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:id="@+id/rw_pair_left"
+        android:layout_width="0dp"
+        android:layout_height="24dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/rw_pair_left_emoji"
+            android:layout_width="20dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:singleLine="true"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/rw_pair_left_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:paddingRight="2dp"
+            android:singleLine="true"
+            android:textColor="#111111"
+            android:textSize="11.5sp" />
+
+        <TextView
+            android:id="@+id/rw_pair_left_check"
+            android:layout_width="16dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:singleLine="true"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/rw_pair_right"
+        android:layout_width="0dp"
+        android:layout_height="24dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="8dp">
+
+        <TextView
+            android:id="@+id/rw_pair_right_emoji"
+            android:layout_width="20dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:singleLine="true"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/rw_pair_right_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:paddingRight="2dp"
+            android:singleLine="true"
+            android:textColor="#111111"
+            android:textSize="11.5sp" />
+
+        <TextView
+            android:id="@+id/rw_pair_right_check"
+            android:layout_width="16dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:singleLine="true"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

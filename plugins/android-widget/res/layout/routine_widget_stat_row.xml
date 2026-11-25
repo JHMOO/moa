@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 달성률 위젯의 루틴 한 줄: 이모지 · 이름 · 달성 수 · 10칸 막대 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="28dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/rw_stat_emoji"
+        android:layout_width="20dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:singleLine="true"
+        android:textSize="11sp" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/rw_stat_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:paddingRight="4dp"
+                android:singleLine="true"
+                android:textColor="#111111"
+                android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:textColor="#8C8880"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/rw_stat_bar0"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginRight="1dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_bar1"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginRight="1dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_bar2"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginRight="1dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_bar3"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginRight="1dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_bar4"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginRight="1dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_bar5"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginRight="1dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_bar6"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginRight="1dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_bar7"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginRight="1dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_bar8"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginRight="1dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+
+            <TextView
+                android:id="@+id/rw_stat_bar9"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_weight="1"
+                android:background="#E7E4DE"
+                android:textSize="0sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

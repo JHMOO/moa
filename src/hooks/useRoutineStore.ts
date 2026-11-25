@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { createRoutineId } from '../constants/routines';
 import type { CompletionLog, PersistedState, Routine } from '../models/types';
+import type { WidgetToggle } from '../storage/androidWidget';
 import { loadState, saveState } from '../storage/routineStorage';
 import { fromDateKey, todayKey } from '../utils/date';
 import {
@@ -196,6 +197,40 @@ export function useRoutineStore() {
     [commit],
   );
 
+  /**
+   * 위젯(안드로이드 홈 화면)에서 누른 체크를 실제 기록에 합칩니다.
+   * 여러 건을 한 번에 반영하고, 실제로 바뀐 게 없으면 저장하지 않아요.
+   */
+  const applyWidgetToggles = useCallback(
+    (toggles: readonly WidgetToggle[]) => {
+      const prev = stateRef.current;
+      if (!prev || toggles.length === 0) return;
+
+      const completions = { ...prev.completions };
+      let changed = false;
+
+      for (const toggle of toggles) {
+        // 위젯이 만든 뒤 앱에서 지운 루틴은 건너뜁니다.
+        if (!prev.routines.some((routine) => routine.id === toggle.routineId)) {
+          continue;
+        }
+        const key = completionKey(toggle.dateKey, toggle.routineId);
+        const wasCompleted = completions[key] !== undefined;
+        if (toggle.done && !wasCompleted) {
+          completions[key] = toggle.at;
+          changed = true;
+        } else if (!toggle.done && wasCompleted) {
+          delete completions[key];
+          changed = true;
+        }
+      }
+
+      if (!changed) return;
+      commit({ ...prev, completions, updatedAt: Date.now() });
+    },
+    [commit],
+  );
+
   return {
     isReady: state !== null,
     /** 위젯 스냅샷 등 원본 상태가 필요한 곳에 그대로 넘긴다 */
@@ -203,6 +238,7 @@ export function useRoutineStore() {
     routines: state?.routines ?? NO_ROUTINES,
     completions: state?.completions ?? NO_COMPLETIONS,
     toggleCompletion,
+    applyWidgetToggles,
     addRoutine,
     updateRoutine,
     deleteRoutine,

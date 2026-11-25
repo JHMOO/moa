@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 홈 화면 위젯 이름 (위젯 선택 화면에 보인다) -->
+    <string name="routine_widget_today_label">오늘 루틴 체크</string>
+    <string name="routine_widget_stats_label">루틴 달성률</string>
+
+    <!-- 위젯 안의 문구 -->
+    <string name="routine_widget_today_title">오늘의 루틴</string>
+    <string name="routine_widget_stats_title">달성률</string>
+    <string name="routine_widget_open_app">앱을 열면 루틴이 표시돼요</string>
+    <string name="routine_widget_no_routines">루틴을 추가해 보세요</string>
+    <string name="routine_widget_more">+%1$d개 더</string>
+</resources>

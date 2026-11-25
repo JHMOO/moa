@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddRoutineSheet } from './src/components/AddRoutineSheet';
@@ -15,6 +15,7 @@ import { TodayScreen } from './src/screens/TodayScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWidget';
 import { buildWidgetSnapshot, writeWidgetSnapshot } from './src/storage/widgetSnapshot';
 import { ThemeProvider, floatingBottomPadding, useTheme } from './src/theme';
 
@@ -95,9 +96,43 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         .catch((error: unknown) => {
           console.warn('[widget] 스냅샷을 저장하지 못했습니다.', error);
         });
+      // 안드로이드 홈 화면 위젯에도 같은 스냅샷을 넘긴다 (위젯이 없는 빌드에서는 no-op).
+      pushWidgetSnapshot(snapshot).catch(() => {
+        // 파일 쓰기 실패는 앱 동작에 영향을 주지 않는다.
+      });
     }, 180);
     return () => clearTimeout(timer);
   }, [store.state, widget.isReady, widget.settings]);
+
+  /**
+   * 안드로이드 홈 화면 위젯에서 누른 체크를 앱 기록에 합친다.
+   * 앱을 처음 열 때와, 다른 화면에 있다가 앱으로 돌아올 때마다 확인한다.
+   */
+  const { isReady: storeReady, applyWidgetToggles } = store;
+  useEffect(() => {
+    if (!storeReady) return;
+    let cancelled = false;
+
+    const sync = () => {
+      drainWidgetToggles()
+        .then((toggles) => {
+          if (cancelled || toggles.length === 0) return;
+          applyWidgetToggles(toggles);
+        })
+        .catch(() => {
+          // 위젯 체크를 못 읽어도 앱은 그대로 쓸 수 있다.
+        });
+    };
+
+    sync();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') sync();
+    });
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
+  }, [storeReady, applyWidgetToggles]);
 
   const openCreateSheet = useCallback(() => {
     setEditingRoutine(null);

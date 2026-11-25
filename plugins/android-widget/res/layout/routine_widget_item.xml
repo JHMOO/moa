@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 오늘 체크 위젯의 루틴 한 줄 (한 열) -->
+<!-- ① 오늘 체크 위젯의 루틴 한 줄 (1열일 때).
+     높이는 가중치(weight)로 나눠 실제 위젯 높이를 꽉 채운다. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rw_item_root"
     android:layout_width="match_parent"
-    android:layout_height="24dp"
+    android:layout_height="0dp"
+    android:layout_weight="1"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
     <TextView
         android:id="@+id/rw_item_emoji"
-        android:layout_width="20dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:singleLine="true"
-        android:textSize="11sp" />
+        android:textSize="15sp" />
 
     <TextView
         android:id="@+id/rw_item_title"
@@ -21,16 +23,16 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:ellipsize="end"
-        android:paddingRight="4dp"
+        android:paddingLeft="4dp"
+        android:paddingRight="2dp"
         android:singleLine="true"
         android:textColor="#111111"
-        android:textSize="11.5sp" />
+        android:textSize="13sp"
+        android:textStyle="bold" />
 
-    <TextView
+    <ImageView
         android:id="@+id/rw_item_check"
-        android:layout_width="18dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center"
-        android:singleLine="true"
-        android:textSize="12sp" />
+        android:contentDescription="@null" />
 </LinearLayout>

@@ -1,90 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ② 달성률 위젯 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- ② 달성률 위젯 — 카드 한 장 전체를 WidgetRender.kt 가 Bitmap 으로 그려 넣는다.
+     (주간 점 · 월간 달력 · 연간 잔디를 실제 칸 크기에 맞춰 정확히 그리기 위해) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rw_stats_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/routine_widget_bg"
-    android:orientation="vertical"
-    android:paddingLeft="12dp"
-    android:paddingTop="9dp"
-    android:paddingRight="12dp"
-    android:paddingBottom="9dp">
+    android:layout_height="match_parent">
 
-    <LinearLayout
-        android:id="@+id/rw_stats_header"
+    <ImageView
+        android:id="@+id/rw_stats_image"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/rw_stats_title"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:text="@string/routine_widget_stats_title"
-                android:textColor="#111111"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/rw_stats_percent"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:textColor="#111111"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingTop="1dp">
-
-            <TextView
-                android:id="@+id/rw_stats_range"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:textColor="#8C8880"
-                android:textSize="10.5sp" />
-
-            <TextView
-                android:id="@+id/rw_stats_total"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:textColor="#8C8880"
-                android:textSize="10.5sp" />
-        </LinearLayout>
-
-        <ProgressBar
-            android:id="@+id/rw_stats_progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:layout_marginTop="4dp"
-            android:max="100"
-            android:progress="0"
-            android:progressDrawable="@drawable/routine_widget_progress" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/rw_stats_list"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:orientation="vertical" />
-</LinearLayout>
+        android:layout_height="match_parent"
+        android:contentDescription="@string/routine_widget_stats_label"
+        android:scaleType="fitXY" />
+</FrameLayout>

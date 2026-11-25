@@ -294,7 +294,7 @@ export type CompletionLog = Record<CompletionKey, number>;
 | 위젯 페이로드 검증 (7건) | 대형 체크 위젯 `items 16 / capacity 16`, 달성률 `8` (주간·월간·연간 모두), 중형은 예전 그대로(4/3), 완료 숨김·선택 루틴, 스냅샷 JSON v3 직렬화 — 전부 통과 |
 | 웹 빌드 실측 | ① 대형 위젯: 체크 16개(2열 × 8줄) / 달성률 8개(2열 × 4줄)가 카드 밖으로 넘치지 않음(375·390 폭 모두) ② 수정 저장: 이름 변경 → 저장 → 목록 반영·시트 닫힘 ③ 빈 이름으로 저장 → `이름을 입력하면 저장할 수 있어요` 안내 + 시트 유지 ④ 취소 후 다시 열기·같은 루틴 재수정·연타·새 루틴 추가까지 12개 시나리오 통과 |
 | 새 클론 검증 | `git clone` → `npm ci` → `npx tsc --noEmit` 통과 (제거한 두 패키지가 `node_modules` 에 없음) |
-| `npx expo prebuild --platform android --clean` (안드로이드 위젯 추가 후) | Kotlin 6개 → `app/src/main/java/com/jhmo/dailyroutine/widget/`, 레이아웃 8개·drawable 2개·strings·appwidget-provider 2개가 생성되고, 매니페스트에 AppWidgetProvider 리시버 2개, `MainApplication.kt` 의 `PackageList` 에 `RoutineWidgetPackage()` 가 추가됨. 두 번 연속 실행해도 중복 없음(멱등) |
+| `npx expo prebuild --platform android --clean` (안드로이드 위젯 추가 후) | Kotlin 6개 → `app/src/main/java/com/jhmo/dailyroutine/widget/`, 레이아웃 7개·drawable 4개·strings·appwidget-provider 2개가 생성되고, 매니페스트에 AppWidgetProvider 리시버 2개, `MainApplication.kt` 의 `PackageList` 에 `RoutineWidgetPackage()` 가 추가됨. 두 번 연속 실행해도 중복 없음(멱등) |
 | `npx tsc --noEmit` (안드로이드 위젯 추가 후) | 타입 오류 0건 |
 | `npx expo export --platform android` | Android 번들 생성 성공 (648 modules, Hermes 1.7MB) |
 | `npx expo export --platform ios` | iOS 번들 생성 성공 (650 modules, Hermes 1.7MB) — Expo Go 화면은 그대로 |
@@ -445,7 +445,7 @@ plugins/withAndroidWidgets.js      prebuild 때 ① Kotlin 복사 ② res 복사
 plugins/android-widget/kotlin/
   TodayWidgetProvider.kt          ① 위젯 리시버 — 탭(체크/해제) · 날짜 변경 · 크기 변경 처리
   StatsWidgetProvider.kt          ② 위젯 리시버 — 표시 전용, 탭하면 앱 열림
-  WidgetRender.kt                 RemoteViews 로 그리기 (위젯 크기 → 표시 개수·2열 판단)
+  WidgetRender.kt                 RemoteViews·Canvas 로 그리기 (실제 위젯 크기 → 열·줄 수·칸 크기 계산)
   WidgetStore.kt                  스냅샷 JSON 읽기 · 체크 기록 파일 쓰기 · 날짜 계산
   RoutineWidgetModule.kt          앱(JS) → 위젯 새로고침 (`refreshWidgets()`)
   RoutineWidgetPackage.kt         위 모듈을 RN 패키지 목록에 넣는 클래스
@@ -458,7 +458,7 @@ AsyncStorage 를 읽을 수 없어서, 앱이 이미 만들어 두는 위젯 스
 
 | 방향 | 파일 | 내용 |
 | --- | --- | --- |
-| 앱 → 위젯 | `filesDir/widget/snapshot.json` | 위젯 스냅샷 JSON v3.1 (`today.allItems`·`stats.allItems` 포함) |
+| 앱 → 위젯 | `filesDir/widget/snapshot.json` | 위젯 스냅샷 JSON v3.2 (`today.allItems`·`stats.allItems` + `theme`·`accentColor`) |
 | 위젯 → 앱 | `filesDir/widget/pending.json` | 위젯에서 누른 체크 `[{routineId, dateKey, done, at}]` |
 | 위젯 내부 | `SharedPreferences` | 방금 누른 체크(overlay) + 마지막 스냅샷 캐시 |
 
@@ -470,21 +470,36 @@ AsyncStorage 를 읽을 수 없어서, 앱이 이미 만들어 두는 위젯 스
 
 ### 10.2 위젯 2종 동작
 
+두 위젯 모두 **완전 반응형**입니다. 홈 화면에서 가로·세로를 마음대로 늘리고 줄이면
+`getAppWidgetOptions()` 의 `OPTION_APPWIDGET_MIN_WIDTH`·`MAX_WIDTH`·`MIN_HEIGHT`·`MAX_HEIGHT`
+(Android 12+ 는 `OPTION_APPWIDGET_SIZES` 까지)를 읽어 매번 다시 계산합니다.
+
+- **열 수**: 실제 폭 240dp 이상이면 2열, 그 미만이면 1열로 자동 전환
+- **표시 개수**: 고정 상수로 자르지 않고 `(가용 높이 − 헤더·여백) ÷ 줄 높이` 만큼 꽉 채웁니다
+  (오늘 체크는 최대 16개, 달성률은 최대 12개 — 스냅샷의 `allItems` 안에서)
+- **글자·여백·체크 크기**: 위젯 폭 비율(0.72~1.55배)로 함께 커지고 작아져 앱 미리보기와 같은 비례
+- **색**: 스냅샷에 실린 `theme`·`accentColor` 로 배경·글자·진행 막대를 앱 설정(라이트/다크·포인트 색)과 일치
+
 **① 오늘 루틴 체크** (기본 2×2, 자유 리사이즈)
-- 홈 화면에서 늘린 크기에 맞춰 표시 개수가 바뀝니다: 2×2 → 3개, 4×2 → 5~6개, 4×4 → **2열 × 8줄 = 16개**
-- 위젯의 루틴을 탭하면 즉시 `○ → ✓` (루틴 색), 한 번 더 탭하면 해제
-- 완료한 개수/전체(`2/5`)가 머리에 표시되고, 남은 개수는 `+3개 더` 로 표시
-- 앱의 `위젯에 표시할 루틴`·`완료한 항목 표시` 설정을 그대로 따릅니다
+- 머리: `오늘의 루틴` · `11월 25일 수요일` · `3/13` 알약 — 앱 미리보기와 같은 구성
+- 루틴 한 줄: 이모지 · 이름(굵게) · **동그란 체크**(빈 링 / 루틴 색 + 흰 ✓), 완료하면 취소선 + 흐린 글자
+- 넓으면 2열, 줄 수는 위젯 높이에 맞춰 자동 — 넘치는 루틴은 `+3개 더 있어요`
+- 위젯의 루틴을 탭하면 앱을 열지 않아도 바로 체크/해제됩니다
 
 **② 달성률** (기본 4×2)
-- 앱에서 고른 기간(`주간 | 월간 | 연간`)의 제목·기간(`11월 23일 – 29일 · 월~일`)·전체 달성률(%)·`9/14회`
-- 루틴별 한 줄: 이모지 · 이름(루틴 색) · `3/5회` · **10칸 달성 막대**(루틴 색으로 채움)
-- 크기를 늘리면 더 많은 루틴이 보입니다 (최대 8개)
+- 카드 한 장을 Kotlin `Canvas` + `Bitmap` 으로 그려 앱 미리보기와 같은 모양으로 보여 줍니다
+- 머리: 제목 · 기간(`11월 23일 – 29일 · 월~일`) · 전체 달성률(%) · `9/14회` + 얇은 진행 막대(포인트 색)
+- 루틴별: 이모지 · 이름 · **기간 시각화** · `3/5회`
+  - 주간: 월~일 **7개 동그라미** (완료 = 루틴 색)
+  - 월간: **미니 7열 달력** (완료 = 루틴 색, 오늘 = 포인트 색 테두리)
+  - 연간: **미니 잔디** (완료 = 루틴 색, 53주 × 월~일)
+- 2열일 때는 한 칸에 `이모지·이름·개수` 위 / `기간 시각화` 아래로 넣어 높이를 꽉 채웁니다
+- 시각화 Bitmap 은 계산한 칸 크기(px)에 맞춰 동적으로 만들어 여백 없이 선명하게 그립니다
 
 **갱신 시점**: 앱에서 루틴·설정을 바꾸면 즉시 / 위젯을 탭할 때 / 날짜가 바뀔 때(`DATE_CHANGED`·자정) /
 시간대·시간 변경 / 30분마다 / 폰 재부팅 후 시스템이 다시 그릴 때.
 
-> 제약: 안드로이드 위젯은 **라이트 톤 고정**입니다(앱의 다크 테마를 따라가지 않음).
+> 제약: 위젯 색은 **마지막으로 앱이 스냅샷을 쓸 때의 테마**를 따릅니다(앱에서 테마를 바꾸면 즉시 다시 그려집니다).
 > 달성률 위젯은 체크 입력이 없어서, ① 위젯에서 체크한 결과가 ②에 반영되는 시점은 **앱이 기록을 합친 뒤**(앱을 한 번 열면)입니다.
 > Expo Go(아이폰·안드로이드)에는 이 네이티브 코드가 없으므로, 위 기능은 전부 조용히 꺼지고 앱은 예전 그대로 동작합니다.
 

@@ -90,7 +90,11 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     if (!store.state || !widget.isReady) return;
     const persisted = store.state;
     const timer = setTimeout(() => {
-      const snapshot = buildWidgetSnapshot(persisted, widget.settings, new Date());
+      // 앱의 테마·포인트 색도 함께 실어 안드로이드 위젯이 같은 색으로 그려지게 한다.
+      const snapshot = buildWidgetSnapshot(persisted, widget.settings, new Date(), {
+        theme: isDark ? 'dark' : 'light',
+        accentColor: colors.tint,
+      });
       writeWidgetSnapshot(snapshot)
         .then(() => setSyncedAt(clockLabel(new Date())))
         .catch((error: unknown) => {
@@ -102,7 +106,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       });
     }, 180);
     return () => clearTimeout(timer);
-  }, [store.state, widget.isReady, widget.settings]);
+  }, [store.state, widget.isReady, widget.settings, isDark, colors.tint]);
 
   /**
    * 안드로이드 홈 화면 위젯에서 누른 체크를 앱 기록에 합친다.

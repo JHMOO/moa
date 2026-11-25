@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 위젯 배경: 앱과 같은 아이보리 톤 + 둥근 모서리 -->
+<!-- 위젯 배경 (라이트) — 앱 미리보기와 같은 흰 카드 + 둥근 모서리 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#FAF9F6" />
+    <solid android:color="#FFFFFF" />
     <corners android:radius="22dp" />
+    <stroke
+        android:width="1dp"
+        android:color="#E9E5DD" />
 </shape>

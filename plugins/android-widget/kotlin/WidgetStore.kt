@@ -187,7 +187,17 @@ internal object WidgetStore {
 /** 위젯용 날짜 계산 (기기 로컬 시간대, 월요일 시작 주 — 앱과 같은 규칙) */
 internal object WidgetDates {
 
+    private val KOREAN_WEEKDAYS =
+        arrayOf("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일")
+
     fun todayKey(): String = keyOf(Calendar.getInstance())
+
+    /** `11월 25일 수요일` — 앱의 formatKoreanDate 와 같은 문구 (위젯 머리의 날짜 줄) */
+    fun koreanDateLabel(): String {
+        val calendar = Calendar.getInstance()
+        val index = (calendar.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        return "${calendar.get(Calendar.MONTH) + 1}월 ${calendar.get(Calendar.DAY_OF_MONTH)}일 ${KOREAN_WEEKDAYS[index]}"
+    }
 
     fun keyOf(calendar: Calendar): String = String.format(
         Locale.US,

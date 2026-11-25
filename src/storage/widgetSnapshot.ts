@@ -16,7 +16,6 @@ import {
   type StatsPeriod,
 } from '../utils/periods';
 import {
-  WIDGET_STATS_CAPACITY,
   WIDGET_TODAY_CAPACITY,
   isPeriodAllowed,
   statsCapacity,
@@ -46,7 +45,11 @@ import {
  * v3.1 (추가 필드만): `today.allItems`·`stats.allItems` 를 더했다.
  *     아이폰 위젯은 규격이 정해져 있어 `items`(규격 상한만큼 자른 목록)를 쓰고,
  *     안드로이드 위젯은 홈 화면에서 사용자가 리사이즈한 실제 크기에 맞춰
- *     `allItems`(최대 16개 / 8개)에서 필요한 만큼 잘라 그린다. 기존 필드는 그대로다.
+ *     `allItems`에서 필요한 만큼 잘라 그린다 (오늘 16개 · 달성률 12개까지 싣는다).
+ *
+ * v3.2 (추가 필드만): `theme`·`accentColor` 를 위젯 스냅샷 맨 위에 실었다.
+ *     안드로이드 위젯이 앱 설정(라이트·다크, 포인트 색)과 **같은 색**으로 그려지도록
+ *     앱이 고른 값을 그대로 넘긴다. 기존 필드는 그대로다.
  */
 export const WIDGET_SNAPSHOT_KEY = 'daily-routine-app:widget-snapshot';
 
@@ -163,12 +166,34 @@ export interface WidgetStatsPayload {
   hiddenCount: number;
 }
 
+/**
+ * 앱 설정(테마·포인트 색) — 안드로이드 위젯이 배경·글자·막대 색을 앱과 맞출 때 쓴다.
+ * 앱의 `useTheme()` 이 계산한 값을 그대로 싣는다 (테마가 '시스템'이면 지금 화면 기준).
+ */
+export interface WidgetAppearance {
+  theme: 'light' | 'dark';
+  /** 지금 테마에 맞는 포인트 색 (예: `#E3A008`) */
+  accentColor: string;
+}
+
+export const DEFAULT_WIDGET_APPEARANCE: WidgetAppearance = {
+  theme: 'light',
+  accentColor: '#111111',
+};
+
+/** 안드로이드 위젯이 실제 크기에 맞춰 쓸 수 있게 싣는 달성률 항목 상한 (2열 × 6줄) */
+export const ANDROID_STATS_MAX_ITEMS = 12;
+
 export interface WidgetSnapshot {
   version: 3;
   /** 스냅샷을 만든 시각 (epoch ms) */
   generatedAt: number;
   todayKey: ISODateKey;
   weekStart: ISODateKey;
+  /** 앱 테마 — 안드로이드 위젯 배경·글자색 */
+  theme: 'light' | 'dark';
+  /** 앱 포인트 색 — 안드로이드 위젯 진행 막대·오늘 표시 */
+  accentColor: string;
   /** 이 스냅샷을 만든 설정 (2단계 위젯이 규격·기간을 맞출 때 사용) */
   config: WidgetSettings;
   today: WidgetTodayPayload;
@@ -257,8 +282,9 @@ export function buildStatsWidgetPayload(
   const selected = pickWidgetRoutines(routines, settings);
   const stat = getPeriodStat(period, selected, log, reference);
   const capacity = statsCapacity(size, period);
-  // 아이폰 규격 상한(대형 8개)까지만 담는다 — 안드로이드 위젯도 이 안에서 잘라 그린다.
-  const visible = stat.routines.slice(0, Math.max(capacity, WIDGET_STATS_CAPACITY.large));
+  // 아이폰 규격 상한(대형 8개)까지만 담는다 — 안드로이드 위젯은 홈 화면에서 늘린
+  // 크기만큼 `allItems` 에서 더 꺼내 쓸 수 있도록 넉넉히 싣는다.
+  const visible = stat.routines.slice(0, Math.max(capacity, ANDROID_STATS_MAX_ITEMS));
 
   const days = period === 'week' ? getWeekDays(reference) : [];
   const monthGrid = period === 'month' ? getMonthGrid(reference) : [];
@@ -356,12 +382,15 @@ export function buildWidgetSnapshot(
   state: PersistedState,
   settings: WidgetSettings,
   reference: Date = new Date(),
+  appearance: WidgetAppearance = DEFAULT_WIDGET_APPEARANCE,
 ): WidgetSnapshot {
   return {
     version: 3,
     generatedAt: Date.now(),
     todayKey: toDateKey(reference),
     weekStart: toDateKey(startOfWeek(reference)),
+    theme: appearance.theme,
+    accentColor: appearance.accentColor,
     config: settings,
     today: buildTodayWidgetPayload(state.routines, state.completions, settings, reference),
     stats: buildStatsWidgetPayload(state.routines, state.completions, settings, reference),

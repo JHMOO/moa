@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ① 오늘 루틴 체크 위젯의 규격 정보 -->
+<!-- ① 오늘 루틴 체크 위젯의 규격 정보.
+     처음 놓을 때는 2×2, 홈 화면에서 가로·세로 모두 자유롭게 늘리고 줄일 수 있다
+     (내용은 WidgetRender.kt 가 실제 크기에 맞춰 1·2열 / 줄 수를 다시 계산한다). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/routine_widget_today"
     android:minHeight="110dp"
-    android:minResizeHeight="110dp"
-    android:minResizeWidth="110dp"
+    android:minResizeHeight="70dp"
+    android:minResizeWidth="70dp"
     android:minWidth="110dp"
     android:previewLayout="@layout/routine_widget_preview_today"
     android:resizeMode="horizontal|vertical"

@@ -9,5 +9,5 @@
     <string name="routine_widget_stats_title">달성률</string>
     <string name="routine_widget_open_app">앱을 열면 루틴이 표시돼요</string>
     <string name="routine_widget_no_routines">루틴을 추가해 보세요</string>
-    <string name="routine_widget_more">+%1$d개 더</string>
+    <string name="routine_widget_more">+%1$d개 더 있어요</string>
 </resources>

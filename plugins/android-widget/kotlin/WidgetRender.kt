@@ -5,30 +5,124 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.text.TextPaint
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import __APP_PACKAGE__.R
+import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import __APP_PACKAGE__.R
 
-/** 위젯 색·글자 크기 등 한곳에서 관리하는 스타일 값 (앱의 라이트 테마와 같은 톤) */
+/** 루틴 색 문자열(`#3B82F6`) → 색 값. 깨졌으면 대체 색. */
 internal object WidgetStyle {
-    val label: Int = Color.parseColor("#111111")
-    val secondary: Int = Color.parseColor("#6F6B63")
-    val tertiary: Int = Color.parseColor("#8C8880")
-    val track: Int = Color.parseColor("#E7E4DE")
-    val off: Int = Color.parseColor("#C9C6BF")
-
-    /** 루틴 색 문자열(`#3B82F6`) → 색 값. 깨졌으면 기본 글자색. */
-    fun parse(value: String?): Int {
-        if (value.isNullOrEmpty()) return label
+    fun parse(value: String?, fallback: Int): Int {
+        if (value.isNullOrEmpty()) return fallback
         return try {
             Color.parseColor(value)
         } catch (error: Exception) {
-            label
+            fallback
         }
+    }
+
+    fun parseOrNull(value: String?): Int? {
+        if (value.isNullOrEmpty()) return null
+        return try {
+            Color.parseColor(value)
+        } catch (error: Exception) {
+            null
+        }
+    }
+}
+
+/**
+ * 위젯 팔레트 — 앱의 테마(라이트·다크)와 포인트 색을 그대로 따른다.
+ *
+ * 앱은 스냅샷에 `theme`('light'|'dark')·`accentColor`(`#RRGGBB`)를 실어 보낸다.
+ * 값이 없으면(예전 스냅샷) 앱의 라이트 기본 팔레트를 쓴다.
+ */
+internal class WidgetPalette private constructor(val isDark: Boolean, accent: Int?) {
+    val label: Int = if (isDark) 0xFFF4F2EE.toInt() else 0xFF111111.toInt()
+    val secondary: Int = if (isDark) 0xFF9B968D.toInt() else 0xFF7A756C.toInt()
+    val tertiary: Int = if (isDark) 0xFF66625B.toInt() else 0xFFACA69C.toInt()
+    val track: Int = if (isDark) 0xFF262626.toInt() else 0xFFEFECE6.toInt()
+    val hairline: Int = if (isDark) 0xFF3A3A3A.toInt() else 0xFFD8D2C7.toInt()
+    val widget: Int = if (isDark) 0xFF191919.toInt() else 0xFFFFFFFF.toInt()
+    val widgetBorder: Int = if (isDark) 0xFF2B2B2B.toInt() else 0xFFE9E5DD.toInt()
+    /** 앱 포인트 색 — 진행 막대·오늘 표시에 쓴다 */
+    val tint: Int = accent ?: label
+
+    companion object {
+        fun of(snapshot: JSONObject?): WidgetPalette {
+            if (snapshot == null) return WidgetPalette(false, null)
+            val dark = snapshot.optString("theme", "light") == "dark"
+            return WidgetPalette(dark, WidgetStyle.parseOrNull(snapshot.optString("accentColor")))
+        }
+    }
+}
+
+/** 위젯 한 칸의 실제 크기 (런처가 알려 준 dp + 기기 밀도) */
+private data class WidgetBox(val widthDp: Float, val heightDp: Float, val density: Float) {
+    val widthPx: Int get() = max(1, (widthDp * density).roundToInt())
+    val heightPx: Int get() = max(1, (heightDp * density).roundToInt())
+}
+
+/**
+ * 앱 미리보기(WidgetPreview.tsx)와 **같은 비율**로 위젯 크기에 맞춰 늘었다 줄었다 하는 치수.
+ *
+ * 미리보기의 '대' 카드 폭(360pt)을 기준으로 보고, 실제 위젯 폭의 비율만큼
+ * 여백·글자·체크·막대를 함께 키운다. 그래서 작은 위젯은 촘촘하게,
+ * 넓은 위젯은 미리보기와 같은 비례로 커진다 (0.72~1.55배로 제한해 가독성 유지).
+ */
+private class Metrics(val box: WidgetBox, val palette: WidgetPalette) {
+    val scale: Float = (box.widthDp / REFERENCE_WIDTH_DP).coerceIn(0.72f, 1.55f)
+    val density: Float = box.density
+
+    /** 미리보기 pt → 위젯 px */
+    fun px(pt: Float): Float = pt * scale * density
+    fun pxInt(pt: Float): Int = max(1, px(pt).roundToInt())
+
+    val padding: Int = pxInt(13f)
+    val gap: Int = pxInt(7f)
+    val radius: Float = px(24f)
+    val title: Float = px(15f)
+    val subtitle: Float = px(10f)
+    val badge: Float = px(11.5f)
+    val badgePadH: Int = pxInt(8f)
+    val badgePadV: Int = pxInt(2f)
+    val rowTitle: Float = px(13f)
+    val emoji: Float = px(15f)
+    val emojiBox: Int = pxInt(26f)
+    val check: Int = pxInt(18f)
+    val percent: Float = px(26f)
+    val count: Float = px(11f)
+    val barHeight: Int = pxInt(4.5f)
+    val rowGap: Int = pxInt(5f)
+    val columnGap: Int = pxInt(8f)
+    val titleColumn: Int = pxInt(88f)
+    val rowHeight: Int = pxInt(33f)
+
+    /** 제목 + 날짜 두 줄 (헤더) 높이 추정 */
+    val headerHeight: Int = pxInt(36f)
+
+    companion object {
+        /** 앱 미리보기의 '대' 카드 폭 (pt) */
+        const val REFERENCE_WIDTH_DP = 360f
     }
 }
 
@@ -45,34 +139,32 @@ private data class TodayRow(
  * 위젯 2종의 공통 그리기.
  *
  * 앱이 만들어 둔 스냅샷 JSON(v3)만 읽어 RemoteViews 로 그린다.
- * 위젯 크기(리사이즈)는 AppWidgetManager 의 minWidth/minHeight 로 판단해
- * 표시 개수와 2열 그리드를 정한다.
+ *
+ * ★ 안드로이드 위젯은 홈 화면에서 **사용자가 마음대로 늘리고 줄일 수 있다**.
+ *   그래서 표시 개수를 고정 상수로 자르지 않고, 매번 실제 위젯 크기를 읽어
+ *     · 폭 → 열 수 (1열 / 2열)
+ *     · 높이 → 들어가는 줄 수 (헤더·여백을 뺀 가용 높이 ÷ 줄 높이)
+ *     · 폭 → 글자·여백 비율 (미리보기와 같은 비례)
+ *   를 다시 계산한다. 달성률 위젯의 주간 점·월간 달력·연간 잔디는
+ *   계산한 칸 크기(px)에 딱 맞는 Bitmap 을 Canvas 로 그려 넣어
+ *   앱 미리보기와 같은 모양으로 여백 없이 채운다.
  */
 internal object WidgetRender {
 
-    private const val TODAY_ROW_HEIGHT_DP = 24
-    private const val TODAY_HEADER_DP = 30
-    private const val TODAY_MAX_ROWS = 8
-    private const val TODAY_MAX_ITEMS = 16
+    private const val TWO_COLUMN_MIN_WIDTH_DP = 240f
+    private const val FALLBACK_WIDTH_DP = 300f
+    private const val FALLBACK_HEIGHT_DP = 260f
+    private const val MIN_WIDTH_DP = 60f
+    private const val MAX_WIDTH_DP = 1600f
+    private const val MIN_HEIGHT_DP = 50f
+    private const val MAX_HEIGHT_DP = 2400f
 
-    private const val STATS_ROW_HEIGHT_DP = 28
-    private const val STATS_HEADER_DP = 50
-    private const val STATS_MAX_ROWS = 8
+    /** 통째로 그리는 달성률 위젯 Bitmap 의 최대 픽셀 수 (약 3.2MB ARGB — RemoteViews 한도 안) */
+    private const val MAX_BITMAP_PIXELS = 800_000.0
 
-    private const val BAR_CELLS = 10
-
-    private val BAR_CELL_IDS = intArrayOf(
-        R.id.rw_stat_bar0,
-        R.id.rw_stat_bar1,
-        R.id.rw_stat_bar2,
-        R.id.rw_stat_bar3,
-        R.id.rw_stat_bar4,
-        R.id.rw_stat_bar5,
-        R.id.rw_stat_bar6,
-        R.id.rw_stat_bar7,
-        R.id.rw_stat_bar8,
-        R.id.rw_stat_bar9,
-    )
+    /** TextView 에 그대로 넣는 paint 플래그 — 완료한 항목은 취소선 */
+    private val TEXT_FLAGS: Int = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG
+    private val DONE_FLAGS: Int = TEXT_FLAGS or Paint.STRIKE_THRU_TEXT_FLAG
 
     // ---------------------------------------------------------------- 갱신 진입점
 
@@ -112,20 +204,62 @@ internal object WidgetRender {
         appWidgetId: Int,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_today)
-        openAppPendingIntent(context)?.let { views.setOnClickPendingIntent(R.id.rw_today_header, it) }
-
         val snapshot = WidgetStore.readSnapshot(context)
         val payload = snapshot?.optJSONObject("today")
+        val palette = WidgetPalette.of(snapshot)
+        val box = resolveBox(context, manager, appWidgetId)
+        val metrics = Metrics(box, palette)
+        val dateKey = WidgetDates.todayKey()
+
+        views.setInt(
+            R.id.rw_today_root,
+            "setBackgroundResource",
+            if (palette.isDark) R.drawable.routine_widget_bg_dark else R.drawable.routine_widget_bg,
+        )
+        views.setViewPadding(
+            R.id.rw_today_root,
+            metrics.padding,
+            metrics.padding,
+            metrics.padding,
+            metrics.padding,
+        )
+        views.setViewPadding(R.id.rw_today_header, 0, 0, 0, metrics.gap)
+
+        views.setTextViewTextSize(R.id.rw_today_title, TypedValue.COMPLEX_UNIT_PX, metrics.title)
+        views.setTextColor(R.id.rw_today_title, palette.label)
+        views.setTextViewTextSize(R.id.rw_today_date, TypedValue.COMPLEX_UNIT_PX, metrics.subtitle)
+        views.setTextColor(R.id.rw_today_date, palette.secondary)
+        views.setTextViewText(R.id.rw_today_date, WidgetDates.koreanDateLabel())
+
+        views.setViewVisibility(R.id.rw_today_counter, View.VISIBLE)
+        views.setTextViewTextSize(R.id.rw_today_counter, TypedValue.COMPLEX_UNIT_PX, metrics.badge)
+        views.setTextColor(R.id.rw_today_counter, palette.label)
+        views.setInt(
+            R.id.rw_today_counter,
+            "setBackgroundResource",
+            if (palette.isDark) R.drawable.routine_widget_badge_dark else R.drawable.routine_widget_badge,
+        )
+        views.setViewPadding(
+            R.id.rw_today_counter,
+            metrics.badgePadH,
+            metrics.badgePadV,
+            metrics.badgePadH,
+            metrics.badgePadV,
+        )
+
+        views.removeAllViews(R.id.rw_today_list)
+        views.setViewVisibility(R.id.rw_today_footer, View.GONE)
+
         if (snapshot == null || payload == null) {
-            views.setTextViewText(R.id.rw_today_title, context.getString(R.string.routine_widget_today_title))
-            views.setTextViewText(R.id.rw_today_counter, "")
-            views.removeAllViews(R.id.rw_today_list)
-            views.addView(R.id.rw_today_list, messageView(context, context.getString(R.string.routine_widget_open_app)))
+            views.setViewVisibility(R.id.rw_today_counter, View.GONE)
+            views.addView(
+                R.id.rw_today_list,
+                messageView(context, context.getString(R.string.routine_widget_open_app), palette, metrics),
+            )
             return views
         }
 
         val generation = snapshot.optLong("generatedAt", 0L)
-        val dateKey = WidgetDates.todayKey()
         val isToday = snapshot.optString("todayKey") == dateKey
         val items = WidgetStore.itemsOf(payload, "allItems")
 
@@ -145,13 +279,13 @@ internal object WidgetRender {
                     id = id,
                     emoji = item.optString("emoji"),
                     title = item.optString("title"),
-                    color = WidgetStyle.parse(item.optString("color")),
+                    color = WidgetStyle.parse(item.optString("color"), palette.label),
                     done = done,
                 ),
             )
         }
 
-        val total = maxOf(payload.optInt("totalCount", rows.size), rows.size)
+        val total = max(payload.optInt("totalCount", rows.size), rows.size)
         val doneCount = payload.optInt("completedToday", plannedDone) + (shownDone - plannedDone)
 
         views.setTextViewText(
@@ -160,36 +294,64 @@ internal object WidgetRender {
         )
         views.setTextViewText(R.id.rw_today_counter, "$doneCount/$total")
 
-        val (capacity, twoColumns) = todayCapacity(manager, appWidgetId)
-        val visible = rows.take(capacity)
-
-        views.removeAllViews(R.id.rw_today_list)
-        if (visible.isEmpty()) {
+        if (rows.isEmpty()) {
             views.addView(
                 R.id.rw_today_list,
-                messageView(context, context.getString(R.string.routine_widget_no_routines)),
+                messageView(context, context.getString(R.string.routine_widget_no_routines), palette, metrics),
             )
             return views
         }
 
-        if (twoColumns) {
+        // 폭 → 열 수, 높이 → 줄 수. 둘 다 실제 위젯 크기에서 매번 새로 계산한다.
+        val columns = if (box.widthDp >= TWO_COLUMN_MIN_WIDTH_DP) 2 else 1
+        var capacity = todayCapacity(metrics, box, columns, reserveFooter = false)
+        if (rows.size > capacity) {
+            // "+N개 더 있어요" 줄이 들어갈 자리를 비켜 준다.
+            capacity = todayCapacity(metrics, box, columns, reserveFooter = true)
+        }
+        val visible = rows.take(capacity)
+        val hidden = max(0, total - visible.size)
+
+        if (columns == 2) {
             for (pair in visible.chunked(2)) {
-                views.addView(R.id.rw_today_list, pairView(context, appWidgetId, dateKey, pair))
+                views.addView(R.id.rw_today_list, pairView(context, appWidgetId, dateKey, pair, metrics))
             }
         } else {
             for (row in visible) {
-                views.addView(R.id.rw_today_list, singleView(context, appWidgetId, dateKey, row))
+                views.addView(R.id.rw_today_list, singleView(context, appWidgetId, dateKey, row, metrics))
             }
         }
 
-        val hidden = total - visible.size
         if (hidden > 0) {
-            views.addView(
-                R.id.rw_today_list,
-                messageView(context, context.getString(R.string.routine_widget_more, hidden)),
+            views.setTextViewText(
+                R.id.rw_today_footer,
+                context.getString(R.string.routine_widget_more, hidden),
             )
+            views.setTextColor(R.id.rw_today_footer, palette.secondary)
+            views.setTextViewTextSize(
+                R.id.rw_today_footer,
+                TypedValue.COMPLEX_UNIT_PX,
+                metrics.subtitle,
+            )
+            views.setViewVisibility(R.id.rw_today_footer, View.VISIBLE)
         }
         return views
+    }
+
+    /** 가용 높이에 들어가는 줄 수 × 열 수 (최대 allItems 개수만큼만 그린다) */
+    private fun todayCapacity(
+        metrics: Metrics,
+        box: WidgetBox,
+        columns: Int,
+        reserveFooter: Boolean,
+    ): Int {
+        val footer = if (reserveFooter) metrics.pxInt(16f) else 0
+        val available = box.heightPx - metrics.padding * 2 - metrics.headerHeight - metrics.gap - footer
+        // 미리보기의 줄 높이(33pt)보다 조금 낮게 잡아, 크기를 살짝 크게 알려 주는
+        // 런처에서도 잘리지 않고 한 줄이라도 더 들어가게 한다.
+        val minRowHeight = metrics.pxInt(24f)
+        val rowsFit = max(1, available / minRowHeight)
+        return max(columns, rowsFit * columns)
     }
 
     private fun singleView(
@@ -197,9 +359,12 @@ internal object WidgetRender {
         appWidgetId: Int,
         dateKey: String,
         row: TodayRow,
+        metrics: Metrics,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_item)
-        bindCell(views, R.id.rw_item_emoji, R.id.rw_item_title, R.id.rw_item_check, row)
+        val sidePadding = metrics.pxInt(2f)
+        views.setViewPadding(R.id.rw_item_root, sidePadding, 0, sidePadding, 0)
+        bindCell(views, R.id.rw_item_emoji, R.id.rw_item_title, R.id.rw_item_check, row, metrics)
         views.setOnClickPendingIntent(
             R.id.rw_item_root,
             togglePendingIntent(context, appWidgetId, row.id, dateKey),
@@ -212,11 +377,16 @@ internal object WidgetRender {
         appWidgetId: Int,
         dateKey: String,
         pair: List<TodayRow>,
+        metrics: Metrics,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_item_pair)
+        val halfGap = max(1, metrics.columnGap / 2)
+        val sidePadding = metrics.pxInt(2f)
+        views.setViewPadding(R.id.rw_pair_left, sidePadding, 0, halfGap, 0)
+        views.setViewPadding(R.id.rw_pair_right, halfGap, 0, sidePadding, 0)
 
         val left = pair[0]
-        bindCell(views, R.id.rw_pair_left_emoji, R.id.rw_pair_left_title, R.id.rw_pair_left_check, left)
+        bindCell(views, R.id.rw_pair_left_emoji, R.id.rw_pair_left_title, R.id.rw_pair_left_check, left, metrics)
         views.setOnClickPendingIntent(
             R.id.rw_pair_left,
             togglePendingIntent(context, appWidgetId, left.id, dateKey),
@@ -224,7 +394,14 @@ internal object WidgetRender {
 
         if (pair.size > 1) {
             val right = pair[1]
-            bindCell(views, R.id.rw_pair_right_emoji, R.id.rw_pair_right_title, R.id.rw_pair_right_check, right)
+            bindCell(
+                views,
+                R.id.rw_pair_right_emoji,
+                R.id.rw_pair_right_title,
+                R.id.rw_pair_right_check,
+                right,
+                metrics,
+            )
             views.setOnClickPendingIntent(
                 R.id.rw_pair_right,
                 togglePendingIntent(context, appWidgetId, right.id, dateKey),
@@ -242,12 +419,49 @@ internal object WidgetRender {
         titleId: Int,
         checkId: Int,
         row: TodayRow,
+        metrics: Metrics,
     ) {
+        // 이모지는 폭을 고정해 두어야 두 열에서도 이름이 같은 자리에서 시작한다.
         views.setTextViewText(emojiId, row.emoji)
+        views.setTextViewTextSize(emojiId, TypedValue.COMPLEX_UNIT_PX, metrics.emoji)
+        views.setInt(emojiId, "setWidth", metrics.emojiBox)
+
         views.setTextViewText(titleId, row.title)
-        views.setTextColor(titleId, if (row.done) WidgetStyle.tertiary else WidgetStyle.label)
-        views.setTextViewText(checkId, if (row.done) "✓" else "○")
-        views.setTextColor(checkId, if (row.done) row.color else WidgetStyle.off)
+        views.setTextViewTextSize(titleId, TypedValue.COMPLEX_UNIT_PX, metrics.rowTitle)
+        views.setTextColor(titleId, if (row.done) metrics.palette.tertiary else metrics.palette.label)
+        views.setInt(titleId, "setPaintFlags", if (row.done) DONE_FLAGS else TEXT_FLAGS)
+
+        views.setImageViewBitmap(checkId, checkBitmap(metrics, row.done, row.color))
+    }
+
+    /** 동그란 체크 — 앱의 CheckCircle 과 같은 모양(빈 링 / 루틴 색 + 흰 ✓) */
+    private fun checkBitmap(metrics: Metrics, done: Boolean, color: Int): Bitmap {
+        val size = max(8, metrics.check)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val center = size / 2f
+
+        if (done) {
+            paint.color = color
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(center, center, center - max(1f, size * 0.06f), paint)
+
+            val check = TextPaint(Paint.ANTI_ALIAS_FLAG)
+            check.color = Color.WHITE
+            check.textSize = size * 0.52f
+            check.isSubpixelText = true
+            check.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            check.textAlign = Paint.Align.CENTER
+            val fm = check.fontMetrics
+            canvas.drawText("✓", center, center - (fm.ascent + fm.descent) / 2f, check)
+        } else {
+            paint.color = metrics.palette.hairline
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = max(1f, size * 0.085f)
+            canvas.drawCircle(center, center, center - paint.strokeWidth, paint)
+        }
+        return bitmap
     }
 
     // ---------------------------------------------------------------- ② 달성률
@@ -258,118 +472,860 @@ internal object WidgetRender {
         appWidgetId: Int,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_stats)
-        openAppPendingIntent(context)?.let { views.setOnClickPendingIntent(R.id.rw_stats_header, it) }
-
         val snapshot = WidgetStore.readSnapshot(context)
         val payload = snapshot?.optJSONObject("stats")
-        if (snapshot == null || payload == null) {
-            views.setTextViewText(R.id.rw_stats_title, context.getString(R.string.routine_widget_stats_title))
-            views.setTextViewText(R.id.rw_stats_percent, "")
-            views.setTextViewText(R.id.rw_stats_range, context.getString(R.string.routine_widget_open_app))
-            views.setTextViewText(R.id.rw_stats_total, "")
-            views.setViewVisibility(R.id.rw_stats_progress, View.GONE)
-            views.removeAllViews(R.id.rw_stats_list)
-            return views
-        }
+        val palette = WidgetPalette.of(snapshot)
+        val box = resolveBox(context, manager, appWidgetId)
 
-        val unit = payload.optString("unit", "회")
-        val ratio = payload.optDouble("ratio", 0.0).coerceIn(0.0, 1.0)
-        val completed = payload.optInt("completedTotal", 0)
-        val denominator = payload.optInt("denominatorTotal", 0)
-
-        views.setTextViewText(
-            R.id.rw_stats_title,
-            payload.optString("title", context.getString(R.string.routine_widget_stats_title)),
-        )
-        views.setTextViewText(R.id.rw_stats_percent, "${(ratio * 100).roundToInt()}%")
-        views.setTextViewText(R.id.rw_stats_range, payload.optString("rangeLabel"))
-        views.setTextViewText(R.id.rw_stats_total, "$completed/$denominator$unit")
-        views.setViewVisibility(R.id.rw_stats_progress, View.VISIBLE)
-        views.setProgressBar(
-            R.id.rw_stats_progress,
-            if (denominator > 0) denominator else 1,
-            completed.coerceAtMost(denominator.coerceAtLeast(1)),
-            false,
-        )
-
-        val rows = WidgetStore.itemsOf(payload, "allItems")
-        val rowBudget = statsRowBudget(manager, appWidgetId)
-
-        views.removeAllViews(R.id.rw_stats_list)
-        if (rows.length() == 0) {
-            views.addView(
-                R.id.rw_stats_list,
-                messageView(context, context.getString(R.string.routine_widget_no_routines)),
-            )
-            return views
-        }
-
-        var drawn = 0
-        for (index in 0 until rows.length()) {
-            if (drawn >= rowBudget) break
-            val item = rows.optJSONObject(index) ?: continue
-            views.addView(R.id.rw_stats_list, statRowView(context, item, unit))
-            drawn += 1
-        }
-
-        val hidden = maxOf(payload.optInt("capacity", rows.length()), rows.length()) - drawn
-        if (hidden > 0) {
-            views.addView(
-                R.id.rw_stats_list,
-                messageView(context, context.getString(R.string.routine_widget_more, hidden)),
-            )
+        views.setImageViewBitmap(R.id.rw_stats_image, drawStatsCard(context, box, payload, palette))
+        openAppPendingIntent(context)?.let {
+            views.setOnClickPendingIntent(R.id.rw_stats_root, it)
         }
         return views
     }
 
-    private fun statRowView(context: Context, item: JSONObject, unit: String): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.routine_widget_stat_row)
-        val color = WidgetStyle.parse(item.optString("color"))
+    /**
+     * 달성률 위젯 한 장 전체를 Bitmap 으로 그린다.
+     *
+     * RemoteViews 안에서 중첩 뷰 개수·가중치를 맞추는 대신 Canvas 로 직접 그리면
+     *   · 주간 7개 점 / 월간 7열 달력 / 연간 잔디를 **실제 칸 크기(px)** 에 정확히 맞춰
+     *     여백 없이 꽉 차게 그릴 수 있고,
+     *   · 앱 미리보기(WidgetPreview.tsx)와 같은 비례·같은 색으로 나온다.
+     * Bitmap 은 기기 밀도 그대로(→ 선명) 만들되, 아주 큰 위젯에서는 픽셀 수 상한에 맞춰
+     * 살짝 줄여 RemoteViews 로 넘기는 데이터가 커지지 않게 한다.
+     */
+    private fun drawStatsCard(
+        context: Context,
+        box: WidgetBox,
+        payload: JSONObject?,
+        palette: WidgetPalette,
+    ): Bitmap {
+        var density = box.density
+        var widthPx = box.widthDp * density
+        var heightPx = box.heightDp * density
+        val pixels = widthPx * heightPx
+        if (pixels > MAX_BITMAP_PIXELS) {
+            val shrink = sqrt(MAX_BITMAP_PIXELS / pixels).toFloat()
+            density *= shrink
+            widthPx *= shrink
+            heightPx *= shrink
+        }
+        val w = max(1, widthPx.roundToInt())
+        val h = max(1, heightPx.roundToInt())
 
-        views.setTextViewText(R.id.rw_stat_emoji, item.optString("emoji"))
-        views.setTextViewText(R.id.rw_stat_title, item.optString("title"))
-        views.setTextColor(R.id.rw_stat_title, color)
-        views.setTextViewText(
-            R.id.rw_stat_value,
-            "${item.optInt("count", 0)}/${item.optInt("denominator", 0)}$unit",
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val metrics = Metrics(WidgetBox(box.widthDp, box.heightDp, density), palette)
+
+        // 카드 배경 + 1px 테두리 (미리보기의 둥근 위젯 카드)
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        bgPaint.color = palette.widget
+        canvas.drawRoundRect(
+            RectF(0f, 0f, w.toFloat(), h.toFloat()),
+            metrics.radius,
+            metrics.radius,
+            bgPaint,
+        )
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        borderPaint.style = Paint.Style.STROKE
+        borderPaint.strokeWidth = max(1f, metrics.px(1f))
+        borderPaint.color = palette.widgetBorder
+        val inset = borderPaint.strokeWidth / 2f
+        canvas.drawRoundRect(
+            RectF(inset, inset, w - inset, h - inset),
+            metrics.radius,
+            metrics.radius,
+            borderPaint,
         )
 
-        val ratio = item.optDouble("ratio", 0.0).coerceIn(0.0, 1.0)
-        val filled = (ratio * BAR_CELLS).roundToInt().coerceIn(0, BAR_CELLS)
-        for (index in BAR_CELL_IDS.indices) {
-            val cellColor = if (index < filled) color else WidgetStyle.track
-            views.setInt(BAR_CELL_IDS[index], "setBackgroundColor", cellColor)
+        val left = metrics.padding.toFloat()
+        val right = (w - metrics.padding).toFloat()
+        val innerWidth = max(1f, right - left)
+
+        if (payload == null) {
+            val titlePaint = textPaint(metrics.title, palette.label, true)
+            val bodyPaint = textPaint(metrics.subtitle, palette.secondary, false)
+            var y = metrics.padding.toFloat()
+            y = drawText(
+                canvas,
+                context.getString(R.string.routine_widget_stats_title),
+                left,
+                y,
+                titlePaint,
+                Paint.Align.LEFT,
+            ) + metrics.px(6f)
+            drawText(
+                canvas,
+                ellipsize(context.getString(R.string.routine_widget_open_app), bodyPaint, innerWidth),
+                left,
+                y,
+                bodyPaint,
+                Paint.Align.LEFT,
+            )
+            return bitmap
         }
-        return views
+
+        val ratio = payload.optDouble("ratio", 0.0).coerceIn(0.0, 1.0).toFloat()
+        val completed = payload.optInt("completedTotal", 0)
+        val denominator = payload.optInt("denominatorTotal", 0)
+        val unit = payload.optString("unit", "회")
+        val period = payload.optString("period", "week")
+        val percentText = "${(ratio * 100).roundToInt()}%"
+        val totalText = "$completed/$denominator$unit"
+
+        val titlePaint = textPaint(metrics.title, palette.label, true)
+        val subtitlePaint = textPaint(metrics.subtitle, palette.secondary, false)
+        val percentPaint = textPaint(metrics.percent, palette.label, true)
+        val countPaint = textPaint(metrics.count, palette.secondary, true)
+
+        val rightWidth = max(percentPaint.measureText(percentText), countPaint.measureText(totalText))
+        val leftWidth = max(1f, innerWidth - rightWidth - metrics.gap * 2f)
+
+        // 헤더 — 왼쪽: 제목 · 기간 / 오른쪽: 퍼센트 · 완료 수
+        var y = metrics.padding.toFloat()
+        val titleBottom = drawText(
+            canvas,
+            ellipsize(payload.optString("title"), titlePaint, leftWidth),
+            left,
+            y,
+            titlePaint,
+            Paint.Align.LEFT,
+        )
+        drawText(canvas, percentText, right, y, percentPaint, Paint.Align.RIGHT)
+        val percentHeight = lineHeight(percentPaint)
+
+        y = titleBottom + metrics.px(1f)
+        val subtitleBottom = drawText(
+            canvas,
+            ellipsize(payload.optString("rangeLabel"), subtitlePaint, leftWidth),
+            left,
+            y,
+            subtitlePaint,
+            Paint.Align.LEFT,
+        )
+        drawText(
+            canvas,
+            ellipsize(totalText, countPaint, rightWidth),
+            right,
+            metrics.padding.toFloat() + percentHeight,
+            countPaint,
+            Paint.Align.RIGHT,
+        )
+
+        val headerBottom = max(
+            subtitleBottom,
+            metrics.padding.toFloat() + percentHeight + lineHeight(countPaint),
+        )
+
+        // 진행 막대
+        var cursorY = headerBottom + metrics.gap
+        val barHeight = metrics.barHeight.toFloat()
+        drawProgressBar(canvas, left, cursorY, innerWidth, barHeight, ratio, palette)
+        cursorY += barHeight + metrics.gap
+
+        // 목록
+        val items = WidgetStore.itemsOf(payload, "allItems")
+        val totalItems = max(
+            WidgetStore.itemsOf(payload, "items").length() + payload.optInt("hiddenCount", 0),
+            items.length(),
+        )
+        val columns = if (box.widthDp >= TWO_COLUMN_MIN_WIDTH_DP) 2 else 1
+        val footerHeight = lineHeight(subtitlePaint)
+
+        var bottom = h - metrics.padding.toFloat()
+        var capacity = statsCapacity(metrics, columns, bottom - cursorY)
+        var drawn = min(totalItems, capacity)
+        if (totalItems > drawn) {
+            bottom -= footerHeight + metrics.px(2f)
+            capacity = statsCapacity(metrics, columns, bottom - cursorY)
+            drawn = min(totalItems, capacity)
+        }
+        val hidden = max(0, totalItems - drawn)
+
+        if (drawn > 0) {
+            drawStatsItems(
+                canvas = canvas,
+                items = items,
+                count = drawn,
+                columns = columns,
+                left = left,
+                top = cursorY,
+                width = innerWidth,
+                height = bottom - cursorY,
+                metrics = metrics,
+                palette = palette,
+                period = period,
+                unit = unit,
+            )
+        }
+
+        if (hidden > 0) {
+            drawText(
+                canvas,
+                ellipsize("+${hidden}개 더 있어요", subtitlePaint, innerWidth),
+                left,
+                h - metrics.padding - footerHeight,
+                subtitlePaint,
+                Paint.Align.LEFT,
+            )
+        }
+        return bitmap
+    }
+
+    /** 가용 높이에 들어가는 칸 수 (2열이면 한 줄에 두 개) */
+    private fun statsCapacity(metrics: Metrics, columns: Int, height: Float): Int {
+        if (height <= 0f) return 0
+        val minCell = if (columns > 1) metrics.px(46f) else metrics.px(34f)
+        val rows = max(1, (height / minCell).toInt())
+        return rows * columns
+    }
+
+    private fun drawStatsItems(
+        canvas: Canvas,
+        items: JSONArray,
+        count: Int,
+        columns: Int,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        metrics: Metrics,
+        palette: WidgetPalette,
+        period: String,
+        unit: String,
+    ) {
+        if (height <= 0f || width <= 0f) return
+
+        if (columns >= 2) {
+            // 대형: 2열 × N줄 — 한 칸에 이모지·이름·개수 + 기간 시각화
+            val rows = max(1, (count + 1) / 2)
+            val columnGap = metrics.columnGap.toFloat()
+            val rowGap = max(1f, metrics.px(3f))
+            val cellWidth = max(1f, (width - columnGap) / 2f)
+            val cellHeight = max(1f, (height - rowGap * (rows - 1)) / rows)
+            for (index in 0 until count) {
+                val item = items.optJSONObject(index) ?: continue
+                val cx = left + (index % 2) * (cellWidth + columnGap)
+                val cy = top + (index / 2) * (cellHeight + rowGap)
+                drawStatsCell(canvas, item, cx, cy, cellWidth, cellHeight, metrics, palette, period, unit)
+            }
+        } else {
+            // 1열: 미리보기와 같은 한 줄 구성
+            val rowGap = metrics.rowGap.toFloat()
+            val rowHeight = max(1f, (height - rowGap * (count - 1)) / count)
+            for (index in 0 until count) {
+                val item = items.optJSONObject(index) ?: continue
+                drawStatsRow(
+                    canvas,
+                    item,
+                    left,
+                    top + index * (rowHeight + rowGap),
+                    width,
+                    rowHeight,
+                    metrics,
+                    palette,
+                    period,
+                    unit,
+                )
+            }
+        }
+    }
+
+    /** 1열 달성률 한 줄: 이모지 · 이름 · 기간 시각화 · 달성 수 */
+    private fun drawStatsRow(
+        canvas: Canvas,
+        item: JSONObject,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        metrics: Metrics,
+        palette: WidgetPalette,
+        period: String,
+        unit: String,
+    ) {
+        if (height < 2f) return
+        val color = WidgetStyle.parse(item.optString("color"), palette.label)
+        val gap = max(metrics.px(3f), metrics.rowTitle * 0.4f)
+        val paddingH = max(metrics.px(4f), metrics.padding * 0.4f)
+        val innerLeft = left + paddingH
+        val innerRight = left + width - paddingH
+
+        val centerY = top + height / 2f
+        val emojiPaint = textPaint(metrics.emoji, palette.label, false)
+        drawTextCentered(canvas, item.optString("emoji"), innerLeft + metrics.emojiBox / 2f, centerY, emojiPaint)
+
+        val titleLeft = innerLeft + metrics.emojiBox + gap
+        val showCount = width >= metrics.px(210f)
+        val countWidth = if (showCount) metrics.px(44f) else 0f
+        val countGap = if (showCount) gap else 0f
+        val vizRight = innerRight - countWidth - countGap
+
+        val titlePaint = textPaint(metrics.rowTitle, palette.label, true)
+        when (period) {
+            "week" -> {
+                val vizWidth = weekDotsWidth(metrics, height)
+                val titleWidth = max(1f, vizRight - vizWidth - gap - titleLeft)
+                drawText(
+                    canvas,
+                    ellipsize(item.optString("title"), titlePaint, titleWidth),
+                    titleLeft,
+                    centerY - lineHeight(titlePaint) / 2f,
+                    titlePaint,
+                    Paint.Align.LEFT,
+                )
+                drawWeekDots(
+                    canvas = canvas,
+                    item = item,
+                    left = vizRight - vizWidth,
+                    right = vizRight,
+                    centerY = centerY,
+                    rowHeight = height,
+                    metrics = metrics,
+                    color = color,
+                    palette = palette,
+                )
+            }
+            "month" -> {
+                val vizWidth = monthGridWidth(metrics, height)
+                val titleWidth = max(1f, vizRight - vizWidth - gap - titleLeft)
+                drawText(
+                    canvas,
+                    ellipsize(item.optString("title"), titlePaint, titleWidth),
+                    titleLeft,
+                    centerY - lineHeight(titlePaint) / 2f,
+                    titlePaint,
+                    Paint.Align.LEFT,
+                )
+                drawMonthGrid(
+                    canvas = canvas,
+                    item = item,
+                    left = vizRight - vizWidth,
+                    right = vizRight,
+                    top = top,
+                    height = height,
+                    metrics = metrics,
+                    color = color,
+                    palette = palette,
+                    squareCells = true,
+                )
+            }
+            "year" -> {
+                val titleWidth = min(metrics.titleColumn.toFloat(), max(1f, vizRight - titleLeft - gap))
+                drawText(
+                    canvas,
+                    ellipsize(item.optString("title"), titlePaint, titleWidth),
+                    titleLeft,
+                    centerY - lineHeight(titlePaint) / 2f,
+                    titlePaint,
+                    Paint.Align.LEFT,
+                )
+                drawYearGrass(
+                    canvas = canvas,
+                    item = item,
+                    left = titleLeft + titleWidth + gap,
+                    right = vizRight,
+                    top = top,
+                    height = height,
+                    metrics = metrics,
+                    color = color,
+                    palette = palette,
+                )
+            }
+            else -> {
+                val titleWidth = max(1f, vizRight - titleLeft)
+                drawText(
+                    canvas,
+                    ellipsize(item.optString("title"), titlePaint, titleWidth),
+                    titleLeft,
+                    centerY - lineHeight(titlePaint) / 2f,
+                    titlePaint,
+                    Paint.Align.LEFT,
+                )
+            }
+        }
+
+        if (showCount) {
+            val countPaint = textPaint(
+                metrics.count,
+                if (item.optBoolean("isGoalReached", false)) color else palette.secondary,
+                true,
+            )
+            val text = "${item.optInt("count", 0)}/${item.optInt("denominator", 0)}$unit"
+            drawText(
+                canvas,
+                text,
+                innerRight,
+                centerY - lineHeight(countPaint) / 2f,
+                countPaint,
+                Paint.Align.RIGHT,
+            )
+        }
+    }
+
+    /** 2열 달성률 한 칸: 위(이모지·이름·개수) + 아래(기간 시각화) */
+    private fun drawStatsCell(
+        canvas: Canvas,
+        item: JSONObject,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        metrics: Metrics,
+        palette: WidgetPalette,
+        period: String,
+        unit: String,
+    ) {
+        if (height < 6f || width < 12f) return
+        val color = WidgetStyle.parse(item.optString("color"), palette.label)
+        val paddingH = max(metrics.px(4f), metrics.padding * 0.35f)
+        val paddingV = max(metrics.px(2f), metrics.rowGap * 0.5f)
+        val innerLeft = left + paddingH
+        val innerWidth = max(1f, width - paddingH * 2)
+
+        val roomy = height >= metrics.px(46f)
+        val topRow = if (roomy) metrics.px(17f) else metrics.px(15f)
+        val emojiSize = if (roomy) metrics.px(13f) else metrics.px(12f)
+        val titleSize = if (roomy) metrics.px(12f) else metrics.px(11.5f)
+        val countSize = if (roomy) metrics.px(10f) else metrics.px(9.5f)
+        val emojiWidth = if (roomy) metrics.px(18f) else metrics.px(16f)
+
+        val topY = top + paddingV
+        drawTextCentered(
+            canvas,
+            item.optString("emoji"),
+            innerLeft + emojiWidth / 2f,
+            topY + topRow / 2f,
+            textPaint(emojiSize, palette.label, false),
+        )
+
+        val countPaint = textPaint(
+            countSize,
+            if (item.optBoolean("isGoalReached", false)) color else palette.secondary,
+            true,
+        )
+        val countText = "${item.optInt("count", 0)}/${item.optInt("denominator", 0)}$unit"
+        val countWidth = countPaint.measureText(countText)
+        val titlePaint = textPaint(titleSize, palette.label, true)
+        val titleLeft = innerLeft + emojiWidth + metrics.px(2f)
+        val titleRight = left + width - paddingH - countWidth - metrics.px(3f)
+        drawText(
+            canvas,
+            ellipsize(item.optString("title"), titlePaint, max(1f, titleRight - titleLeft)),
+            titleLeft,
+            topY + (topRow - lineHeight(titlePaint)) / 2f,
+            titlePaint,
+            Paint.Align.LEFT,
+        )
+        drawText(
+            canvas,
+            countText,
+            left + width - paddingH,
+            topY + (topRow - lineHeight(countPaint)) / 2f,
+            countPaint,
+            Paint.Align.RIGHT,
+        )
+
+        val vizTop = topY + topRow + metrics.px(3f)
+        val vizHeight = max(metrics.px(6f), height - paddingV * 2 - topRow - metrics.px(3f))
+        when (period) {
+            "week" -> drawWeekDots(
+                canvas = canvas,
+                item = item,
+                left = innerLeft,
+                right = innerLeft + innerWidth,
+                centerY = vizTop + vizHeight / 2f,
+                rowHeight = vizHeight,
+                metrics = metrics,
+                color = color,
+                palette = palette,
+            )
+            "month" -> drawMonthGrid(
+                canvas = canvas,
+                item = item,
+                left = innerLeft,
+                right = innerLeft + innerWidth,
+                top = vizTop,
+                height = vizHeight,
+                metrics = metrics,
+                color = color,
+                palette = palette,
+                squareCells = false,
+            )
+            "year" -> drawYearGrass(
+                canvas = canvas,
+                item = item,
+                left = innerLeft,
+                right = innerLeft + innerWidth,
+                top = vizTop,
+                height = vizHeight,
+                metrics = metrics,
+                color = color,
+                palette = palette,
+            )
+        }
+    }
+
+    // ---------------------------------------------------------------- 기간 시각화
+
+    /** 주간 점 하나의 지름 (줄 높이에 맞춰 줄어든다) */
+    private fun weekDotSize(metrics: Metrics, rowHeight: Float): Float {
+        val byHeight = (rowHeight - metrics.px(12f)) * 0.5f
+        return max(metrics.px(3f), min(metrics.px(10f), byHeight))
+    }
+
+    private fun weekDotsWidth(metrics: Metrics, rowHeight: Float): Float {
+        val dot = weekDotSize(metrics, rowHeight)
+        val gap = max(metrics.px(1.5f), dot * 0.28f)
+        return dot * 7 + gap * 6
+    }
+
+    /** 월~일 7개 점 — 완료한 날은 루틴 색, 나머지는 얇은 링 */
+    private fun drawWeekDots(
+        canvas: Canvas,
+        item: JSONObject,
+        left: Float,
+        right: Float,
+        centerY: Float,
+        rowHeight: Float,
+        metrics: Metrics,
+        color: Int,
+        palette: WidgetPalette,
+    ) {
+        val days = item.optJSONArray("completedDays") ?: return
+        val count = min(7, days.length())
+        if (count <= 0 || right <= left) return
+
+        var dot = weekDotSize(metrics, rowHeight)
+        var gap = max(metrics.px(1.5f), dot * 0.28f)
+        val width = right - left
+        // 가로가 모자라면 점을 줄여 7개가 꼭 들어가게 한다.
+        val byWidth = (width - gap * (count - 1)) / count
+        if (byWidth < dot) {
+            dot = max(metrics.px(2f), byWidth)
+            gap = max(metrics.px(1f), dot * 0.28f)
+        }
+
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        fill.style = Paint.Style.FILL
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG)
+        ring.style = Paint.Style.STROKE
+        ring.strokeWidth = max(1f, metrics.px(1f))
+        ring.color = palette.hairline
+
+        val radius = dot * 0.35f
+        var x = right - (dot * count + gap * (count - 1))
+        val half = dot / 2f
+        for (index in 0 until count) {
+            val rect = RectF(x, centerY - half, x + dot, centerY + half)
+            if (days.optBoolean(index, false)) {
+                fill.color = color
+                canvas.drawRoundRect(rect, radius, radius, fill)
+            } else {
+                canvas.drawRoundRect(rect, radius, radius, ring)
+            }
+            x += dot + gap
+        }
+    }
+
+    private fun monthCellSize(metrics: Metrics, rowHeight: Float): Float {
+        // 미리보기와 같은 식: 6줄 달력이 줄 높이 안에 들어가는 칸 크기
+        val byHeight = (rowHeight - metrics.px(3f)) / 6f - metrics.px(0.7f)
+        return max(metrics.px(2.5f), min(metrics.px(10f), byHeight))
+    }
+
+    private fun monthGridWidth(metrics: Metrics, rowHeight: Float): Float {
+        val cell = monthCellSize(metrics, rowHeight)
+        val gap = max(metrics.px(0.4f), cell * 0.16f)
+        return cell * 7 + gap * 6
+    }
+
+    /** 월간 미니 달력 — 7열 사각박스, 완료한 날은 루틴 색, 오늘은 포인트 색 테두리 */
+    private fun drawMonthGrid(
+        canvas: Canvas,
+        item: JSONObject,
+        left: Float,
+        right: Float,
+        top: Float,
+        height: Float,
+        metrics: Metrics,
+        color: Int,
+        palette: WidgetPalette,
+        squareCells: Boolean,
+    ) {
+        val cells = item.optJSONArray("monthCells") ?: return
+        val total = cells.length()
+        if (total <= 0 || right <= left || height <= 0f) return
+
+        val rows = (total + 6) / 7
+        var gap = max(metrics.px(0.4f), min(metrics.px(1.2f), (right - left) * 0.012f))
+        val byWidth = (right - left - gap * 6) / 7f
+        var cellWidth = if (squareCells) min(monthCellSize(metrics, height), byWidth) else min(metrics.px(24f), byWidth)
+        cellWidth = max(metrics.px(2f), cellWidth)
+
+        var cellHeight = (height - gap * (rows - 1)) / rows
+        cellHeight = if (squareCells) {
+            min(cellHeight, cellWidth)
+        } else {
+            min(cellHeight, min(metrics.px(12f), cellWidth * 2f))
+        }
+        cellHeight = max(metrics.px(2f), cellHeight)
+
+        val gridWidth = cellWidth * 7 + gap * 6
+        val gridHeight = cellHeight * rows + gap * (rows - 1)
+        val startX = right - gridWidth
+        val startY = top + (height - gridHeight) / 2f
+        val radius = min(cellWidth, cellHeight) * 0.26f
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG)
+        ring.style = Paint.Style.STROKE
+        ring.strokeWidth = max(1f, metrics.px(1f))
+        ring.color = palette.tint
+
+        for (index in 0 until total) {
+            val cell = cells.optJSONObject(index) ?: continue
+            val x = startX + (index % 7) * (cellWidth + gap)
+            val y = startY + (index / 7) * (cellHeight + gap)
+            val rect = RectF(x, y, x + cellWidth, y + cellHeight)
+            val done = cell.optBoolean("done", false)
+            val isFuture = cell.optBoolean("isFuture", false)
+
+            paint.style = Paint.Style.FILL
+            paint.color = if (done) color else palette.track
+            paint.alpha = if (!done && isFuture) 115 else 255
+            canvas.drawRoundRect(rect, radius, radius, paint)
+            paint.alpha = 255
+
+            if (cell.optBoolean("isToday", false)) {
+                canvas.drawRoundRect(rect, radius, radius, ring)
+            }
+        }
+    }
+
+    /** 연간 미니 잔디 — 열 = 한 주, 행 = 월~일 */
+    private fun drawYearGrass(
+        canvas: Canvas,
+        item: JSONObject,
+        left: Float,
+        right: Float,
+        top: Float,
+        height: Float,
+        metrics: Metrics,
+        color: Int,
+        palette: WidgetPalette,
+    ) {
+        val weeks = item.optJSONArray("yearWeeks") ?: return
+        val count = weeks.length()
+        if (count <= 0 || right <= left || height <= 0f) return
+
+        val gapRatio = 0.22f
+        val byWidth = (right - left) / (count + (count - 1) * gapRatio)
+        val byHeight = height / 7f
+        val cell = max(metrics.px(1f), min(min(metrics.px(5f), byWidth), byHeight))
+        val gap = max(metrics.px(0.5f), cell * gapRatio)
+        val width = cell * count + gap * (count - 1)
+        val gridHeight = cell * 7 + gap * 6
+        val startX = right - width
+        val startY = top + (height - gridHeight) / 2f
+        val radius = max(0.5f, cell / 4f)
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.style = Paint.Style.FILL
+
+        for (weekIndex in 0 until count) {
+            val week = weeks.optJSONObject(weekIndex) ?: continue
+            val days = week.optJSONArray("days") ?: continue
+            val x = startX + weekIndex * (cell + gap)
+            for (dayIndex in 0 until min(7, days.length())) {
+                val day = days.optJSONObject(dayIndex) ?: continue
+                if (!day.optBoolean("inYear", true)) continue
+                val done = day.optBoolean("done", false)
+                val isFuture = day.optBoolean("isFuture", false)
+                val y = startY + dayIndex * (cell + gap)
+                paint.color = if (done) color else palette.track
+                paint.alpha = if (!done && isFuture) 102 else 255
+                canvas.drawRoundRect(
+                    RectF(x, y, x + cell, y + cell),
+                    radius,
+                    radius,
+                    paint,
+                )
+            }
+        }
+        paint.alpha = 255
+    }
+
+    private fun drawProgressBar(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        ratio: Float,
+        palette: WidgetPalette,
+    ) {
+        if (width <= 0f || height <= 0f) return
+        val radius = height / 2f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = palette.track
+        canvas.drawRoundRect(RectF(left, top, left + width, top + height), radius, radius, paint)
+
+        val filled = width * ratio.coerceIn(0f, 1f)
+        if (filled > 0f) {
+            paint.color = palette.tint
+            canvas.drawRoundRect(
+                RectF(left, top, left + max(filled, height), top + height),
+                radius,
+                radius,
+                paint,
+            )
+        }
+    }
+
+    // ---------------------------------------------------------------- 텍스트·도형 도우미
+
+    private fun textPaint(sizePx: Float, color: Int, bold: Boolean): TextPaint {
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+        paint.textSize = max(1f, sizePx)
+        paint.color = color
+        paint.isSubpixelText = true
+        paint.typeface = if (bold) {
+            Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        } else {
+            Typeface.DEFAULT
+        }
+        if (bold) paint.isFakeBoldText = true
+        return paint
+    }
+
+    private fun lineHeight(paint: Paint): Float {
+        val fm = paint.fontMetrics
+        return max(1f, fm.descent - fm.ascent)
+    }
+
+    /** text 를 (x, top) 에서부터 그린다. top 은 글자 상자의 위쪽. 그린 뒤의 아래 좌표를 돌려준다. */
+    private fun drawText(
+        canvas: Canvas,
+        text: CharSequence,
+        x: Float,
+        top: Float,
+        paint: TextPaint,
+        align: Paint.Align,
+    ): Float {
+        paint.textAlign = align
+        val baseline = top - paint.fontMetrics.ascent
+        if (text.isNotEmpty()) {
+            canvas.drawText(text, 0, text.length, x, baseline, paint)
+        }
+        return top + lineHeight(paint)
+    }
+
+    private fun drawTextCentered(canvas: Canvas, text: String, cx: Float, cy: Float, paint: TextPaint) {
+        if (text.isEmpty()) return
+        paint.textAlign = Paint.Align.CENTER
+        val fm = paint.fontMetrics
+        canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, paint)
+    }
+
+    private fun ellipsize(text: String, paint: TextPaint, maxWidth: Float): CharSequence {
+        if (text.isEmpty() || maxWidth <= 0f) return ""
+        if (paint.measureText(text) <= maxWidth) return text
+        return TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END)
+    }
+
+    // ---------------------------------------------------------------- 위젯 크기 읽기
+
+    /**
+     * 홈 화면에서 사용자가 정한 **실제 위젯 크기**를 dp 로 읽는다.
+     *
+     * 런처마다 min/max 를 채우는 방식이 달라서(어떤 런처는 min 에 최소 크기만 준다),
+     * 둘 중 큰 값 = 지금 크기의 위쪽 경계를 쓴다. 작게 잡아 여백이 남는 것보다
+     * 크게 잡아 꽉 채우는 편이 안전하다 (줄은 가중치로 나누므로 넘치지 않는다).
+     * Android 12+ 는 `OPTION_APPWIDGET_SIZES`(가질 수 있는 칸 크기 목록)도 주므로,
+     * 계산한 값과 가장 가까운 실제 칸 크기로 맞춰 준다.
+     */
+    private fun resolveBox(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+    ): WidgetBox {
+        val density = context.resources.displayMetrics.density.let { if (it <= 0f) 1f else it }
+        val options: Bundle? = try {
+            manager.getAppWidgetOptions(appWidgetId)
+        } catch (error: Exception) {
+            null
+        }
+
+        val minWidth = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+        val maxWidth = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) ?: 0
+        val minHeight = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+        val maxHeight = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
+
+        var widthDp = max(minWidth, maxWidth).toFloat()
+        var heightDp = max(minHeight, maxHeight).toFloat()
+
+        snapToAvailableSizes(options, widthDp, heightDp)?.let { snapped ->
+            widthDp = snapped.first
+            heightDp = snapped.second
+        }
+
+        if (widthDp <= 0f) widthDp = FALLBACK_WIDTH_DP
+        if (heightDp <= 0f) heightDp = FALLBACK_HEIGHT_DP
+
+        return WidgetBox(
+            widthDp = widthDp.coerceIn(MIN_WIDTH_DP, MAX_WIDTH_DP),
+            heightDp = heightDp.coerceIn(MIN_HEIGHT_DP, MAX_HEIGHT_DP),
+            density = density,
+        )
+    }
+
+    /** Android 12+ 의 `OPTION_APPWIDGET_SIZES` 중 지금 크기와 가장 가까운 칸 크기로 맞춘다 */
+    @Suppress("DEPRECATION")
+    private fun snapToAvailableSizes(
+        options: Bundle?,
+        widthDp: Float,
+        heightDp: Float,
+    ): Pair<Float, Float>? {
+        if (options == null) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        if (widthDp <= 0f || heightDp <= 0f) return null
+
+        val sizes: ArrayList<Rect>? = try {
+            options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+        } catch (error: Exception) {
+            null
+        }
+        if (sizes.isNullOrEmpty()) return null
+
+        var best: Rect? = null
+        var bestDistance = Float.MAX_VALUE
+        for (rect in sizes) {
+            if (rect == null || rect.width() <= 0 || rect.height() <= 0) continue
+            val distance = abs(rect.width() - widthDp) + abs(rect.height() - heightDp)
+            if (distance < bestDistance) {
+                bestDistance = distance
+                best = rect
+            }
+        }
+        val found = best ?: return null
+        // 너무 멀면(런처가 엉뚱한 목록을 준 경우) 그대로 둔다.
+        if (bestDistance > (widthDp + heightDp) * 0.35f) return null
+        return Pair(found.width().toFloat(), found.height().toFloat())
     }
 
     // ---------------------------------------------------------------- 공통
 
-    private fun todayCapacity(manager: AppWidgetManager, appWidgetId: Int): Pair<Int, Boolean> {
-        val options = manager.getAppWidgetOptions(appWidgetId)
-        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
-        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
-
-        val twoColumns = minWidth >= 230 && minHeight >= 200
-        val rowBudget = ((minHeight - TODAY_HEADER_DP) / TODAY_ROW_HEIGHT_DP)
-            .coerceIn(1, TODAY_MAX_ROWS)
-        val capacity = if (twoColumns) {
-            (rowBudget * 2).coerceAtMost(TODAY_MAX_ITEMS)
-        } else {
-            rowBudget
-        }
-        return Pair(capacity, twoColumns)
-    }
-
-    private fun statsRowBudget(manager: AppWidgetManager, appWidgetId: Int): Int {
-        val options = manager.getAppWidgetOptions(appWidgetId)
-        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
-        return ((minHeight - STATS_HEADER_DP) / STATS_ROW_HEIGHT_DP).coerceIn(1, STATS_MAX_ROWS)
-    }
-
-    private fun messageView(context: Context, message: String): RemoteViews {
+    private fun messageView(
+        context: Context,
+        message: String,
+        palette: WidgetPalette,
+        metrics: Metrics,
+    ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_message)
         views.setTextViewText(R.id.rw_message, message)
+        views.setTextColor(R.id.rw_message, palette.secondary)
+        views.setTextViewTextSize(R.id.rw_message, TypedValue.COMPLEX_UNIT_PX, metrics.subtitle)
         return views
     }
 

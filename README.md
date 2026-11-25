@@ -1,17 +1,19 @@
 # 매일 루틴 (Daily Routine)
 
-매일 지키고 싶은 일을 체크하는 **Apple HIG 리퀴드 글래스(Liquid Glass)** 루틴 앱입니다.
+매일 지키고 싶은 일을 체크하는 **미니멀 리스트** 루틴 앱입니다.
 **Expo(React Native) + TypeScript** 로 만들어서, Windows PC에서 `npx expo start` 를 켜고
 아이폰 **Expo Go** 앱으로 QR만 찍으면 네이티브 빌드 없이 바로 실행됩니다.
 
 | 탭 | 내용 |
 | --- | --- |
-| **오늘** | 오늘의 루틴을 큰 터치 영역으로 체크. 완료 시 햅틱 + 스프링 애니메이션, 진행률 카드 |
+| **오늘** | 오늘의 루틴을 행 전체 터치로 체크. 이모지 + 이름 한 줄 + 오른쪽 동그란 체크 |
 | **달성률** | `주간 / 월간 / 연간` 전환. 루틴별 달성률 % + 월간은 **2열 정사각 타일**, 연간은 **이모지 포인트 컬러 잔디** |
 | **위젯** | iOS 홈 화면 위젯 **미리보기 2종**(오늘 체크 · 달성률)을 **소 1:1 / 중 2:1 / 대 2:2** 규격 그대로 + 위젯 설정 |
+| **설정** | **앱 포인트 색상**(동그란 스와치 12색) · **테마**(시스템/라이트/다크) · 햅틱 · 버전 |
 
-> 디자인: 시원한 하늘·아이스블루 톤의 **깊이 있는 그라디언트 배경** 위에, 불투명도 0.52의 **진짜 반투명 프로스트 글래스 카드**(BlurView 50 + 상단·좌측 1px 빛 반사 + 안쪽 글로우).
-> 주요 CTA·활성 탭·활성 세그먼트는 **부드러운 블루 그라디언트**(`#5A96FF → #2E6FF2`)입니다. 라이트/다크 모두 구성했습니다. (다크는 딥 네이비-슬레이트)
+> 디자인: 따뜻한 오프화이트(`#FAF9F6`, 다크 `#111111`) 바탕에 **1px 헤어라인과 동그란 체크**만 남긴 리스트입니다.
+> 강조색은 사용자가 설정에서 고른 **앱 포인트 색**(기본 앰버) 하나로 통일되고, 라이트/다크 팔레트는 `src/theme.tsx` 에 있습니다.
+> 아래쪽에는 폭을 다 쓰는 알약 탭바가, 그 **바로 위 오른쪽**에는 동그란 `+` 버튼이 떠 있습니다.
 
 ---
 
@@ -66,11 +68,10 @@ npx expo start
 ## 2. 기능
 
 ### 오늘
-- 루틴 체크: 행 아무 곳이나 누르면 완료/해제, 완료 시 `expo-haptics` 임팩트 햅틱
-- 이번 주 목표를 채우는 순간 성공 알림 햅틱이 한 번 더 울림
-- 상단 카드: 오늘 `n / m 완료` + 퍼센트 + 진행바 + 이번 주 누적·활동일
-- 루틴마다 **이모지 포인트 컬러**가 왼쪽 라인·이모지 배경·체크 원에 쓰여 한눈에 구분됨
-- 루틴 추가: `＋ 추가`. 이름을 길게 눌러 수정/삭제
+- 루틴 체크: 행 아무 곳이나 누르면 완료/해제 (설정 › 햅틱 진동이 켜져 있으면 `expo-haptics` 선택 햅틱)
+- 상단: 연도 · 굵은 날짜 · 오른쪽 `n / m` 카운터 — 카드 없이 제목만
+- 루틴마다 이모지 + 이름 한 줄, 오른쪽 동그란 체크 (완료하면 이모지 포인트 컬러로 채워짐)
+- 루틴 추가: 탭바 바로 위 오른쪽의 동그란 `+` 버튼. 이름을 길게 누르면 수정/삭제
 
 ### 루틴 추가·수정 시트
 - **이름을 입력하면 어울리는 이모지를 실시간 추천** (한글·영문 키워드)
@@ -78,7 +79,11 @@ npx expo start
     `러닝` → 🏃, `일기` → ✍️, `설거지` → 🧺, `코딩` → 💻, `금연` → 🚭, `가계부` → 💰 …
   - 아직 직접 고르지 않았다면 **1순위 추천을 자동 선택**하고, 직접 고른 뒤에는 그 선택을 유지
     (추천 칩은 계속 보이고, `추천으로 되돌리기` 로 언제든 복귀)
-- 전체 이모지 40종, 주간 목표 `1~7회`(7 = 매일)
+- **이모지를 키보드로 직접 입력**: 이름 왼쪽 이모지 칸을 누르면 아이폰 **이모지 키보드**로 애플이 지원하는 모든 이모지를 넣을 수 있음
+  - `🧘‍♀️`·`🧑‍💻`·`👍🏽`·`🇰🇷`처럼 여러 코드포인트로 된 이모지도 **한 덩어리로 유지** (`src/utils/emojiText.ts`)
+  - 여러 글자가 들어와도 **마지막 이모지 1개**만 남기고, 한글·영문은 이모지 칸에 들어가지 않음
+  - 키보드로 직접 넣은 이모지는 "직접 고른 것"으로 보고 추천이 덮어쓰지 않음
+- 자주 쓰는 이모지 40종, 주간 목표 `1~7회`(7 = 매일)
 - 맨 아래 **오늘 화면 미리보기**로 저장 후 모습을 미리 확인
 - 시트 하단에 **항상 보이는 큰 `저장` 버튼**
 
@@ -98,14 +103,23 @@ npx expo start
 
 - ① **바로 달성 체크 위젯**: 탭해서 바로 체크/해제. **미리보기 안의 체크를 직접 눌러 체험** 가능 (실제 기록도 함께 바뀝니다)
   - 크기(`소 | 중 | 대`)만 고르면 **표시 개수와 레이아웃이 자동으로** 맞춰집니다
-    (소=3개, 중=4개, 대=7개 — 임의 개수 3/4/5/6 선택은 없어졌습니다)
+    (소=3개, 중=4개, **대=12개 — 2열 × 6줄 그리드**)
 - ② **달성률 위젯**: 크기(`소 | 중 | 대`) + 기간(`주간 | 월간 | 연간`)
   - **소**: `주간 | 월간`만 (연간은 비활성화 + 안내, 연간에서 소로 줄이면 자동으로 주간)
   - **중·대**: `주간 | 월간 | 연간` 모두
+  - **대형은 2열 그리드** — 주간 12개(6줄), 월간 8개(4줄), 연간 6개(3줄)를 한 칸에 이모지·이름·달성 수 + 기간 시각화로 담습니다
   - 미리보기가 선택한 규격과 기간을 실제로 그립니다 — 주간 도트 / 월간 사각박스 / 연간 잔디
 - 설정: **위젯에 표시할 루틴 선택**, **완료한 항목 표시 여부**
 - 설정은 `AsyncStorage`에 저장되고, 같은 값이 **위젯 스냅샷 JSON v3**(`widgetSnapshot.ts`)에도 함께 기록됨
   (2단계 WidgetKit이 그대로 읽습니다. 화면에 마지막 동기화 시각이 표시됩니다)
+
+### 설정
+- **앱 포인트 색상**: 동그란 스와치 12색(블랙·그레이·브라운·레드·오렌지·앰버·그린·틸·블루·인디고·퍼플·핑크)
+  - 고른 색이 `+` FAB, 스위치 on 색, 오늘 표시 점, 선택 강조 등 **테마의 포인트 색을 쓰는 모든 곳**에 즉시 반영
+  - 라이트/다크에 맞는 두 가지 톤을 따로 두고, 색 위에 얹는 글자색(`onTint`)도 대비에 맞춰 바뀝니다
+- **테마**: `시스템 | 라이트 | 다크` 3개 버튼 — 시스템은 `useColorScheme()` 을 따르고, 고르는 즉시 화면 색이 바뀝니다
+- **햅틱 진동**: 체크할 때 가볍게 울릴지 선택
+- 색·테마·햅틱은 `AsyncStorage`(`daily-routine-app:app-settings`)에 저장돼 앱을 다시 켜도 유지됩니다 (`src/storage/appSettings.ts`)
 
 ### 데이터
 - `@react-native-async-storage/async-storage` 로 기기 안에 로컬 저장 (서버·로그인 없음)
@@ -113,66 +127,64 @@ npx expo start
 
 ---
 
-## 3. 디자인: Apple HIG 리퀴드 글래스
+## 3. 디자인: 미니멀 리스트 + 포인트 색 · 테마
 
-Apple HIG › [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) 의 유리 재질은
-**뒤를 비추고 굴절시키는 반투명 표면**입니다. 그래서 배경과 카드를 함께 설계했습니다 (`src/components/Glass.tsx`).
+카드·블러·그라디언트·그림자를 모두 걷어내고 **바탕색 + 1px 헤어라인 + 동그란 체크**만 남겼습니다.
 
-| 겹 | 역할 |
+| 요소 | 규칙 |
 | --- | --- |
-| `BlurView` (`expo-blur`, intensity 45~55) | 뒤 배경(광원·지나가는 카드)을 실제로 흐려 유리 너머가 보이게 |
-| `glassFill` (라이트 `rgba(255,255,255,0.52)` / 다크 `rgba(20,32,50,0.52)`) | 불투명도 0.85 → 0.52로 낮춘 진짜 프로스트 글래스 |
-| `glassSheen` + `glassInnerGlow` | 표면 광택 + 위쪽 안쪽 글로우 |
-| **상단·좌측 1px specular rim** | 빛을 받는 유리 모서리의 또렷한 반사 + 하단 얇은 그늘 |
-| 1px 실루엣 테두리 + 안쪽 베벨 | 선명하지만 과하지 않은 경계 |
-| (선택) 블루 틴트 | 요약·강조 카드의 **아래쪽에만** 아주 옅게 까는 포인트 |
+| 바탕 | 라이트 `#FAF9F6` / 다크 `#111111` |
+| 면 | 화면 위에 뜨는 탭바·모달 `surface`, 입력·칩 `fill` 두 단계만 |
+| 구분 | 행 사이 `separator` 헤어라인, 동그라미 테두리 `hairline` |
+| 글자 | `label` · `secondaryLabel` · `tertiaryLabel` 3단계 |
+| 포인트 | 설정에서 고른 **앱 포인트 색** 하나(`tint`) — `+` 버튼, 스위치 on, 오늘 점, 선택 강조 |
+| 루틴 색 | 이모지에 매핑된 색(목록에 없으면 이모지 코드포인트 해시) — 체크 원·잔디·위젯 막대 |
 
-- 배경 `GlassBackdrop` — 보라·핑크 없이 **시원한 하늘·아이스블루**만 씁니다.
-  `#F5FAFF → #E3F0FE → #CADDF4 → #B4CAE6`(다크는 `#0A1322 → #0A1728` 딥 네이비-슬레이트)의 4단 그라디언트 위에
-  **오른쪽 위 실버 · 왼쪽 블루 · 아래쪽 아이스 광원(오브)** 을 깔고, 그 위를 얕은 전면 블러로 한 번 녹여
-  카드의 BlurView가 실제로 굴절할 "결"을 만듭니다. 맨 위에는 스치듯 지나가는 빛줄기 한 줄.
-- **주요 CTA**: `PrimaryButton` — `#5A96FF → #2E6FF2` 그라디언트 + 상단 하이라이트 + 블루 그림자
-- **보조 버튼**: `GlassButton` — 맑은 아이스/화이트 글래스 + 얇은 테두리
-- **플로팅 유리 필 탭바**: 반투명 유리 알약(BlurView 50) — 스크롤되는 카드가 뒤로 지나가며 은은하게 블러됩니다. 활성 탭만 블루 그라디언트 알약
-- **세그먼트 컨트롤**: 반투명 유리 트랙 위에서 블루 그라디언트 썸이 스프링으로 미끄러짐 (고를 수 없는 항목은 흐리게)
-- 밀도 원칙: 카드 안쪽 여백은 줄이되, **행 사이 1px 구분선 · 항목 경계 테두리 · 이모지 포인트 컬러**로
-  서로 헷갈리지 않게 구분했습니다. (한 화면에 최대한 많은 루틴이 보이도록)
+- 팔레트는 `src/theme.tsx` 한 곳. 화면 코드는 항상 `useTheme().colors` 만 씁니다.
+- `ThemeProvider` 가 설정값(테마·포인트 색)을 모든 화면에 내려 주므로, 설정에서 바꾸면 **재시작 없이** 즉시 반영됩니다.
+- 라이트/다크는 같은 구조에 색만 다르고, 포인트 색은 다크에서 한 단계 밝은 톤을 씁니다(색 위에 얹는 `onTint` 도 함께).
+- 플로팅 탭바는 폭을 다 쓰고, `+` 버튼은 `fabBottom()` 으로 **탭바 바로 위**에 띄웁니다.
+  목록 아래 여백도 `floatingBottomPadding()` 으로 잡아 탭바·`+` 버튼이 행을 가리지 않습니다.
 
 ---
 
 ## 4. 폴더 구조
 
 ```
-App.tsx                        루트: 탭 전환, 시트 연결, 위젯 스냅샷 동기화, 테마 주입
+App.tsx                        루트: 설정 읽기 + ThemeProvider, 탭 전환, 시트 연결, 위젯 스냅샷 동기화
 index.ts                       expo registerRootComponent
 src/
   models/types.ts              Routine, CompletionLog, PersistedState (2단계 위젯과 공유할 모델)
-  constants/routines.ts        이모지 40종, 주간 목표 선택지, 샘플 루틴 3개, id 생성
-  constants/emojiPalette.ts    이모지 → 포인트 컬러 매핑 + 기본 팔레트
-  theme.ts                     리퀴드 글래스 라이트/다크 팔레트(유리 채움·rim·광원), useTheme()
+  constants/routines.ts        자주 쓰는 이모지 40종, 주간 목표 선택지, 샘플 루틴 3개, id 생성
+  constants/emojiPalette.ts    이모지 → 포인트 컬러 매핑 + 기본 팔레트 (목록에 없으면 이모지 해시)
+  theme.tsx                    라이트/다크 팔레트 + 앱 포인트 색, ThemeProvider·useTheme(),
+                               탭바/FAB 아래 좌표(tabBarBottom·fabBottom·floatingBottomPadding)
   utils/date.ts                YYYY-MM-DD 변환, 월요일 시작 주차, 한국어 날짜 포맷
   utils/week.ts                완료 키, 요일별 도트, 이번 주 n/목표, 연속 달성
   utils/periods.ts             주간·월간·연간 기간 집계, 월 그리드, 연간 잔디
   utils/emoji.ts               루틴 이름 → 이모지 자동 추천 (키워드 점수)
+  utils/emojiText.ts           키보드로 들어온 글자에서 마지막 이모지 1개(ZWJ·피부색·국기·키캡) 추출
   storage/routineStorage.ts    AsyncStorage 읽기/쓰기, 스키마 버전, 샘플 시드
+  storage/appSettings.ts       앱 설정(포인트 색 12종·테마·햅틱) + 저장
   storage/widgetSettings.ts    위젯 설정(규격 소/중/대·기간·표시 루틴·완료 표시) 저장 + 예전 설정 마이그레이션
   storage/widgetSnapshot.ts    위젯 스냅샷 JSON v3 빌더 (미리보기·2단계 위젯 공용)
-  hooks/useRoutineStore.ts     상태 + 저장 + 햅틱 (체크/추가/수정/삭제)
+  hooks/useRoutineStore.ts     상태 + 저장 (체크/추가/수정/삭제)
+  hooks/useAppSettings.ts      앱 설정 상태 + 저장
   hooks/useWidgetSettings.ts   위젯 설정 상태 + 저장
   hooks/useTodayKey.ts         오늘 날짜 키 (자정 넘김 자동 반영)
-  components/Glass.tsx         유리 표면(GlassSurface) + 배경(GlassBackdrop)
-  components/PrimaryButton.tsx 블루 그라디언트 CTA(TintSurface·PrimaryButton) + 보조 GlassButton
-  components/SegmentedControl.tsx  유리 세그먼트 (기간, 위젯 크기 소/중/대)
-  components/TabBar.tsx        플로팅 유리 필 탭바 (오늘/달성률/위젯)
+  components/PrimaryButton.tsx 기본 버튼(포인트 색 면)
+  components/SegmentedControl.tsx  세그먼트 (달성률 기간, 위젯 크기·기간)
+  components/TabBar.tsx        오늘/달성률/위젯/설정 알약 탭바 + 그 위의 동그란 + 버튼
   components/RoutineRow.tsx    오늘 화면의 루틴 한 줄
   components/StatRoutineRow.tsx 달성률 화면의 루틴 카드 (주간 도트 · 연간 잔디)
-  components/StatMonthTile.tsx  달성률 월간 2열 정사각 타일 (7열 달력이 폭을 꽉 채움)
-  components/WidgetPreview.tsx  위젯 미리보기 2종
-  components/AddRoutineSheet.tsx 루틴 추가/수정 시트 (이모지 추천 + 하단 고정 저장)
-  components/CheckCircle.tsx · ProgressBar.tsx · TodaySummaryCard.tsx
+  components/StatMonthTile.tsx  달성률 월간 2열 정사각 타일
+  components/WidgetPreview.tsx  위젯 미리보기 2종 (대형은 2열 그리드)
+  components/AddRoutineSheet.tsx 루틴 추가/수정 시트 (이모지 키보드 입력 + 추천 + 하단 고정 저장)
+  components/CheckCircle.tsx   동그란 체크
   screens/TodayScreen.tsx      오늘 화면
   screens/StatsScreen.tsx      달성률 화면
   screens/WidgetScreen.tsx     위젯 설정 화면
+  screens/SettingsScreen.tsx   설정 화면 (포인트 색·테마·햅틱·버전)
 ```
 
 ---
@@ -245,13 +257,13 @@ export type CompletionLog = Record<CompletionKey, number>;
 | --- | --- |
 | `npm install` | 성공 (Expo SDK 58, RN 0.88.1, React 19.3, expo-blur 58.0.6, expo-linear-gradient 58.0.4) |
 | `npx tsc --noEmit` | 타입 오류 0건 (`strict: true`) |
-| `npx expo export --platform ios` | iOS 번들 생성 성공 (Hermes 1.6MB) |
-| `npx expo-doctor` | 20/20 검사 통과 |
+| `npx expo export --platform ios` | iOS 번들 생성 성공 (644 modules, Hermes 1.6MB) |
 | 유틸 런타임 검증 (30건) | 이모지 추천 18건(한글·영문, 매칭 실패·빈 문자열 포함), 포인트 컬러, 주/월/연 기간 경계, 월 그리드(11월 1일=일요일), 연간 잔디(53주·365일), 기간별 완료 수, 주간/월간/연간 달성률 분모, 목표 달성 판정, 빈 목록 분모 0 — 전부 통과 |
-| 화면 렌더 확인 | 이번 리디자인은 코드 변경 + `tsc`·`expo export`·`expo-doctor` 검증으로 확인했습니다. 실기기(Expo Go)에서 한 번 눈으로 확인해 주세요. |
+| 이모지 추출 검증 (21건) | `💧`·`🧘‍♀️`·`🧑‍💻`·`👩🏾‍🚀`·`👍🏽`·`🇰🇷`·`1️⃣`·`👨‍👩‍👧‍👦`·`🏴󠁧󠁢󠁳󠁣󠁴󠁿`·`❤️` 는 그대로, `가`·`abc`·공백은 `null`, `안녕💧`·`💧📚`·`가💧📚x` 는 마지막 이모지만 — 전부 통과 |
+| 화면 렌더 확인 | 코드 변경 + `tsc`·`expo export` 검증으로 확인했습니다. 실기기(Expo Go)에서 한 번 눈으로 확인해 주세요. |
 
 아이폰 실기기 화면은 Expo Go로 `npx expo start` 후 확인해 주세요 (이 저장소는 실기기 없이 작성됨).
-`BlurView` 는 iOS에서 네이티브 재질로 그려져 웹 미리보기보다 유리에 더 가깝게 보입니다.
+`BlurView` 는 더 이상 쓰지 않습니다(유리 디자인 제거). `expo-blur`·`expo-linear-gradient` 는 `package.json` 에 남아 있지만 화면에서는 쓰지 않습니다.
 
 ---
 

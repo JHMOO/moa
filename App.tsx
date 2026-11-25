@@ -1,5 +1,4 @@
 import { StatusBar } from 'expo-status-bar';
-import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,7 +65,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   const insets = useSafeAreaInsets();
   const todayDateKey = useTodayKey();
 
-  const store = useRoutineStore();
+  const store = useRoutineStore({ hapticsEnabled: appSettings.settings.haptics });
   const widget = useWidgetSettings();
 
   const [tab, setTab] = useState<TabKey>('today');
@@ -186,17 +185,12 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     [addRoutine, updateRoutine],
   );
 
-  /** 체크할 때 설정에 따라 가볍게 진동 */
+  /** 체크 — 진동은 스토어가 설정(햅틱)에 따라 한 번만 낸다 */
   const handleToggle = useCallback(
     (routineId: string, dateKey: string = todayDateKey) => {
-      if (appSettings.settings.haptics) {
-        Haptics.selectionAsync().catch(() => {
-          // 진동을 지원하지 않는 기기에서는 조용히 넘어간다.
-        });
-      }
       store.toggleCompletion(routineId, dateKey);
     },
-    [appSettings.settings.haptics, store.toggleCompletion, todayDateKey],
+    [store.toggleCompletion, todayDateKey],
   );
 
   /** 스와이프·달력으로 날짜를 옮긴다 — 오늘을 넘어 미래로는 가지 않는다 */

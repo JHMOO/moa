@@ -117,28 +117,65 @@ function toToggle(value: unknown): WidgetToggle | null {
   };
 }
 
-/**
- * 위젯에서 누른 체크를 모두 읽어 온다. 읽은 파일은 바로 지워서 같은 기록이
- * 두 번 적용되지 않게 한다. (위젯이 없으면 빈 배열)
- */
-export async function drainWidgetToggles(): Promise<WidgetToggle[]> {
-  if (!nativeModule) return [];
-  const base = FileSystem.documentDirectory;
-  if (!base) return [];
+/** 처리 중인 위젯 체크 파일 이름 — `pending-<시각>.json` */
+const CLAIMED_PATTERN = /^pending-\d+(?:-\d+)?\.json$/;
+let claimSeq = 0;
 
-  const path = `${base}${WIDGET_FOLDER}/${PENDING_FILE}`;
+function parseToggles(raw: string): WidgetToggle[] {
   try {
-    const info = await FileSystem.getInfoAsync(path);
-    if (!info.exists) return [];
-
-    const raw = await FileSystem.readAsStringAsync(path);
-    await FileSystem.deleteAsync(path, { idempotent: true });
-
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed
       .map(toToggle)
       .filter((toggle): toggle is WidgetToggle => toggle !== null);
+  } catch (error) {
+    console.warn('[widget] 위젯 체크 파일이 깨져 건너뜁니다.', error);
+    return [];
+  }
+}
+
+/**
+ * 위젯에서 누른 체크를 모두 읽어 온다. (위젯이 없으면 빈 배열)
+ *
+ * 예전에는 `pending.json` 을 읽은 뒤 지웠는데, 그 사이에 위젯이 새 체크를 덧붙이면
+ * 읽지도 않은 기록이 함께 지워졌다. 이제는 먼저 파일을 `pending-<시각>.json` 으로
+ * **이름을 바꿔 가져온 뒤**(rename 은 원자적) 읽는다. 위젯은 그 뒤 새 `pending.json` 을
+ * 만들어 쓰므로 어떤 체크도 사라지지 않는다. 앱이 도중에 꺼져 남은
+ * `pending-*.json` 도 다음 실행 때 시간 순서대로 함께 처리한다.
+ * (토글은 "완료/해제" 절대값이라 같은 기록이 두 번 들어와도 결과는 같다.)
+ */
+export async function drainWidgetToggles(): Promise<WidgetToggle[]> {
+  if (!nativeModule) return [];
+  const folder = await ensureFolder();
+  if (!folder) return [];
+
+  try {
+    const pendingPath = `${folder}${PENDING_FILE}`;
+    const info = await FileSystem.getInfoAsync(pendingPath);
+    if (info.exists) {
+      claimSeq += 1;
+      await FileSystem.moveAsync({
+        from: pendingPath,
+        to: `${folder}pending-${Date.now()}-${claimSeq}.json`,
+      });
+    }
+
+    const names = (await FileSystem.readDirectoryAsync(folder))
+      .filter((name) => CLAIMED_PATTERN.test(name))
+      .sort((a, b) => {
+        const [, at = '0', as = '0'] = a.match(/^pending-(\d+)(?:-(\d+))?/) ?? [];
+        const [, bt = '0', bs = '0'] = b.match(/^pending-(\d+)(?:-(\d+))?/) ?? [];
+        return Number(at) - Number(bt) || Number(as) - Number(bs);
+      });
+
+    const toggles: WidgetToggle[] = [];
+    for (const name of names) {
+      const path = `${folder}${name}`;
+      const raw = await FileSystem.readAsStringAsync(path);
+      toggles.push(...parseToggles(raw));
+      await FileSystem.deleteAsync(path, { idempotent: true });
+    }
+    return toggles;
   } catch (error) {
     console.warn('[widget] 위젯 체크를 읽지 못했습니다.', error);
     return [];

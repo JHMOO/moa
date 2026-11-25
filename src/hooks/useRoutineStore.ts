@@ -27,20 +27,34 @@ function clampGoal(goal: number): number {
   return Math.max(1, Math.min(7, Math.round(goal)));
 }
 
-/** 햅틱은 실패해도(시뮬레이터·웹) 앱 동작에 영향을 주지 않는다. */
-function haptic(task: () => Promise<void>): void {
-  task().catch(() => {
-    /* 햅틱 미지원 환경은 무시 */
-  });
+/** 루틴 스토어 옵션 */
+export interface RoutineStoreOptions {
+  /** 설정 › 햅틱 진동. false 면 스토어의 모든 진동을 끈다. */
+  hapticsEnabled: boolean;
 }
 
 /**
  * 루틴 상태 + AsyncStorage 저장을 한 곳에서 관리하는 훅.
  * 화면은 이 훅이 주는 값과 액션만 쓰고, 저장 시점은 신경 쓰지 않는다.
  */
-export function useRoutineStore() {
+export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
   const [state, setState] = useState<PersistedState | null>(null);
   const stateRef = useRef<PersistedState | null>(null);
+
+  // 설정이 바뀌어도 액션(useCallback)을 다시 만들지 않도록 ref 로 읽는다.
+  const hapticsRef = useRef(hapticsEnabled);
+  hapticsRef.current = hapticsEnabled;
+
+  /**
+   * 진동은 이 함수 한 곳에서만 낸다 — 설정이 꺼져 있으면 아무것도 하지 않는다.
+   * 실패해도(시뮬레이터·웹) 앱 동작에 영향을 주지 않는다.
+   */
+  const haptic = useCallback((task: () => Promise<void>) => {
+    if (!hapticsRef.current) return;
+    task().catch(() => {
+      /* 햅틱 미지원 환경은 무시 */
+    });
+  }, []);
 
   // 초기 1회: 저장된 상태 불러오기
   useEffect(() => {
@@ -110,7 +124,7 @@ export function useRoutineStore() {
         }
       }
     },
-    [commit],
+    [commit, haptic],
   );
 
   const addRoutine = useCallback(
@@ -142,7 +156,7 @@ export function useRoutineStore() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
       );
     },
-    [commit],
+    [commit, haptic],
   );
 
   const updateRoutine = useCallback(
@@ -168,7 +182,7 @@ export function useRoutineStore() {
       });
       haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     },
-    [commit],
+    [commit, haptic],
   );
 
   /** 루틴과 그 루틴의 완료 기록을 함께 지운다. */
@@ -194,7 +208,7 @@ export function useRoutineStore() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
       );
     },
-    [commit],
+    [commit, haptic],
   );
 
   /**
@@ -230,7 +244,7 @@ export function useRoutineStore() {
       });
       haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     },
-    [commit],
+    [commit, haptic],
   );
 
   /**
@@ -254,7 +268,7 @@ export function useRoutineStore() {
     haptic(() =>
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
     );
-  }, [commit]);
+  }, [commit, haptic]);
 
   /**
    * 위젯(안드로이드 홈 화면)에서 누른 체크를 실제 기록에 합칩니다.
@@ -287,7 +301,7 @@ export function useRoutineStore() {
       if (!changed) return;
       commit({ ...prev, completions, updatedAt: Date.now() });
     },
-    [commit],
+    [commit, haptic],
   );
 
   return {

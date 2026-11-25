@@ -17,6 +17,8 @@ interface Segment<T extends string> {
   label: string;
   /** 라벨 옆에 작게 붙는 개수/보조 표시 */
   badge?: string;
+  /** 고를 수 없는 항목 (예: 소형 위젯의 '연간') */
+  disabled?: boolean;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -30,6 +32,8 @@ const PADDING = 3;
 /**
  * 유리 트랙 안에서 활성 썸이 블루 그라디언트로 미끄러지는 세그먼트 컨트롤.
  * (레퍼런스의 활성 토글처럼 "지금 고른 것"만 파랗게 채운다)
+ *
+ * 트랙도 반투명 유리라, 뒤로 지나가는 카드가 은은하게 비치며 블러된다.
  */
 export function SegmentedControl<T extends string>({
   segments,
@@ -60,7 +64,7 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <GlassSurface radius={999} intensity={26} strong flat contentStyle={styles.inner}>
+    <GlassSurface radius={999} intensity={48} flat contentStyle={styles.inner}>
       <View style={styles.row} onLayout={handleLayout}>
         {itemWidth > 0 ? (
           <Animated.View
@@ -80,12 +84,14 @@ export function SegmentedControl<T extends string>({
 
         {segments.map((segment) => {
           const active = segment.key === value;
+          const disabled = segment.disabled === true;
           return (
             <Pressable
               key={segment.key}
               onPress={() => onChange(segment.key)}
+              disabled={disabled}
               accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
+              accessibilityState={{ selected: active, disabled }}
               style={({ pressed }) => [styles.item, { opacity: pressed ? 0.85 : 1 }]}
               hitSlop={4}
             >
@@ -94,8 +100,13 @@ export function SegmentedControl<T extends string>({
                 style={[
                   styles.label,
                   {
-                    color: active ? colors.onTint : colors.secondaryLabel,
+                    color: active
+                      ? colors.onTint
+                      : disabled
+                        ? colors.tertiaryLabel
+                        : colors.secondaryLabel,
                     fontWeight: active ? '800' : '600',
+                    opacity: disabled ? 0.6 : 1,
                   },
                 ]}
               >

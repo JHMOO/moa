@@ -48,7 +48,12 @@ function TabIcon({ tab, active, color }: { tab: TabKey; active: boolean; color: 
   );
 }
 
-/** 화면 위에 떠 있는 밀키 유리 알약 탭바 — 활성 탭만 블루 그라디언트로 채운다 */
+/**
+ * 화면 위에 떠 있는 유리 알약 탭바.
+ *
+ * 스크롤되는 카드가 이 알약 **뒤로 지나가며 블러**되어 Apple 의 플로팅 글래스 필처럼 보인다.
+ * (BlurView 50 + 반투명 채움 0.62 + 상단·좌측 specular rim)
+ */
 export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
   const { colors } = useTheme();
   const items: Array<{ key: TabKey; label: string }> = [
@@ -61,7 +66,7 @@ export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
     <View
       style={[styles.wrap, { bottom: Math.max(bottomInset, 8) + 6, left: 14, right: 14 }]}
     >
-      <GlassSurface radius={999} intensity={42} strong contentStyle={styles.pill}>
+      <GlassSurface radius={999} intensity={50} strong contentStyle={styles.pill}>
         <View style={styles.row}>
           {items.map((item) => {
             const isActive = item.key === active;

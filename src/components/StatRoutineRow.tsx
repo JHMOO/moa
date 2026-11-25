@@ -1,31 +1,26 @@
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { withAlpha } from '../constants/emojiPalette';
-import { useTheme } from '../theme';
-import { SCREEN_PADDING } from '../theme';
 import type { CompletionLog } from '../models/types';
+import { SCREEN_PADDING, useTheme } from '../theme';
 import {
   isRoutineDone,
   type GrassWeek,
-  type MonthCell,
   type RoutinePeriodStat,
-  type StatsPeriod,
 } from '../utils/periods';
 import type { WeekDay } from '../utils/week';
 
 interface StatRoutineRowProps {
   stat: RoutinePeriodStat;
-  period: StatsPeriod;
+  /** 주간 · 연간 (월간은 2열 타일 그리드가 따로 그린다) */
+  period: 'week' | 'year';
   days: WeekDay[];
-  monthGrid: Array<MonthCell | null>;
   yearWeeks: GrassWeek[];
   completions: CompletionLog;
   isFirst: boolean;
   onEdit: () => void;
 }
 
-const MONTH_CELL = 14;
-const MONTH_GAP = 3;
 const CARD_PADDING = 12;
 
 /** 주간: 월~일 도트 */
@@ -77,53 +72,6 @@ function WeekDots({
           </View>
         );
       })}
-    </View>
-  );
-}
-
-/** 월간: 이번 달 날짜 사각박스 (완료한 날 = 루틴 포인트 컬러) */
-function MonthGrid({
-  stat,
-  monthGrid,
-  completions,
-}: {
-  stat: RoutinePeriodStat;
-  monthGrid: Array<MonthCell | null>;
-  completions: CompletionLog;
-}) {
-  const { colors } = useTheme();
-
-  return (
-    <View>
-      <View style={styles.monthHeaderRow}>
-        {['월', '화', '수', '목', '금', '토', '일'].map((label) => (
-          <Text key={label} style={[styles.monthHeaderLabel, { color: colors.tertiaryLabel }]}>
-            {label}
-          </Text>
-        ))}
-      </View>
-      <View style={styles.monthGrid}>
-        {monthGrid.map((cell, index) => {
-          if (!cell) {
-            return <View key={`empty-${index}`} style={styles.monthCellEmpty} />;
-          }
-          const done = isRoutineDone(completions, cell.dateKey, stat.routine.id);
-          return (
-            <View
-              key={cell.dateKey}
-              style={[
-                styles.monthCell,
-                {
-                  backgroundColor: done ? stat.color : colors.track,
-                  opacity: !done && cell.isFuture ? 0.45 : 1,
-                  borderWidth: cell.isToday ? 1.4 : 0,
-                  borderColor: colors.tint,
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
     </View>
   );
 }
@@ -181,7 +129,7 @@ function YearGrass({
 }
 
 /**
- * 달성률 화면의 루틴 한 줄.
+ * 달성률 화면의 루틴 한 줄 (주간 · 연간).
  * 상단에 이름·달성 횟수·%를 한 줄로 붙이고, 아래에 기간별 시각화를 둔다.
  * 유리 카드 안에서 행 사이는 1px 구분선으로 끊는다.
  */
@@ -189,7 +137,6 @@ export function StatRoutineRow({
   stat,
   period,
   days,
-  monthGrid,
   yearWeeks,
   completions,
   isFirst,
@@ -250,8 +197,6 @@ export function StatRoutineRow({
 
         {period === 'week' ? (
           <WeekDots stat={stat} days={days} completions={completions} />
-        ) : period === 'month' ? (
-          <MonthGrid stat={stat} monthGrid={monthGrid} completions={completions} />
         ) : (
           <YearGrass stat={stat} yearWeeks={yearWeeks} completions={completions} />
         )}
@@ -345,35 +290,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '800',
-  },
-  monthHeaderRow: {
-    flexDirection: 'row',
-    paddingLeft: 1,
-    marginBottom: 1,
-  },
-  monthHeaderLabel: {
-    width: MONTH_CELL + MONTH_GAP,
-    fontSize: 9,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  monthGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    width: (MONTH_CELL + MONTH_GAP) * 7,
-    rowGap: MONTH_GAP,
-    paddingLeft: 1,
-  },
-  monthCell: {
-    width: MONTH_CELL,
-    height: MONTH_CELL,
-    borderRadius: 3.5,
-    marginRight: MONTH_GAP,
-  },
-  monthCellEmpty: {
-    width: MONTH_CELL,
-    height: MONTH_CELL,
-    marginRight: MONTH_GAP,
   },
   grassRow: {
     flexDirection: 'row',

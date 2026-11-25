@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { GlassSurface } from '../components/Glass';
 import { ProgressBar } from '../components/ProgressBar';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { StatMonthTile } from '../components/StatMonthTile';
 import { StatRoutineRow } from '../components/StatRoutineRow';
 import type { CompletionLog, Routine } from '../models/types';
 import { SCREEN_PADDING, useTheme } from '../theme';
@@ -27,10 +28,18 @@ interface StatsScreenProps {
   onEdit: (routine: Routine) => void;
 }
 
+/** 월간 2열 타일 사이 간격 */
+const TILE_GAP = 8;
+
 /**
  * 달성률 화면 — 주간 / 월간 / 연간.
  *
- * 위에서 기간을 고르면 아래 루틴별 카드가 그 기간 기준으로 바뀐다.
+ * 위에서 기간을 고르면 아래 내용이 그 기간 기준으로 바뀐다.
+ *  - 주간: 루틴별 월~일 도트를 한 카드에 이어 붙인 목록
+ *  - 월간: **2열 정사각 타일 그리드** — 타일이 화면 반폭을 꽉 채우므로
+ *          7열 달력이 카드 안에 꽉 차고, 오른쪽 여백이 사라진다
+ *  - 연간: 루틴별 52~53주 잔디
+ *
  * 완료한 날은 그 루틴 이모지의 포인트 컬러로 칠해진다.
  */
 export function StatsScreen({
@@ -41,6 +50,7 @@ export function StatsScreen({
   onEdit,
 }: StatsScreenProps) {
   const { colors } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const [period, setPeriod] = useState<StatsPeriod>('week');
 
   const today = useMemo(() => fromDateKey(todayDateKey), [todayDateKey]);
@@ -53,6 +63,9 @@ export function StatsScreen({
   );
 
   const percent = Math.round(stat.ratio * 100);
+  const tileWidth = Math.floor(
+    (windowWidth - SCREEN_PADDING * 2 - TILE_GAP) / 2,
+  );
 
   return (
     <ScrollView
@@ -116,6 +129,19 @@ export function StatsScreen({
             '오늘' 화면에서 루틴을 추가하면 여기에서 기간별 달성률을 볼 수 있어요.
           </Text>
         </GlassSurface>
+      ) : period === 'month' ? (
+        <View style={[styles.tileGrid, { gap: TILE_GAP }]}>
+          {stat.routines.map((routineStat) => (
+            <StatMonthTile
+              key={routineStat.routine.id}
+              stat={routineStat}
+              monthGrid={monthGrid}
+              completions={completions}
+              width={tileWidth}
+              onEdit={() => onEdit(routineStat.routine)}
+            />
+          ))}
+        </View>
       ) : (
         <GlassSurface contentStyle={styles.list}>
           {stat.routines.map((routineStat, index) => (
@@ -124,7 +150,6 @@ export function StatsScreen({
               stat={routineStat}
               period={period}
               days={days}
-              monthGrid={monthGrid}
               yearWeeks={yearWeeks}
               completions={completions}
               isFirst={index === 0}
@@ -138,7 +163,7 @@ export function StatsScreen({
         {period === 'week'
           ? '주간은 월~일 기준이에요. 주간 목표를 채우면 100%가 돼요.'
           : period === 'month'
-            ? '월간·연간 달성률은 "지나간 날 수"로 나눠요. 칸을 누르면 루틴을 수정할 수 있어요.'
+            ? '월간은 루틴마다 한 달 사각 타일을 채워요. 타일을 누르면 루틴을 수정할 수 있어요.'
             : `올해 1월 1일부터 오늘까지, 날짜 한 칸이 하루예요. (${stat.range.elapsedDays}일 지남)`}
       </Text>
     </ScrollView>
@@ -213,6 +238,11 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingVertical: 2,
+  },
+  tileGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignContent: 'flex-start',
   },
   emptyCard: {
     padding: 16,

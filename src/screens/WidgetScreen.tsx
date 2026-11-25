@@ -3,18 +3,25 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 
 import type { CompletionLog, Routine } from '../models/types';
 import {
-  WIDGET_MAX_ITEMS_OPTIONS,
+  WIDGET_PERIOD_OPTIONS,
+  WIDGET_SIZE_OPTIONS,
+  WIDGET_STATS_CAPACITY,
+  WIDGET_TODAY_CAPACITY,
+  isPeriodAllowed,
+  normalizeStatsView,
   type WidgetSettings,
+  type WidgetSize,
+  type WidgetStatsPeriod,
 } from '../storage/widgetSettings';
 import {
+  buildStatsWidgetPayload,
   buildTodayWidgetPayload,
-  buildWeekWidgetPayload,
 } from '../storage/widgetSnapshot';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { formatKoreanDate, fromDateKey } from '../utils/date';
 import { GlassSurface } from '../components/Glass';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { TodayWidgetPreview, WeekWidgetPreview } from '../components/WidgetPreview';
+import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
 
 interface WidgetScreenProps {
   routines: Routine[];
@@ -30,16 +37,43 @@ interface WidgetScreenProps {
   onToggleCompletion: (routineId: string) => void;
 }
 
-const MAX_ITEMS_SEGMENTS = WIDGET_MAX_ITEMS_OPTIONS.map((value) => ({
-  key: String(value),
-  label: `${value}개`,
+const SIZE_SEGMENTS = WIDGET_SIZE_OPTIONS.map((option) => ({
+  key: option.key,
+  label: option.label,
 }));
+
+const PERIOD_SEGMENTS = WIDGET_PERIOD_OPTIONS.map((option) => ({
+  key: option.key,
+  label: option.label,
+  smallDisabled: option.smallDisabled,
+}));
+
+const SIZE_CAPTION: Record<WidgetSize, string> = {
+  small: '소 · 1:1 정사각형',
+  medium: '중 · 2:1 가로형',
+  large: '대 · 2:2 큰 정사각형',
+};
+
+const PERIOD_LABEL: Record<WidgetStatsPeriod, string> = {
+  week: '주간',
+  month: '월간',
+  year: '연간',
+};
+
+const PERIOD_CAPTION: Record<WidgetStatsPeriod, string> = {
+  week: '월~일 요일 도트',
+  month: '한 달 사각박스',
+  year: '1년 잔디',
+};
 
 /**
  * 위젯 설정 화면.
  *
  * 실제 홈 화면 위젯은 2단계(WidgetKit)에서 붙지만, 그때 쓸 스냅샷과 똑같은
  * 데이터로 만든 미리보기를 여기서 그대로 확인하고 설정할 수 있다.
+ *
+ * ① 오늘 체크 위젯: 소 | 중 | 대 — 규격이 정하면 개수·배치가 자동으로 맞춰진다.
+ * ② 달성률 위젯: 소 | 중 | 대 + 주간 | 월간 | 연간 (소형은 연간 불가).
  */
 export function WidgetScreen({
   routines,
@@ -60,8 +94,8 @@ export function WidgetScreen({
     () => buildTodayWidgetPayload(routines, completions, settings, today),
     [routines, completions, settings, today],
   );
-  const weekPayload = useMemo(
-    () => buildWeekWidgetPayload(routines, completions, settings, today),
+  const statsPayload = useMemo(
+    () => buildStatsWidgetPayload(routines, completions, settings, today),
     [routines, completions, settings, today],
   );
 
@@ -70,6 +104,18 @@ export function WidgetScreen({
     selectedIds === null
       ? routines.length
       : routines.filter((routine) => selectedIds.includes(routine.id)).length;
+
+  const yearDisabled = !isPeriodAllowed(settings.statsSize, 'year');
+
+  const changeStatsSize = (size: WidgetSize) => {
+    // 소형으로 줄이면 연간은 자동으로 주간으로 돌아간다.
+    onUpdateSettings(normalizeStatsView(size, settings.statsPeriod));
+  };
+
+  const changeStatsPeriod = (period: WidgetStatsPeriod) => {
+    if (!isPeriodAllowed(settings.statsSize, period)) return;
+    onUpdateSettings({ statsPeriod: period });
+  };
 
   return (
     <ScrollView
@@ -102,7 +148,7 @@ export function WidgetScreen({
           ① 오늘 루틴 체크 위젯
         </Text>
         <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
-          탭해서 체험
+          {SIZE_CAPTION[settings.todaySize]} · {WIDGET_TODAY_CAPACITY[settings.todaySize]}개
         </Text>
       </View>
       <TodayWidgetPreview
@@ -110,16 +156,70 @@ export function WidgetScreen({
         dateLabel={formatKoreanDate(today)}
         onToggle={onToggleCompletion}
       />
+      <View style={styles.sizeRow}>
+        <Text style={[styles.sizeCaption, { color: colors.secondaryLabel }]}>
+          위젯 크기
+        </Text>
+        <View style={styles.sizeControl}>
+          <SegmentedControl
+            segments={SIZE_SEGMENTS}
+            value={settings.todaySize}
+            onChange={(size) => onUpdateSettings({ todaySize: size })}
+          />
+        </View>
+      </View>
 
       <View style={[styles.sectionRow, { marginTop: 6 }]}>
         <Text style={[styles.sectionTitle, { color: colors.secondaryLabel }]}>
-          ② 주간 달성 횟수 위젯
+          ② 달성률 위젯
         </Text>
         <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
-          이번 주 {weekPayload.completedTotal}회
+          {PERIOD_LABEL[statsPayload.period]} · {statsPayload.completedTotal}/
+          {statsPayload.denominatorTotal}
+          {statsPayload.unit}
         </Text>
       </View>
-      <WeekWidgetPreview payload={weekPayload} />
+      <StatsWidgetPreview payload={statsPayload} />
+
+      <GlassSurface contentStyle={styles.settingsCard}>
+        <View style={styles.settingBlock}>
+          <View style={styles.settingHead}>
+            <Text style={[styles.settingTitle, { color: colors.label }]}>위젯 크기</Text>
+            <Text style={[styles.settingValue, { color: colors.secondaryLabel }]}>
+              {SIZE_CAPTION[settings.statsSize]} · {WIDGET_STATS_CAPACITY[settings.statsSize]}개
+            </Text>
+          </View>
+          <SegmentedControl
+            segments={SIZE_SEGMENTS}
+            value={settings.statsSize}
+            onChange={changeStatsSize}
+          />
+        </View>
+
+        <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+
+        <View style={styles.settingBlock}>
+          <View style={styles.settingHead}>
+            <Text style={[styles.settingTitle, { color: colors.label }]}>기간</Text>
+            <Text style={[styles.settingValue, { color: colors.secondaryLabel }]}>
+              {PERIOD_CAPTION[statsPayload.period]}
+            </Text>
+          </View>
+          <SegmentedControl
+            segments={PERIOD_SEGMENTS.map((segment) => ({
+              ...segment,
+              disabled: segment.smallDisabled === true && yearDisabled,
+            }))}
+            value={statsPayload.period}
+            onChange={changeStatsPeriod}
+          />
+          {yearDisabled ? (
+            <Text style={[styles.settingDescription, { color: colors.tertiaryLabel }]}>
+              소형 위젯은 연간 보기를 지원하지 않아요. 중·대형에서 고를 수 있어요.
+            </Text>
+          ) : null}
+        </View>
+      </GlassSurface>
 
       <Text style={[styles.sectionTitle, { color: colors.secondaryLabel, marginTop: 8, marginLeft: 4 }]}>
         위젯 설정
@@ -183,24 +283,6 @@ export function WidgetScreen({
 
         <View style={[styles.divider, { backgroundColor: colors.separator }]} />
 
-        <View style={styles.settingBlock}>
-          <View style={styles.settingHead}>
-            <Text style={[styles.settingTitle, { color: colors.label }]}>
-              최대 표시 개수
-            </Text>
-            <Text style={[styles.settingValue, { color: colors.secondaryLabel }]}>
-              위젯 한 칸에
-            </Text>
-          </View>
-          <SegmentedControl
-            segments={MAX_ITEMS_SEGMENTS}
-            value={String(settings.maxItems)}
-            onChange={(key) => onUpdateSettings({ maxItems: Number(key) })}
-          />
-        </View>
-
-        <View style={[styles.divider, { backgroundColor: colors.separator }]} />
-
         <View style={styles.settingHead}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.settingTitle, { color: colors.label }]}>
@@ -221,8 +303,8 @@ export function WidgetScreen({
       </GlassSurface>
 
       <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
-        설정은 자동으로 저장되고 위젯 스냅샷에도 함께 기록돼요.
-        2단계에서 실제 홈 화면 위젯이 이 스냅샷을 그대로 읽습니다.
+        크기·기간을 고르면 미리보기와 위젯 스냅샷이 바로 함께 바뀌어요.
+        2단계에서 실제 홈 화면 위젯(소·중·대)이 이 스냅샷을 그대로 읽습니다.
       </Text>
     </ScrollView>
   );
@@ -272,6 +354,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 4,
     marginTop: 2,
+    gap: 8,
   },
   sectionTitle: {
     fontSize: 12,
@@ -280,6 +363,23 @@ const styles = StyleSheet.create({
   sectionHint: {
     fontSize: 10.5,
     fontWeight: '600',
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  sizeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 4,
+    marginTop: 1,
+  },
+  sizeCaption: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  sizeControl: {
+    width: 156,
   },
   settingsCard: {
     paddingHorizontal: 12,
@@ -307,6 +407,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
     marginTop: 1,
+    lineHeight: 15,
   },
   chips: {
     flexDirection: 'row',

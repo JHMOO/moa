@@ -1,17 +1,17 @@
 # 매일 루틴 (Daily Routine)
 
-매일 지키고 싶은 일을 체크하는 **토스 스타일 맑은 글래스** 루틴 앱입니다.
+매일 지키고 싶은 일을 체크하는 **Apple HIG 리퀴드 글래스(Liquid Glass)** 루틴 앱입니다.
 **Expo(React Native) + TypeScript** 로 만들어서, Windows PC에서 `npx expo start` 를 켜고
 아이폰 **Expo Go** 앱으로 QR만 찍으면 네이티브 빌드 없이 바로 실행됩니다.
 
 | 탭 | 내용 |
 | --- | --- |
 | **오늘** | 오늘의 루틴을 큰 터치 영역으로 체크. 완료 시 햅틱 + 스프링 애니메이션, 진행률 카드 |
-| **달성률** | `주간 / 월간 / 연간` 전환. 루틴별 달성률 % + 월간·연간은 **이모지 포인트 컬러 사각박스(잔디)** |
-| **위젯** | iOS 홈 화면 위젯 **미리보기 2종**(오늘 체크 · 주간 달성 횟수) + 위젯 설정 |
+| **달성률** | `주간 / 월간 / 연간` 전환. 루틴별 달성률 % + 월간은 **2열 정사각 타일**, 연간은 **이모지 포인트 컬러 잔디** |
+| **위젯** | iOS 홈 화면 위젯 **미리보기 2종**(오늘 체크 · 달성률)을 **소 1:1 / 중 2:1 / 대 2:2** 규격 그대로 + 위젯 설정 |
 
-> 디자인: 차분한 쿨그레이/아이스 화이트 바탕 위의 **깨끗한 밀키 화이트 유리 카드**, 얇고 선명한 1px 테두리, 부드러운 확산 그림자.
-> 주요 CTA·활성 탭·활성 세그먼트는 **부드러운 블루 그라디언트**(`#5A96FF → #2E6FF2`), 보조 버튼은 맑은 아이스 글래스입니다. 라이트/다크 모두 구성했습니다.
+> 디자인: 시원한 하늘·아이스블루 톤의 **깊이 있는 그라디언트 배경** 위에, 불투명도 0.52의 **진짜 반투명 프로스트 글래스 카드**(BlurView 50 + 상단·좌측 1px 빛 반사 + 안쪽 글로우).
+> 주요 CTA·활성 탭·활성 세그먼트는 **부드러운 블루 그라디언트**(`#5A96FF → #2E6FF2`)입니다. 라이트/다크 모두 구성했습니다. (다크는 딥 네이비-슬레이트)
 
 ---
 
@@ -85,18 +85,26 @@ npx expo start
 ### 달성률
 - 상단 세그먼트: **주간 | 월간 | 연간** (유리 썸이 미끄러지는 컨트롤)
 - 요약 카드: 기간 달성률 %, 달성/목표, 활동일 수
-- **루틴별 카드**: 달성 횟수(`3 / 7회`) · 달성률 % 배지 · 아래 시각화
-  - **주간**: 월~일 요일별 완료 도트 (오늘 = 파란 테두리)
-  - **월간**: 이번 달 날짜를 사각박스 그리드로 배치, 완료한 날은 **그 루틴 이모지의 포인트 컬러**로 채움
-  - **연간**: 올해 1월 1일~12월 31일을 **52~53주 × 7요일 잔디**로 배치, 완료한 날을 같은 색으로 채움
+- **주간**: 루틴별 카드 한 줄 — 달성 횟수(`3 / 7회`) · 달성률 % 배지 · 월~일 요일 도트 (오늘 = 파란 테두리)
+- **월간**: **2열 정사각 타일 그리드** — 화면 반폭을 꽉 채우는 타일 안에 이번 달 7열 달력이 꽉 차서
+  오른쪽 여백이 사라지고, 한 화면에 4~6개 루틴이 한눈에 들어옵니다. 완료한 날은 그 루틴 이모지의 포인트 컬러로 채움
+- **연간**: 올해 1월 1일~12월 31일을 **52~53주 × 7요일 잔디**로 배치, 완료한 날을 같은 색으로 채움
 - 월간·연간 달성률은 **"지나간 날 수"를 분모**로 계산 (미래는 세지 않음)
 
 ### 위젯
-- ① **오늘 루틴 체크 위젯**: 위젯 모양 그대로 미리보기. **미리보기 안의 체크를 직접 눌러 체크/해제 체험** 가능
-  (실제 기록도 함께 바뀝니다)
-- ② **주간 달성 횟수 위젯**: 루틴별 `3 / 7회` + 요일 도트
-- 설정: **위젯에 표시할 루틴 선택**, **최대 표시 개수(3~6개)**, **완료한 항목 표시 여부**
-- 설정은 `AsyncStorage`에 저장되고, 같은 값이 **위젯 스냅샷 JSON**(`widgetSnapshot.ts`)에도 함께 기록됨
+아이폰 홈 화면 위젯의 **고정 규격 세 가지**를 그대로 씁니다.
+**소 (Small, 1:1 정사각형) · 중 (Medium, 2:1 가로형) · 대 (Large, 2:2 큰 정사각형)** — 미리보기 카드도 실제 비율로 그립니다
+(소형은 실제 155pt/329pt 비율대로 화면 폭의 약 46%).
+
+- ① **바로 달성 체크 위젯**: 탭해서 바로 체크/해제. **미리보기 안의 체크를 직접 눌러 체험** 가능 (실제 기록도 함께 바뀝니다)
+  - 크기(`소 | 중 | 대`)만 고르면 **표시 개수와 레이아웃이 자동으로** 맞춰집니다
+    (소=3개, 중=4개, 대=7개 — 임의 개수 3/4/5/6 선택은 없어졌습니다)
+- ② **달성률 위젯**: 크기(`소 | 중 | 대`) + 기간(`주간 | 월간 | 연간`)
+  - **소**: `주간 | 월간`만 (연간은 비활성화 + 안내, 연간에서 소로 줄이면 자동으로 주간)
+  - **중·대**: `주간 | 월간 | 연간` 모두
+  - 미리보기가 선택한 규격과 기간을 실제로 그립니다 — 주간 도트 / 월간 사각박스 / 연간 잔디
+- 설정: **위젯에 표시할 루틴 선택**, **완료한 항목 표시 여부**
+- 설정은 `AsyncStorage`에 저장되고, 같은 값이 **위젯 스냅샷 JSON v3**(`widgetSnapshot.ts`)에도 함께 기록됨
   (2단계 WidgetKit이 그대로 읽습니다. 화면에 마지막 동기화 시각이 표시됩니다)
 
 ### 데이터
@@ -105,24 +113,28 @@ npx expo start
 
 ---
 
-## 3. 디자인: 토스 스타일 맑은 글래스
+## 3. 디자인: Apple HIG 리퀴드 글래스
 
-유리 카드는 **한 겹의 밀키 화이트 표면**을 여러 레이어로 다듬어 만듭니다 (`src/components/Glass.tsx`).
+Apple HIG › [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) 의 유리 재질은
+**뒤를 비추고 굴절시키는 반투명 표면**입니다. 그래서 배경과 카드를 함께 설계했습니다 (`src/components/Glass.tsx`).
 
 | 겹 | 역할 |
 | --- | --- |
-| `BlurView` (`expo-blur`) | 뒤 배경을 아주 살짝 흐려 유리 질감을 더함 |
-| `glassFill` + `glassSheen` | 밀키 화이트 채움(라이트 0.85 / 다크 0.84) + 위에서 아래로 사라지는 광택 |
+| `BlurView` (`expo-blur`, intensity 45~55) | 뒤 배경(광원·지나가는 카드)을 실제로 흐려 유리 너머가 보이게 |
+| `glassFill` (라이트 `rgba(255,255,255,0.52)` / 다크 `rgba(20,32,50,0.52)`) | 불투명도 0.85 → 0.52로 낮춘 진짜 프로스트 글래스 |
+| `glassSheen` + `glassInnerGlow` | 표면 광택 + 위쪽 안쪽 글로우 |
+| **상단·좌측 1px specular rim** | 빛을 받는 유리 모서리의 또렷한 반사 + 하단 얇은 그늘 |
 | 1px 실루엣 테두리 + 안쪽 베벨 | 선명하지만 과하지 않은 경계 |
-| 상단 하이라이트 | 위쪽 모서리에만 걸리는 밝은 선 |
 | (선택) 블루 틴트 | 요약·강조 카드의 **아래쪽에만** 아주 옅게 까는 포인트 |
 
-- 배경은 `GlassBackdrop` — 보라/핑크/시안 그라디언트와 큰 광원(오브)을 걷어내고
-  `#F5F7FB → #E6ECF5`(다크 `#0E1117 → #141A24`)의 은은한 세로 그라디언트 + 위쪽의 옅은 빛만 남겼습니다.
+- 배경 `GlassBackdrop` — 보라·핑크 없이 **시원한 하늘·아이스블루**만 씁니다.
+  `#F5FAFF → #E3F0FE → #CADDF4 → #B4CAE6`(다크는 `#0A1322 → #0A1728` 딥 네이비-슬레이트)의 4단 그라디언트 위에
+  **오른쪽 위 실버 · 왼쪽 블루 · 아래쪽 아이스 광원(오브)** 을 깔고, 그 위를 얕은 전면 블러로 한 번 녹여
+  카드의 BlurView가 실제로 굴절할 "결"을 만듭니다. 맨 위에는 스치듯 지나가는 빛줄기 한 줄.
 - **주요 CTA**: `PrimaryButton` — `#5A96FF → #2E6FF2` 그라디언트 + 상단 하이라이트 + 블루 그림자
 - **보조 버튼**: `GlassButton` — 맑은 아이스/화이트 글래스 + 얇은 테두리
-- **플로팅 유리 필 탭바**: 활성 탭만 블루 그라디언트 알약으로 채움
-- **세그먼트 컨트롤**: 유리 트랙 위에서 블루 그라디언트 썸이 스프링으로 미끄러짐
+- **플로팅 유리 필 탭바**: 반투명 유리 알약(BlurView 50) — 스크롤되는 카드가 뒤로 지나가며 은은하게 블러됩니다. 활성 탭만 블루 그라디언트 알약
+- **세그먼트 컨트롤**: 반투명 유리 트랙 위에서 블루 그라디언트 썸이 스프링으로 미끄러짐 (고를 수 없는 항목은 흐리게)
 - 밀도 원칙: 카드 안쪽 여백은 줄이되, **행 사이 1px 구분선 · 항목 경계 테두리 · 이모지 포인트 컬러**로
   서로 헷갈리지 않게 구분했습니다. (한 화면에 최대한 많은 루틴이 보이도록)
 
@@ -137,23 +149,24 @@ src/
   models/types.ts              Routine, CompletionLog, PersistedState (2단계 위젯과 공유할 모델)
   constants/routines.ts        이모지 40종, 주간 목표 선택지, 샘플 루틴 3개, id 생성
   constants/emojiPalette.ts    이모지 → 포인트 컬러 매핑 + 기본 팔레트
-  theme.ts                     맑은 글래스 라이트/다크 팔레트, useTheme()
+  theme.ts                     리퀴드 글래스 라이트/다크 팔레트(유리 채움·rim·광원), useTheme()
   utils/date.ts                YYYY-MM-DD 변환, 월요일 시작 주차, 한국어 날짜 포맷
   utils/week.ts                완료 키, 요일별 도트, 이번 주 n/목표, 연속 달성
   utils/periods.ts             주간·월간·연간 기간 집계, 월 그리드, 연간 잔디
   utils/emoji.ts               루틴 이름 → 이모지 자동 추천 (키워드 점수)
   storage/routineStorage.ts    AsyncStorage 읽기/쓰기, 스키마 버전, 샘플 시드
-  storage/widgetSettings.ts    위젯 설정(표시 루틴·최대 개수·완료 표시) 저장
-  storage/widgetSnapshot.ts    위젯 스냅샷 JSON v2 빌더 (미리보기·2단계 위젯 공용)
+  storage/widgetSettings.ts    위젯 설정(규격 소/중/대·기간·표시 루틴·완료 표시) 저장 + 예전 설정 마이그레이션
+  storage/widgetSnapshot.ts    위젯 스냅샷 JSON v3 빌더 (미리보기·2단계 위젯 공용)
   hooks/useRoutineStore.ts     상태 + 저장 + 햅틱 (체크/추가/수정/삭제)
   hooks/useWidgetSettings.ts   위젯 설정 상태 + 저장
   hooks/useTodayKey.ts         오늘 날짜 키 (자정 넘김 자동 반영)
   components/Glass.tsx         유리 표면(GlassSurface) + 배경(GlassBackdrop)
   components/PrimaryButton.tsx 블루 그라디언트 CTA(TintSurface·PrimaryButton) + 보조 GlassButton
-  components/SegmentedControl.tsx  유리 세그먼트 (주간/월간/연간, 개수 선택)
+  components/SegmentedControl.tsx  유리 세그먼트 (기간, 위젯 크기 소/중/대)
   components/TabBar.tsx        플로팅 유리 필 탭바 (오늘/달성률/위젯)
   components/RoutineRow.tsx    오늘 화면의 루틴 한 줄
-  components/StatRoutineRow.tsx 달성률 화면의 루틴 카드 (주/월/연 시각화)
+  components/StatRoutineRow.tsx 달성률 화면의 루틴 카드 (주간 도트 · 연간 잔디)
+  components/StatMonthTile.tsx  달성률 월간 2열 정사각 타일 (7열 달력이 폭을 꽉 채움)
   components/WidgetPreview.tsx  위젯 미리보기 2종
   components/AddRoutineSheet.tsx 루틴 추가/수정 시트 (이모지 추천 + 하단 고정 저장)
   components/CheckCircle.tsx · ProgressBar.tsx · TodaySummaryCard.tsx
@@ -280,15 +293,23 @@ npx eas-cli@latest build --profile development --platform ios
 
 ```jsonc
 {
-  "version": 2,
+  "version": 3,
   "generatedAt": 1764040582000,
   "todayKey": "2026-11-25",
   "weekStart": "2026-11-23",
-  "config": { "selectedRoutineIds": null, "maxItems": 4, "showCompleted": true },
+  "config": {
+    "selectedRoutineIds": null,
+    "todaySize": "medium",     // ① 위젯 규격: small | medium | large
+    "statsSize": "medium",     // ② 위젯 규격
+    "statsPeriod": "month",    // ② 기간: week | month | year (small 은 year 불가)
+    "showCompleted": true
+  },
   "today": {
     "kind": "today",
     "title": "오늘의 루틴",
-    "totalCount": 3,
+    "size": "medium",
+    "capacity": 4,             // 규격이 보여줄 수 있는 개수 (소 3 · 중 4 · 대 7)
+    "totalCount": 4,
     "completedToday": 2,
     "hiddenCount": 0,
     "items": [
@@ -306,18 +327,47 @@ npx eas-cli@latest build --profile development --platform ios
       }
     ]
   },
-  "week": { "kind": "week", "title": "이번 주 달성", "goalTotal": 17, "completedTotal": 7, "items": [] },
+  "stats": {
+    "kind": "stats",
+    "title": "이번 달 달성",
+    "size": "medium",
+    "period": "month",
+    "rangeLabel": "2026년 11월 · 1일~30일",
+    "unit": "일",
+    "ratio": 0.32,
+    "completedTotal": 25,
+    "denominatorTotal": 100,
+    "capacity": 2,
+    "hiddenCount": 2,
+    "items": [
+      {
+        "id": "rtn_ab12cd",
+        "title": "영어 스피킹 10분",
+        "emoji": "🗣️",
+        "color": "#32ADE6",
+        "count": 8,
+        "denominator": 25,
+        "ratio": 0.32,
+        "isGoalReached": false,
+        "monthCells": [null, null, { "dateKey": "2026-11-01", "day": 1, "done": true, "isToday": false, "isFuture": false }]
+      }
+    ]
+  },
   "completions": { "2026-11-25#rtn_ab12cd": 1764040500000 }
 }
 ```
 
-`config` 덕분에 위젯은 위젯 크기(스몰/미디엄)에 맞춰 `items` 를 그대로 잘라 그리면 됩니다.
+- `config` 덕분에 위젯은 자기 `family`(systemSmall/Medium/Large)에 맞는 `today.size`·`stats.size`를 고르고,
+  `capacity`만큼 `items`를 그대로 그리면 됩니다.
+- `stats.items` 는 **선택된 기간의 시각화 데이터만** 담습니다 —
+  주간이면 `completedDays`(월~일), 월간이면 `monthCells`(7열, 달 시작 전은 `null`), 연간이면 `yearWeeks`(52~53주 × 7일).
 
 ### 9.2 단계별 작업
 
 1. **development build로 전환** — `npx expo prebuild -p ios` 로 `ios/` 생성
 2. **App Group 추가** — 메인 앱과 위젯 타깃에 `group.com.jhmo.dailyroutine` 활성화
-3. **Widget Extension 타깃 추가** — ① 오늘 체크 위젯(스몰·미디엄) ② 주간 달성 횟수 위젯
+3. **Widget Extension 타깃 추가** — ① 오늘 체크 위젯 ② 달성률 위젯, 둘 다 `.supportedFamilies([.systemSmall, .systemMedium, .systemLarge])`
+   (소 1:1 · 중 2:1 · 대 2:2. `widgetFamily`에 따라 `today.capacity`·`stats.capacity`만큼 그립니다)
 4. **AppIntent** (`ToggleRoutineCompletionIntent`) — `perform()`에서 App Group UserDefaults의
    `completions` 에 `"{오늘}#{id}"` 키를 쓰고 `WidgetCenter.shared.reloadAllTimelines()`
 5. **양방향 병합** — 앱은 포그라운드 복귀 시(`AppState`) App Group JSON을 읽어 AsyncStorage 상태와 합칩니다.

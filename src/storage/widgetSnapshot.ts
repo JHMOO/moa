@@ -9,7 +9,22 @@ import {
   getWeekDays,
   isCompleted,
 } from '../utils/week';
-import { pickWidgetRoutines, type WidgetSettings } from './widgetSettings';
+import {
+  getMonthGrid,
+  getPeriodStat,
+  getYearGrass,
+  isRoutineDone,
+  type StatsPeriod,
+} from '../utils/periods';
+import {
+  WIDGET_TODAY_CAPACITY,
+  isPeriodAllowed,
+  statsCapacity,
+  pickWidgetRoutines,
+  type WidgetSettings,
+  type WidgetSize,
+  type WidgetStatsPeriod,
+} from './widgetSettings';
 
 /**
  * 위젯 스냅샷 — 위젯 미리보기와 2단계 WidgetKit이 함께 읽는 평평한 JSON.
@@ -24,6 +39,9 @@ import { pickWidgetRoutines, type WidgetSettings } from './widgetSettings';
  * 위젯은 RN 런타임 밖에서 돌기 때문에, 앱이 계산한 결과를 그대로 넣어 둔다.
  * AppIntent가 위젯에서 체크를 누르면 `completions`의 해당 키만 갱신하고,
  * 앱은 다음 실행 때 `updatedAt` 기준으로 합치면 된다.
+ *
+ * v3: 위젯을 아이폰 고정 규격(소 1:1 / 중 2:1 / 대 2:2)에 맞춰
+ *     `today.size`·`stats.size`·`stats.period`를 싣고, 임의 개수(maxItems)를 없앴다.
  */
 export const WIDGET_SNAPSHOT_KEY = 'daily-routine-app:widget-snapshot';
 export const WIDGET_SUITE = 'group.com.jhmo.dailyroutine';
@@ -50,37 +68,97 @@ export interface WidgetRoutineItem {
 export interface WidgetTodayPayload {
   kind: 'today';
   title: string;
+  /** 위젯 규격 */
+  size: WidgetSize;
+  /** 이 규격이 보여줄 수 있는 루틴 수 */
+  capacity: number;
   /** 설정에 따라 위젯에 넣기로 한 루틴 수 */
   totalCount: number;
   /** 그중 오늘 완료한 수 */
   completedToday: number;
   items: WidgetRoutineItem[];
-  /** 최대 개수 제한으로 접힌 항목 수 */
+  /** 규격 상한으로 접힌 항목 수 */
   hiddenCount: number;
 }
 
-/** ② 주간 달성 횟수 위젯 */
-export interface WidgetWeekPayload {
-  kind: 'week';
+/** 달성률 위젯의 월간 칸 하나 */
+export interface WidgetMonthCell {
+  dateKey: ISODateKey;
+  day: number;
+  done: boolean;
+  isToday: boolean;
+  isFuture: boolean;
+}
+
+/** 달성률 위젯의 연간 칸 하나 */
+export interface WidgetYearDay {
+  dateKey: ISODateKey;
+  /** 올해 안의 날인지 (연초·연말의 빈칸 구분) */
+  inYear: boolean;
+  done: boolean;
+  isToday: boolean;
+  isFuture: boolean;
+}
+
+export interface WidgetYearWeek {
+  weekKey: ISODateKey;
+  days: WidgetYearDay[];
+}
+
+/**
+ * 달성률 위젯의 루틴 한 줄.
+ * 선택된 기간에 필요한 시각화 데이터만 담는다 (주간이면 `completedDays`,
+ * 월간이면 `monthCells`, 연간이면 `yearWeeks`).
+ */
+export interface WidgetStatsItem {
+  id: string;
   title: string;
-  weekStart: ISODateKey;
-  /** 위젯에 표시하는 루틴들의 목표 합 */
-  goalTotal: number;
+  emoji: string;
+  color: string;
+  /** 기간 안에서 완료한 수 (주간 = 회, 월간·연간 = 일) */
+  count: number;
+  /** 분모 (주간 = 주간 목표, 월간·연간 = 지나간 날 수) */
+  denominator: number;
+  /** 0~1 */
+  ratio: number;
+  isGoalReached: boolean;
+  /** 주간: 월~일 완료 여부 */
+  completedDays?: boolean[];
+  /** 월간: 이번 달 7열 그리드 (달 시작 전 빈칸은 `null`) */
+  monthCells?: Array<WidgetMonthCell | null>;
+  /** 연간: 52~53주 × 월~일 잔디 */
+  yearWeeks?: WidgetYearWeek[];
+}
+
+/** ② 달성률 위젯 (주간 · 월간 · 연간) */
+export interface WidgetStatsPayload {
+  kind: 'stats';
+  title: string;
+  size: WidgetSize;
+  period: WidgetStatsPeriod;
+  /** 예: `11월 23일 – 29일 · 월~일` */
+  rangeLabel: string;
+  /** 표시 단위: `회`(주간) 또는 `일`(월간·연간) */
+  unit: '회' | '일';
+  /** 0~1 — 선택한 루틴 전체 기준 */
+  ratio: number;
   completedTotal: number;
-  items: WidgetRoutineItem[];
+  denominatorTotal: number;
+  items: WidgetStatsItem[];
+  capacity: number;
   hiddenCount: number;
 }
 
 export interface WidgetSnapshot {
-  version: 2;
+  version: 3;
   /** 스냅샷을 만든 시각 (epoch ms) */
   generatedAt: number;
   todayKey: ISODateKey;
   weekStart: ISODateKey;
-  /** 이 스냅샷을 만든 설정 (2단계 위젯이 크기별 항목 수를 맞출 때 사용) */
+  /** 이 스냅샷을 만든 설정 (2단계 위젯이 규격·기간을 맞출 때 사용) */
   config: WidgetSettings;
   today: WidgetTodayPayload;
-  week: WidgetWeekPayload;
+  stats: WidgetStatsPayload;
   /** 완료 로그 원본 (위젯이 직접 토글할 때 사용) */
   completions: Record<string, number>;
 }
@@ -126,11 +204,15 @@ export function buildTodayWidgetPayload(
     ...visible.filter((item) => !item.isCompletedToday),
     ...visible.filter((item) => item.isCompletedToday),
   ];
-  const items = ordered.slice(0, settings.maxItems);
+
+  const capacity = WIDGET_TODAY_CAPACITY[settings.todaySize];
+  const items = ordered.slice(0, capacity);
 
   return {
     kind: 'today',
     title: '오늘의 루틴',
+    size: settings.todaySize,
+    capacity,
     totalCount: all.length,
     completedToday: all.filter((item) => item.isCompletedToday).length,
     items,
@@ -138,26 +220,98 @@ export function buildTodayWidgetPayload(
   };
 }
 
-export function buildWeekWidgetPayload(
+function periodTitle(period: StatsPeriod): string {
+  if (period === 'week') return '이번 주 달성';
+  if (period === 'month') return '이번 달 달성';
+  return '올해 달성';
+}
+
+export function buildStatsWidgetPayload(
   routines: Routine[],
   log: CompletionLog,
   settings: WidgetSettings,
   reference: Date = new Date(),
-): WidgetWeekPayload {
-  const days = getWeekDays(reference);
-  const today = toDateKey(reference);
+): WidgetStatsPayload {
+  const size = settings.statsSize;
+  const period: StatsPeriod = isPeriodAllowed(size, settings.statsPeriod)
+    ? settings.statsPeriod
+    : 'week';
+
   const selected = pickWidgetRoutines(routines, settings);
-  const all = selected.map((routine) => toItem(routine, log, days, today, reference));
-  const items = all.slice(0, settings.maxItems);
+  const stat = getPeriodStat(period, selected, log, reference);
+  const capacity = statsCapacity(size, period);
+  const visible = stat.routines.slice(0, capacity);
+
+  const days = period === 'week' ? getWeekDays(reference) : [];
+  const monthGrid = period === 'month' ? getMonthGrid(reference) : [];
+  const yearWeeks = period === 'year' ? getYearGrass(reference) : [];
+
+  const items: WidgetStatsItem[] = visible.map((routineStat) => {
+    const base: WidgetStatsItem = {
+      id: routineStat.routine.id,
+      title: routineStat.routine.title,
+      emoji: routineStat.routine.emoji,
+      color: routineStat.color,
+      count: routineStat.count,
+      denominator: routineStat.denominator,
+      ratio: routineStat.ratio,
+      isGoalReached: routineStat.isGoalReached,
+    };
+
+    if (period === 'week') {
+      return {
+        ...base,
+        completedDays: days.map((day) =>
+          isRoutineDone(log, day.dateKey, routineStat.routine.id),
+        ),
+      };
+    }
+
+    if (period === 'month') {
+      return {
+        ...base,
+        monthCells: monthGrid.map((cell) =>
+          cell
+            ? {
+                dateKey: cell.dateKey,
+                day: cell.day,
+                done: isRoutineDone(log, cell.dateKey, routineStat.routine.id),
+                isToday: cell.isToday,
+                isFuture: cell.isFuture,
+              }
+            : null,
+        ),
+      };
+    }
+
+    return {
+      ...base,
+      yearWeeks: yearWeeks.map((week) => ({
+        weekKey: week.weekKey,
+        days: week.days.map((day) => ({
+          dateKey: day.dateKey,
+          inYear: day.inYear,
+          done: isRoutineDone(log, day.dateKey, routineStat.routine.id),
+          isToday: day.isToday,
+          isFuture: day.isFuture,
+        })),
+      })),
+    };
+  });
 
   return {
-    kind: 'week',
-    title: '이번 주 달성',
-    weekStart: toDateKey(startOfWeek(reference)),
-    goalTotal: items.reduce((sum, item) => sum + item.weeklyGoal, 0),
-    completedTotal: items.reduce((sum, item) => sum + item.completedCount, 0),
+    kind: 'stats',
+    title: periodTitle(period),
+    size,
+    period,
+    rangeLabel: stat.range.label,
+    unit: stat.unit,
+    ratio: stat.ratio,
+    completedTotal: stat.totalCompleted,
+    denominatorTotal: stat.totalDenominator,
     items,
-    hiddenCount: Math.max(0, all.length - items.length),
+    capacity,
+    hiddenCount: Math.max(0, stat.routines.length - items.length),
   };
 }
 
@@ -167,13 +321,13 @@ export function buildWidgetSnapshot(
   reference: Date = new Date(),
 ): WidgetSnapshot {
   return {
-    version: 2,
+    version: 3,
     generatedAt: Date.now(),
     todayKey: toDateKey(reference),
     weekStart: toDateKey(startOfWeek(reference)),
     config: settings,
     today: buildTodayWidgetPayload(state.routines, state.completions, settings, reference),
-    week: buildWeekWidgetPayload(state.routines, state.completions, settings, reference),
+    stats: buildStatsWidgetPayload(state.routines, state.completions, settings, reference),
     completions: { ...state.completions },
   };
 }

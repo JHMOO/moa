@@ -116,6 +116,9 @@ const METRICS: Record<WidgetSize, Metrics> = {
   },
 };
 
+/** 대형 위젯 2열 그리드 사이 간격 */
+const GRID_COLUMN_GAP = 8;
+
 /** 미리보기 카드의 실제 픽셀 폭 (화면 폭 기준) */
 function useWidgetBox(size: WidgetSize) {
   const { width } = useWindowDimensions();
@@ -159,6 +162,25 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
   const size = payload.size;
   const metrics = METRICS[size];
   const { boxWidth, aspect } = useWidgetBox(size);
+  const [itemsBox, setItemsBox] = useState({ width: 0, height: 0 });
+
+  // 대형은 2열 그리드 — 줄과 칸을 남는 높이에 맞춰 정확히 나눈다.
+  const isGrid = size === 'large';
+  const columns = isGrid ? 2 : 1;
+  const rows = Math.max(1, Math.ceil(payload.items.length / columns));
+  const gridWidth = itemsBox.width > 0 ? itemsBox.width : boxWidth - metrics.padding * 2;
+  const cellWidth = isGrid ? Math.floor((gridWidth - GRID_COLUMN_GAP) / 2) : undefined;
+  const fallbackHeight = (boxWidth - metrics.padding * 2) * 0.72;
+  const cellHeight = isGrid
+    ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) -
+        metrics.rowGap * (rows - 1)) /
+      rows
+    : undefined;
+
+  const handleItemsLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setItemsBox({ width, height });
+  };
 
   return (
     <View style={widgetShellStyle(boxWidth, aspect, metrics, colors)}>
@@ -203,13 +225,23 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
           표시할 루틴이 없어요.
         </Text>
       ) : (
-        <View style={[styles.list, { gap: metrics.rowGap, flex: 1 }]}>
+        <View
+          style={[
+            styles.list,
+            { flex: 1, rowGap: metrics.rowGap },
+            isGrid
+              ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: GRID_COLUMN_GAP }
+              : { flexDirection: 'column' },
+          ]}
+          onLayout={handleItemsLayout}
+        >
           {payload.items.map((item) => (
             <TodayWidgetItem
               key={item.id}
               item={item}
               metrics={metrics}
-              period={payload.size}
+              width={cellWidth}
+              height={cellHeight}
               onToggle={onToggle}
             />
           ))}
@@ -230,15 +262,20 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
 function TodayWidgetItem({
   item,
   metrics,
+  width,
+  height,
   onToggle,
 }: {
   item: WidgetRoutineItem;
   metrics: Metrics;
-  /** 규격 — 행이 남는 높이를 채우도록 늘어난다 */
-  period: WidgetSize;
+  /** 2열 그리드 칸 폭 (없으면 한 줄 전체를 쓴다) */
+  width?: number;
+  /** 2열 그리드 칸 높이 */
+  height?: number;
   onToggle: (routineId: string) => void;
 }) {
   const { colors } = useTheme();
+  const isCell = width !== undefined && height !== undefined;
 
   return (
     <Pressable
@@ -248,16 +285,26 @@ function TodayWidgetItem({
       accessibilityLabel={`${item.title} 체크`}
       style={({ pressed }) => [
         styles.itemRow,
-        {
-          flex: 1,
-          maxHeight: Math.round(metrics.rowHeight * 1.28),
-          gap: Math.max(5, metrics.rowTitle * 0.55),
-          paddingHorizontal: 2,
-          opacity: pressed ? 0.55 : 1,
-        },
+        isCell
+          ? {
+              width,
+              height,
+              gap: 5,
+              paddingHorizontal: 2,
+              opacity: pressed ? 0.55 : 1,
+            }
+          : {
+              flex: 1,
+              maxHeight: Math.round(metrics.rowHeight * 1.28),
+              gap: Math.max(5, metrics.rowTitle * 0.55),
+              paddingHorizontal: 2,
+              opacity: pressed ? 0.55 : 1,
+            },
       ]}
     >
-      <Text style={{ fontSize: metrics.emoji, width: metrics.emojiBox }}>
+      <Text
+        style={{ fontSize: isCell ? 13 : metrics.emoji, width: isCell ? 20 : metrics.emojiBox }}
+      >
         {item.emoji}
       </Text>
       <Text
@@ -266,14 +313,18 @@ function TodayWidgetItem({
           styles.itemTitle,
           {
             color: item.isCompletedToday ? colors.secondaryLabel : colors.label,
-            fontSize: metrics.rowTitle,
+            fontSize: isCell ? 12 : metrics.rowTitle,
             textDecorationLine: item.isCompletedToday ? 'line-through' : 'none',
           },
         ]}
       >
         {item.title}
       </Text>
-      <CheckCircle completed={item.isCompletedToday} color={item.color} size={metrics.check} />
+      <CheckCircle
+        completed={item.isCompletedToday}
+        color={item.color}
+        size={isCell ? 16 : metrics.check}
+      />
     </Pressable>
   );
 }
@@ -302,6 +353,18 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
       ? (itemsBox.height - metrics.rowGap * (count - 1)) / count
       : metrics.rowHeight;
   const availableWidth = itemsBox.width > 0 ? itemsBox.width : boxWidth - metrics.padding * 2;
+
+  // 대형은 2열 그리드 — 한 칸에 이모지·이름·기간 시각화를 모두 넣는다.
+  const isGrid = size === 'large';
+  const columns = isGrid ? 2 : 1;
+  const rows = Math.max(1, Math.ceil(count / columns));
+  const cellWidth = isGrid ? Math.floor((availableWidth - GRID_COLUMN_GAP) / 2) : undefined;
+  const fallbackHeight = (boxWidth - metrics.padding * 2) * 0.72;
+  const cellHeight = isGrid
+    ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) -
+        metrics.rowGap * (rows - 1)) /
+      rows
+    : undefined;
 
   return (
     <View style={widgetShellStyle(boxWidth, aspect, metrics, colors)}>
@@ -359,21 +422,39 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
         </Text>
       ) : (
         <View
-          style={[styles.list, { gap: metrics.rowGap, flex: 1 }]}
+          style={[
+            styles.list,
+            { flex: 1, rowGap: metrics.rowGap },
+            isGrid
+              ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: GRID_COLUMN_GAP }
+              : { flexDirection: 'column' },
+          ]}
           onLayout={handleItemsLayout}
         >
-          {payload.items.map((item) => (
-            <StatsWidgetItem
-              key={item.id}
-              item={item}
-              metrics={metrics}
-              size={size}
-              period={payload.period}
-              unit={payload.unit}
-              rowHeight={rowHeight}
-              availableWidth={availableWidth}
-            />
-          ))}
+          {payload.items.map((item) =>
+            isGrid && cellWidth !== undefined && cellHeight !== undefined ? (
+              <StatsWidgetCell
+                key={item.id}
+                item={item}
+                metrics={metrics}
+                period={payload.period}
+                unit={payload.unit}
+                width={cellWidth}
+                height={cellHeight}
+              />
+            ) : (
+              <StatsWidgetItem
+                key={item.id}
+                item={item}
+                metrics={metrics}
+                size={size}
+                period={payload.period}
+                unit={payload.unit}
+                rowHeight={rowHeight}
+                availableWidth={availableWidth}
+              />
+            ),
+          )}
         </View>
       )}
 
@@ -513,6 +594,101 @@ function StatsWidgetItem({
           {unit}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * 대형 달성률 위젯의 한 칸 (2열 그리드).
+ * 위: 이모지 + 이름 + 달성 수 / 아래: 기간 시각화(주간 도트 · 월간 칸 · 연간 잔디).
+ */
+function StatsWidgetCell({
+  item,
+  metrics,
+  period,
+  unit,
+  width,
+  height,
+}: {
+  item: WidgetStatsItem;
+  metrics: Metrics;
+  period: WidgetStatsPayload['period'];
+  unit: '회' | '일';
+  width: number;
+  height: number;
+}) {
+  const { colors } = useTheme();
+  const paddingH = Math.max(4, metrics.padding * 0.35);
+  const paddingV = Math.max(2, metrics.rowGap * 0.5);
+  const innerWidth = Math.max(20, width - paddingH * 2);
+  const topRow = 15;
+  const vizHeight = Math.max(6, height - paddingV * 2 - topRow - 3);
+
+  // 주간 도트는 칸 폭과 높이 중 작은 쪽에 맞춘다.
+  const weekDot = Math.max(3, Math.min(8, (innerWidth - 1.6 * 6) / 7, vizHeight));
+
+  // 월간 칸도 7열 · 6줄이 칸 안에 정확히 들어가게 계산한다.
+  const monthGap = Math.max(0.4, Math.min(1.2, innerWidth * 0.012));
+  const monthCell = Math.max(
+    2.5,
+    Math.min(10, (innerWidth - monthGap * 6) / 7, (vizHeight - monthGap * 5) / 6),
+  );
+
+  return (
+    <View
+      style={{
+        width,
+        height,
+        paddingHorizontal: paddingH,
+        paddingVertical: paddingV,
+        gap: 3,
+        justifyContent: 'flex-start',
+      }}
+    >
+      <View style={styles.cellTop}>
+        <Text style={{ fontSize: 12, width: 16 }}>{item.emoji}</Text>
+        <Text
+          numberOfLines={1}
+          style={[styles.itemTitle, { flex: 1, color: colors.label, fontSize: 11.5 }]}
+        >
+          {item.title}
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.cellCount,
+            {
+              color: item.isGoalReached ? item.color : colors.secondaryLabel,
+              fontSize: 9.5,
+            },
+          ]}
+        >
+          {item.count}/{item.denominator}
+          {unit}
+        </Text>
+      </View>
+
+      <View style={styles.cellViz}>
+        {period === 'week' && item.completedDays ? (
+          <WeekDots item={item} dot={weekDot} />
+        ) : null}
+        {period === 'month' && item.monthCells ? (
+          <MiniMonth
+            cells={item.monthCells}
+            color={item.color}
+            cell={monthCell}
+            cellGap={monthGap}
+          />
+        ) : null}
+        {period === 'year' && item.yearWeeks ? (
+          <MiniGrass
+            weeks={item.yearWeeks}
+            color={item.color}
+            width={innerWidth}
+            maxHeight={vizHeight}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -686,6 +862,20 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
+  },
+  cellTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  cellCount: {
+    fontWeight: '800',
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+  },
+  cellViz: {
+    flex: 1,
+    justifyContent: 'flex-start',
   },
   dots: {
     flexDirection: 'row',

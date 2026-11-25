@@ -1,8 +1,15 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { FAB_SIZE, SCREEN_PADDING, TAB_BAR_GAP, TAB_BAR_HEIGHT, useTheme } from '../theme';
+import {
+  FAB_SIZE,
+  SCREEN_PADDING,
+  TAB_BAR_HEIGHT,
+  fabBottom,
+  tabBarBottom,
+  useTheme,
+} from '../theme';
 
-export type TabKey = 'today' | 'stats' | 'widget';
+export type TabKey = 'today' | 'stats' | 'widget' | 'settings';
 
 interface TabBarProps {
   active: TabKey;
@@ -15,23 +22,21 @@ const ITEMS: ReadonlyArray<{ key: TabKey; label: string }> = [
   { key: 'today', label: '오늘' },
   { key: 'stats', label: '달성률' },
   { key: 'widget', label: '위젯' },
+  { key: 'settings', label: '설정' },
 ];
 
 /**
- * 화면 아래 왼쪽에 떠 있는 알약 탭바.
+ * 화면 아래에 떠 있는 알약 탭바 — 오늘 | 달성률 | 위젯 | 설정.
  * 흰(다크: 짙은 회색) 알약 하나에 텍스트만 — 고른 항목만 검게 채운다.
+ * + 버튼은 이 탭바에 붙이지 않고 바로 위(오른쪽 아래)에 따로 띄운다.
  */
 export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
   const { colors, isDark } = useTheme();
-  const bottom = Math.max(bottomInset, 10) + TAB_BAR_GAP;
 
   return (
     <View
       pointerEvents="box-none"
-      style={[
-        styles.wrap,
-        { bottom, left: SCREEN_PADDING, right: SCREEN_PADDING + FAB_SIZE + 10 },
-      ]}
+      style={[styles.wrap, { bottom: tabBarBottom(bottomInset) }]}
     >
       <View
         style={[
@@ -80,10 +85,9 @@ interface AddFabProps {
   onPress: () => void;
 }
 
-/** 오른쪽 아래 동그란 + 버튼 — 루틴 추가 */
+/** 오른쪽 아래 동그란 + 버튼 — 탭바 바로 위에 떠 있는다 (루틴 추가) */
 export function AddFab({ bottomInset, onPress }: AddFabProps) {
   const { colors } = useTheme();
-  const bottom = Math.max(bottomInset, 10) + TAB_BAR_GAP;
 
   return (
     <Pressable
@@ -93,7 +97,7 @@ export function AddFab({ bottomInset, onPress }: AddFabProps) {
       style={({ pressed }) => [
         styles.fab,
         {
-          bottom,
+          bottom: fabBottom(bottomInset),
           backgroundColor: colors.tint,
           shadowColor: colors.tint,
           transform: [{ scale: pressed ? 0.94 : 1 }],
@@ -111,6 +115,8 @@ export function AddFab({ bottomInset, onPress }: AddFabProps) {
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
+    left: SCREEN_PADDING,
+    right: SCREEN_PADDING,
     height: TAB_BAR_HEIGHT,
   },
   pill: {

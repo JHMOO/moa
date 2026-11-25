@@ -17,7 +17,7 @@ import { buildWidgetSnapshot, writeWidgetSnapshot } from './src/storage/widgetSn
 import { TAB_BAR_GAP, TAB_BAR_HEIGHT, useTheme } from './src/theme';
 
 /**
- * 매일 루틴 체크 앱 — 1단계 (토스 스타일 맑은 글래스 디자인)
+ * 매일 루틴 체크 앱 — 1단계 (Apple HIG 리퀴드 글래스 디자인)
  *
  * 화면은 세 개다.
  *  - 오늘: 오늘의 루틴을 체크 (햅틱 + 스프링 애니메이션)

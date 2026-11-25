@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "매일 루틴",
+    "name": "모아",
     "slug": "daily-routine-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -19,7 +19,6 @@
       "adaptiveIcon": {
         "backgroundColor": "#FAF9F6",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false

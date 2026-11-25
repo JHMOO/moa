@@ -26,11 +26,11 @@ import { ThemeProvider, floatingBottomPadding, useTheme } from './src/theme';
  *  - 오늘: 오늘의 루틴을 체크 (헤어라인 목록 + 동그란 체크)
  *  - 달성률: 주간 표 / 월간 타일 / 연간 도트 매트릭스
  *  - 위젯: 홈 화면 위젯 미리보기 + 위젯 설정
- *  - 설정: 앱 포인트 색상 · 테마(시스템/라이트/다크) · 햅틱
+ *  - 설정: 테마(시스템/라이트/다크) · 햅틱
  *
  * 아래에는 폭을 다 쓰는 알약 탭바가 떠 있고, 동그란 + 버튼은 그 바로 위(오른쪽 아래)에 뜬다.
  * 상태·저장은 useRoutineStore, 위젯 설정은 useWidgetSettings,
- * 앱 설정(색·테마)은 useAppSettings가 맡고 ThemeProvider가 모든 화면에 내려 준다.
+ * 앱 설정(테마)은 useAppSettings가 맡고 ThemeProvider가 모든 화면에 내려 준다.
  * 2단계 위젯이 읽을 JSON은 src/storage/widgetSnapshot.ts 가 만든다.
  *
  * 루틴 시트는 열릴 때마다 `sheetSession`을 올려 **새로 마운트**한다.
@@ -44,14 +44,11 @@ export default function App() {
   );
 }
 
-/** 설정(테마·포인트 색)을 읽어 앱 전체에 입힌다 */
+/** 설정(테마)을 읽어 앱 전체에 입힌다 — 포인트 컬러는 아이콘의 파랑으로 고정 */
 function AppRoot() {
   const appSettings = useAppSettings();
   return (
-    <ThemeProvider
-      mode={appSettings.settings.themeMode}
-      accent={appSettings.settings.accent}
-    >
+    <ThemeProvider mode={appSettings.settings.themeMode}>
       <RoutineApp appSettings={appSettings} />
     </ThemeProvider>
   );
@@ -90,7 +87,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     if (!store.state || !widget.isReady) return;
     const persisted = store.state;
     const timer = setTimeout(() => {
-      // 앱의 테마·포인트 색도 함께 실어 안드로이드 위젯이 같은 색으로 그려지게 한다.
+      // 앱의 테마·포인트 컬러도 함께 실어 안드로이드 위젯이 같은 색으로 그려지게 한다.
       const snapshot = buildWidgetSnapshot(persisted, widget.settings, new Date(), {
         theme: isDark ? 'dark' : 'light',
         accentColor: colors.tint,

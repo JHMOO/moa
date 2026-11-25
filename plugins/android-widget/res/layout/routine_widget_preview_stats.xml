@@ -75,7 +75,7 @@
             android:layout_width="0dp"
             android:layout_height="4dp"
             android:layout_weight="64"
-            android:background="#E3A008" />
+            android:background="#2C7FF9" />
 
         <View
             android:layout_width="0dp"

@@ -2,12 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { withAlpha } from './constants/emojiPalette';
-import {
-  DEFAULT_APP_SETTINGS,
-  accentColor,
-  type AccentKey,
-  type ThemeMode,
-} from './storage/appSettings';
+import { DEFAULT_APP_SETTINGS, POINT_COLOR, type ThemeMode } from './storage/appSettings';
 
 /**
  * 미니멀 팔레트 — 따뜻한 오프화이트 / 딥 다크.
@@ -15,11 +10,12 @@ import {
  * 유리 카드·블러·그라디언트·그림자를 모두 걷어내고,
  *  - 바탕: 라이트 `#FAF9F6` / 다크 `#111111`
  *  - 항목 구분: 1px 헤어라인(`separator`)
- *  - 강조: 루틴 이모지의 포인트 컬러 + 사용자가 고른 앱 포인트 색(`tint`)
+ *  - 강조: 루틴 이모지의 포인트 컬러 + 앱 포인트 컬러(`tint`)
  * 만 남긴다. 화면 코드는 항상 `useTheme()`의 colors만 쓴다.
  *
- * 테마(시스템·라이트·다크)와 포인트 색은 설정 탭에서 고르고,
- * `ThemeProvider`가 그 값을 모든 화면에 내려 준다.
+ * 테마(시스템·라이트·다크)는 설정 탭에서 고르고, 포인트 컬러는
+ * 아이콘의 파랑(`POINT_COLOR`)으로 고정이다. `ThemeProvider`가 테마를
+ * 모든 화면에 내려 준다.
  */
 export interface ThemeColors {
   /** 화면 바탕 */
@@ -41,7 +37,7 @@ export interface ThemeColors {
   /** 동그라미·입력 테두리 */
   hairline: string;
 
-  /** 앱 포인트 색 (플로팅 + 버튼·스위치·오늘 점) */
+  /** 앱 포인트 컬러 (플로팅 + 버튼·스위치·오늘 점) — 아이콘의 파랑 */
   tint: string;
   /** 포인트 색의 연한 배경 */
   tintSoft: string;
@@ -103,49 +99,44 @@ const darkBase: BasePalette = {
   widgetBorder: '#2B2B2B',
 };
 
-/** 포인트 색을 입힌 팔레트 하나 */
-function buildColors(accent: AccentKey, isDark: boolean): ThemeColors {
+/** 앱 포인트 컬러(아이콘의 파랑)를 입힌 팔레트 하나 */
+function buildColors(isDark: boolean): ThemeColors {
   const base = isDark ? darkBase : lightBase;
-  const swatch = accentColor(accent);
-  const tint = isDark ? swatch.dark : swatch.light;
+  const tint = isDark ? POINT_COLOR.dark : POINT_COLOR.light;
   return {
     ...base,
     tint,
     tintSoft: withAlpha(tint, isDark ? 0.18 : 0.14),
-    onTint: isDark ? swatch.onDark : swatch.onLight,
+    onTint: isDark ? POINT_COLOR.onDark : POINT_COLOR.onLight,
   };
 }
 
 interface ThemePrefs {
   mode: ThemeMode;
-  accent: AccentKey;
 }
 
 const ThemeContext = createContext<ThemePrefs>({
   mode: DEFAULT_APP_SETTINGS.themeMode,
-  accent: DEFAULT_APP_SETTINGS.accent,
 });
 
-/** 설정 탭에서 고른 테마·포인트 색을 앱 전체에 내려 준다 */
+/** 설정 탭에서 고른 테마를 앱 전체에 내려 준다 (포인트 컬러는 고정) */
 export function ThemeProvider({
   mode,
-  accent,
   children,
 }: {
   mode: ThemeMode;
-  accent: AccentKey;
   children: ReactNode;
 }) {
-  const value = useMemo<ThemePrefs>(() => ({ mode, accent }), [mode, accent]);
+  const value = useMemo<ThemePrefs>(() => ({ mode }), [mode]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 /** 화면·컴포넌트에서 쓰는 색과 지금 다크인지 */
 export function useTheme(): { colors: ThemeColors; isDark: boolean } {
-  const { mode, accent } = useContext(ThemeContext);
+  const { mode } = useContext(ThemeContext);
   const scheme = useColorScheme();
   const isDark = mode === 'system' ? scheme === 'dark' : mode === 'dark';
-  const colors = useMemo(() => buildColors(accent, isDark), [accent, isDark]);
+  const colors = useMemo(() => buildColors(isDark), [isDark]);
   return { colors, isDark };
 }
 

@@ -1,6 +1,6 @@
-# 매일 루틴 (Daily Routine)
+# 모아 (Daily Routine)
 
-매일 지키고 싶은 일을 체크하는 **미니멀 리스트** 루틴 앱입니다.
+매일 지키고 싶은 일을 체크하는 **미니멀 리스트** 루틴 앱입니다. 앱 이름은 **모아**, 아이콘은 파란 점 14개가 계단처럼 올라가는 모양입니다.
 **Expo(React Native) + TypeScript** 로 만들어서, Windows PC에서 `npx expo start` 를 켜고
 아이폰 **Expo Go** 앱으로 QR만 찍으면 네이티브 빌드 없이 바로 실행됩니다.
 
@@ -9,10 +9,10 @@
 | **오늘** | 오늘의 루틴을 행 전체 터치로 체크. 이모지 + 이름 한 줄 + 오른쪽 동그란 체크 |
 | **달성률** | `주간 / 월간 / 연간` 전환. 루틴별 달성률 % + 월간은 **2열 정사각 타일**, 연간은 **이모지 포인트 컬러 잔디** |
 | **위젯** | iOS 홈 화면 위젯 **미리보기 2종**(오늘 체크 · 달성률)을 **소 1:1 / 중 2:1 / 대 2:2** 규격 그대로 + 위젯 설정 |
-| **설정** | **앱 포인트 색상**(동그란 스와치 12색) · **테마**(시스템/라이트/다크) · 햅틱 · 버전 |
+| **설정** | **테마**(시스템/라이트/다크) · 햅틱 · 버전 |
 
 > 디자인: 따뜻한 오프화이트(`#FAF9F6`, 다크 `#111111`) 바탕에 **1px 헤어라인과 동그란 체크**만 남긴 리스트입니다.
-> 강조색은 사용자가 설정에서 고른 **앱 포인트 색**(기본 앰버) 하나로 통일되고, 라이트/다크 팔레트는 `src/theme.tsx` 에 있습니다.
+> 강조색은 아이콘의 파랑(**#2C7FF9**, 다크는 `#4C93FF`)으로 고정된 앱 포인트 컬러 하나로 통일되고, 라이트/다크 팔레트는 `src/theme.tsx` 에 있습니다.
 > 아래쪽에는 폭을 다 쓰는 알약 탭바가, 그 **바로 위 오른쪽**에는 동그란 `+` 버튼이 떠 있습니다.
 
 ---
@@ -115,12 +115,10 @@ npx expo start
 위젯의 루틴을 누르면 앱을 열지 않아도 바로 체크/해제됩니다. 자세한 구조와 빌드 방법은 **[10장](#10-안드로이드-홈-화면-위젯--apk-빌드)**.
 
 ### 설정
-- **앱 포인트 색상**: 동그란 스와치 12색(블랙·그레이·브라운·레드·오렌지·앰버·그린·틸·블루·인디고·퍼플·핑크)
-  - 고른 색이 `+` FAB, 스위치 on 색, 오늘 표시 점, 선택 강조 등 **테마의 포인트 색을 쓰는 모든 곳**에 즉시 반영
-  - 라이트/다크에 맞는 두 가지 톤을 따로 두고, 색 위에 얹는 글자색(`onTint`)도 대비에 맞춰 바뀝니다
+- **앱 포인트 컬러**: 아이콘의 진한 파랑(`#2C7FF9`, 다크 `#4C93FF`)으로 **고정** — `+` FAB, 스위치 on 색, 오늘 표시 점, 선택 강조 등 테마의 포인트 컬러를 쓰는 모든 곳에 같은 색이 쓰입니다. 설정에서 고르지 않습니다(`src/storage/appSettings.ts` 의 `POINT_COLOR`).
 - **테마**: `시스템 | 라이트 | 다크` 3개 버튼 — 시스템은 `useColorScheme()` 을 따르고, 고르는 즉시 화면 색이 바뀝니다
 - **햅틱 진동**: 체크할 때 가볍게 울릴지 선택
-- 색·테마·햅틱은 `AsyncStorage`(`daily-routine-app:app-settings`)에 저장돼 앱을 다시 켜도 유지됩니다 (`src/storage/appSettings.ts`)
+- 테마·햅틱은 `AsyncStorage`(`daily-routine-app:app-settings`)에 저장돼 앱을 다시 켜도 유지됩니다 (`src/storage/appSettings.ts`)
 
 ### 데이터
 - `@react-native-async-storage/async-storage` 로 기기 안에 로컬 저장 (서버·로그인 없음)
@@ -128,7 +126,7 @@ npx expo start
 
 ---
 
-## 3. 디자인: 미니멀 리스트 + 포인트 색 · 테마
+## 3. 디자인: 미니멀 리스트 + 포인트 컬러 · 테마
 
 카드·블러·그라디언트·그림자를 모두 걷어내고 **바탕색 + 1px 헤어라인 + 동그란 체크**만 남겼습니다.
 
@@ -138,12 +136,12 @@ npx expo start
 | 면 | 화면 위에 뜨는 탭바·모달 `surface`, 입력·칩 `fill` 두 단계만 |
 | 구분 | 행 사이 `separator` 헤어라인, 동그라미 테두리 `hairline` |
 | 글자 | `label` · `secondaryLabel` · `tertiaryLabel` 3단계 |
-| 포인트 | 설정에서 고른 **앱 포인트 색** 하나(`tint`) — `+` 버튼, 스위치 on, 오늘 점, 선택 강조 |
+| 포인트 | 아이콘의 파랑으로 고정된 **앱 포인트 컬러** 하나(`tint`, 라이트 `#2C7FF9` / 다크 `#4C93FF`) — `+` 버튼, 스위치 on, 오늘 점, 선택 강조 |
 | 루틴 색 | 이모지에 매핑된 색(목록에 없으면 이모지 코드포인트 해시) — 체크 원·잔디·위젯 막대 |
 
 - 팔레트는 `src/theme.tsx` 한 곳. 화면 코드는 항상 `useTheme().colors` 만 씁니다.
-- `ThemeProvider` 가 설정값(테마·포인트 색)을 모든 화면에 내려 주므로, 설정에서 바꾸면 **재시작 없이** 즉시 반영됩니다.
-- 라이트/다크는 같은 구조에 색만 다르고, 포인트 색은 다크에서 한 단계 밝은 톤을 씁니다(색 위에 얹는 `onTint` 도 함께).
+- `ThemeProvider` 가 설정값(테마)을 모든 화면에 내려 주므로, 설정에서 바꾸면 **재시작 없이** 즉시 반영됩니다.
+- 라이트/다크는 같은 구조에 색만 다르고, 포인트 컬러는 다크에서 한 단계 밝은 톤을 씁니다(색 위에 얹는 `onTint` 도 함께).
 - 플로팅 탭바는 폭을 다 쓰고, `+` 버튼은 `fabBottom()` 으로 **탭바 바로 위**에 띄웁니다.
   목록 아래 여백도 `floatingBottomPadding()` 으로 잡아 탭바·`+` 버튼이 행을 가리지 않습니다.
 
@@ -158,7 +156,7 @@ src/
   models/types.ts              Routine, CompletionLog, PersistedState (2단계 위젯과 공유할 모델)
   constants/routines.ts        자주 쓰는 이모지 40종, 주간 목표 선택지, 샘플 루틴 3개, id 생성
   constants/emojiPalette.ts    이모지 → 포인트 컬러 매핑 + 기본 팔레트 (목록에 없으면 이모지 해시)
-  theme.tsx                    라이트/다크 팔레트 + 앱 포인트 색, ThemeProvider·useTheme(),
+  theme.tsx                    라이트/다크 팔레트 + 앱 포인트 컬러, ThemeProvider·useTheme(),
                                탭바/FAB 아래 좌표(tabBarBottom·fabBottom·floatingBottomPadding)
   utils/date.ts                YYYY-MM-DD 변환, 월요일 시작 주차, 한국어 날짜 포맷
   utils/week.ts                완료 키, 요일별 도트, 이번 주 n/목표, 연속 달성
@@ -166,7 +164,7 @@ src/
   utils/emoji.ts               루틴 이름 → 이모지 자동 추천 (키워드 점수)
   utils/emojiText.ts           키보드로 들어온 글자에서 마지막 이모지 1개(ZWJ·피부색·국기·키캡) 추출
   storage/routineStorage.ts    AsyncStorage 읽기/쓰기, 스키마 버전, 샘플 시드
-  storage/appSettings.ts       앱 설정(포인트 색 12종·테마·햅틱) + 저장
+  storage/appSettings.ts       앱 설정(테마·햅틱) + 고정 포인트 컬러(POINT_COLOR) + 저장
   storage/widgetSettings.ts    위젯 설정(규격 소/중/대·기간·표시 루틴·완료 표시) 저장 + 예전 설정 마이그레이션
   storage/widgetSnapshot.ts    위젯 스냅샷 JSON v3.1 빌더 (미리보기·iOS WidgetKit·안드로이드 위젯 공용)
   storage/androidWidget.ts     안드로이드 위젯과 파일로 주고받기 (snapshot.json 쓰기 / pending.json 읽기)
@@ -174,7 +172,7 @@ src/
   hooks/useAppSettings.ts      앱 설정 상태 + 저장
   hooks/useWidgetSettings.ts   위젯 설정 상태 + 저장
   hooks/useTodayKey.ts         오늘 날짜 키 (자정 넘김 자동 반영)
-  components/PrimaryButton.tsx 기본 버튼(포인트 색 면)
+  components/PrimaryButton.tsx 기본 버튼(포인트 컬러 면)
   components/SegmentedControl.tsx  세그먼트 (달성률 기간, 위젯 크기·기간)
   components/TabBar.tsx        오늘/달성률/위젯/설정 알약 탭바 + 그 위의 동그란 + 버튼
   components/RoutineRow.tsx    오늘 화면의 루틴 한 줄
@@ -186,7 +184,7 @@ src/
   screens/TodayScreen.tsx      오늘 화면
   screens/StatsScreen.tsx      달성률 화면
   screens/WidgetScreen.tsx     위젯 설정 화면
-  screens/SettingsScreen.tsx   설정 화면 (포인트 색·테마·햅틱·버전)
+  screens/SettingsScreen.tsx   설정 화면 (테마·햅틱·버전)
 plugins/
   withAndroidWidgets.js        Expo Config Plugin: prebuild 때 안드로이드 위젯 코드·리소스·리시버를 넣는다
   android-widget/kotlin/       위젯 Kotlin 소스 (Provider 2개 · RemoteViews 렌더 · 파일 저장소 · 새로고침 모듈)
@@ -478,7 +476,7 @@ AsyncStorage 를 읽을 수 없어서, 앱이 이미 만들어 두는 위젯 스
 - **표시 개수**: 고정 상수로 자르지 않고 `(가용 높이 − 헤더·여백) ÷ 줄 높이` 만큼 꽉 채웁니다
   (오늘 체크는 최대 16개, 달성률은 최대 12개 — 스냅샷의 `allItems` 안에서)
 - **글자·여백·체크 크기**: 위젯 폭 비율(0.72~1.55배)로 함께 커지고 작아져 앱 미리보기와 같은 비례
-- **색**: 스냅샷에 실린 `theme`·`accentColor` 로 배경·글자·진행 막대를 앱 설정(라이트/다크·포인트 색)과 일치
+- **색**: 스냅샷에 실린 `theme`·`accentColor` 로 배경·글자·진행 막대를 앱(라이트/다크·포인트 컬러)과 일치
 
 **① 오늘 루틴 체크** (기본 2×2, 자유 리사이즈)
 - 머리: `오늘의 루틴` · `11월 25일 수요일` · `3/13` 알약 — 앱 미리보기와 같은 구성
@@ -544,7 +542,7 @@ npx eas-cli@latest build --platform android --profile preview
    - 에뮬레이터 창에 받은 `.apk` 파일을 **끌어다 놓기** (드래그 & 드롭)
    - 또는 터미널: `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe install -r 다운로드\매일-루틴.apk`
 3. 앱을 열어 루틴 몇 개를 체크하고 **홈 화면으로 나갑니다** (스냅샷이 파일로 저장됩니다)
-4. 홈 화면 **빈 곳을 길게 누르기** → **위젯** → 목록에서 **매일 루틴** →
+4. 홈 화면 **빈 곳을 길게 누르기** → **위젯** → 목록에서 **모아** →
    **오늘 루틴 체크** / **루틴 달성률** 을 길게 눌러 홈 화면으로 드래그 → 놓기
    (에뮬레이터 기본 런처에서 위젯 목록이 안 보이면 하단의 `위젯` 버튼 → 앱 목록에서 선택)
 5. 위젯을 길게 눌러 **모서리를 끌면 크기가 바뀌고**, 표시 개수·2열 배치가 자동으로 맞춰집니다

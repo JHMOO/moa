@@ -64,20 +64,27 @@ export const DEFAULT_POINT_COLORS = [
   '#A2845E',
 ] as const;
 
-/** 루틴 id 해시 — 같은 루틴은 언제나 같은 기본 팔레트 색을 받는다. */
-function hashId(id: string): number {
+/** 문자열 → 안정적인 해시 (같은 문자열은 언제나 같은 값) */
+function hashId(value: string): number {
   let hash = 0;
-  for (let index = 0; index < id.length; index += 1) {
-    hash = (hash * 31 + id.charCodeAt(index)) % 100_000;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) % 100_000;
   }
   return hash;
 }
 
-/** 루틴 하나의 포인트 컬러 */
+/**
+ * 루틴 하나의 포인트 컬러.
+ *
+ * 목록에 없는 이모지(아이폰 키보드로 직접 넣은 어떤 이모지든)는
+ * 이모지 코드포인트 해시로 기본 팔레트에서 하나를 고른다 — 같은 이모지는
+ * 언제나 같은 색을 받고, 이모지가 비어 있을 때만 루틴 id를 쓴다.
+ */
 export function routinePointColor(routine: Pick<Routine, 'id' | 'emoji'>): string {
   const mapped = EMOJI_POINT_COLORS[routine.emoji];
   if (mapped) return mapped;
-  return DEFAULT_POINT_COLORS[hashId(routine.id) % DEFAULT_POINT_COLORS.length];
+  const seed = routine.emoji.trim() || routine.id;
+  return DEFAULT_POINT_COLORS[hashId(seed) % DEFAULT_POINT_COLORS.length];
 }
 
 /** `#0A84FF` + 투명도 → `rgba(10, 132, 255, 0.12)` */

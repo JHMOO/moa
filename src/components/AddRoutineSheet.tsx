@@ -20,6 +20,7 @@ import type { RoutineDraft } from '../hooks/useRoutineStore';
 import type { Routine } from '../models/types';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { suggestEmojis } from '../utils/emoji';
+import { lastEmoji } from '../utils/emojiText';
 import { PrimaryButton } from './PrimaryButton';
 
 interface AddRoutineSheetProps {
@@ -53,6 +54,8 @@ export function AddRoutineSheet({
   const insets = useSafeAreaInsets();
 
   const [emoji, setEmoji] = useState(DEFAULT_EMOJI);
+  /** 이모지 입력칸에 보이는 글자 — 이모지 한 덩어리만 유지된다 */
+  const [emojiInput, setEmojiInput] = useState(DEFAULT_EMOJI);
   const [title, setTitle] = useState('');
   const [weeklyGoal, setWeeklyGoal] = useState<number>(DEFAULT_GOAL);
   /** 사용자가 직접 이모지를 골랐는지 — 고른 뒤에는 자동 추천이 덮어쓰지 않는다. */
@@ -64,10 +67,30 @@ export function AddRoutineSheet({
     if (!visible) return;
     submittingRef.current = false;
     setEmoji(editing?.emoji ?? DEFAULT_EMOJI);
+    setEmojiInput(editing?.emoji ?? DEFAULT_EMOJI);
     setTitle(editing?.title ?? '');
     setWeeklyGoal(editing?.weeklyGoal ?? DEFAULT_GOAL);
     setEmojiPickedByUser(editing !== null);
   }, [visible, editing]);
+
+  // 이모지가 바뀌면(추천·목록 선택·수정 열기) 입력칸도 같은 값으로 맞춘다.
+  useEffect(() => {
+    setEmojiInput(emoji);
+  }, [emoji]);
+
+  // 키보드로 들어온 글자에서 마지막 이모지 한 덩어리만 남긴다.
+  // 한글·영문처럼 이모지가 아닌 글자는 슬롯에 남기지 않는다.
+  useEffect(() => {
+    if (emojiInput === emoji) return;
+    const found = lastEmoji(emojiInput);
+    if (found) {
+      setEmojiPickedByUser(true);
+      setEmoji(found);
+      setEmojiInput(found);
+      return;
+    }
+    setEmojiInput(emoji);
+  }, [emojiInput, emoji]);
 
   const trimmedTitle = title.trim();
   const canSubmit = trimmedTitle.length > 0;
@@ -183,9 +206,17 @@ export function AddRoutineSheet({
           keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}
         >
-          {/* 이름 */}
+          {/* 이름 — 왼쪽 이모지는 키보드로 직접 입력할 수 있는 칸 */}
           <View style={[styles.inputRow, { borderBottomColor: colors.hairline }]}>
-            <Text style={styles.inputEmoji}>{emoji}</Text>
+            <TextInput
+              value={emojiInput}
+              onChangeText={setEmojiInput}
+              selectTextOnFocus
+              maxLength={40}
+              accessibilityLabel="루틴 이모지 직접 입력"
+              accessibilityHint="아이폰 이모지 키보드로 어떤 이모지든 입력할 수 있어요."
+              style={[styles.inputEmoji, { color: colors.label }]}
+            />
             <TextInput
               value={title}
               onChangeText={setTitle}
@@ -208,6 +239,10 @@ export function AddRoutineSheet({
               </Pressable>
             ) : null}
           </View>
+
+          <Text style={[styles.keyboardHint, { color: colors.tertiaryLabel }]}>
+            왼쪽 이모지를 누르면 키보드로 어떤 이모지든 직접 입력할 수 있어요.
+          </Text>
 
           {/* 추천 이모지 */}
           <View style={styles.sectionRow}>
@@ -265,9 +300,9 @@ export function AddRoutineSheet({
             )}
           </View>
 
-          {/* 전체 이모지 */}
+          {/* 자주 쓰는 이모지 */}
           <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
-            전체 이모지
+            자주 쓰는 이모지
           </Text>
           <View style={styles.emojiGrid}>
             {EMOJI_CHOICES.map((choice) => {
@@ -420,7 +455,19 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth * 2,
   },
   inputEmoji: {
-    fontSize: 22,
+    width: 40,
+    height: 44,
+    fontSize: 24,
+    fontWeight: '400',
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+  },
+  keyboardHint: {
+    fontSize: 11,
+    fontWeight: '500',
+    lineHeight: 15,
   },
   input: {
     flex: 1,

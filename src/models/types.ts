@@ -1,0 +1,52 @@
+/**
+ * 앱 전체에서 쓰는 데이터 모델.
+ *
+ * 2단계(WidgetKit + AppIntent)에서는 이 모델을 그대로 Swift 쪽 Codable 구조체로 옮겨
+ * App Group 공유 저장소(JSON)에서 읽고 쓸 수 있도록, 화면 코드와 완전히 분리해 두었다.
+ * 저장 키는 모두 `YYYY-MM-DD`(로컬 시간대) 문자열이다.
+ */
+
+/** 로컬 시간대 기준 날짜 키. 예: `2026-11-25` */
+export type ISODateKey = string;
+
+/** 루틴 한 개 */
+export interface Routine {
+  /** 안정적인 고유 id. 2단계 위젯/AppIntent도 같은 id로 완료를 기록한다. */
+  id: string;
+  /** 화면에 보이는 이름. 예: `영어 스피킹 10분` */
+  title: string;
+  /** 카드에 보이는 이모지. 예: `💧` */
+  emoji: string;
+  /** 주간 목표 횟수 (1~7). 월~일 기준으로 센다. */
+  weeklyGoal: number;
+  /** 만든 시각 (epoch ms) */
+  createdAt: number;
+  /** 목록 정렬 순서 (작을수록 위) */
+  sortOrder: number;
+}
+
+/**
+ * 완료 로그 키: `${YYYY-MM-DD}#${routineId}`
+ * 예: `2026-11-25#rtn_ab12cd`
+ */
+export type CompletionKey = string;
+
+/**
+ * 완료 로그. 키 하나가 "그날 그 루틴을 했다"는 사실 하나이고,
+ * 값은 완료 시각(epoch ms)이다. 하루 한 번만 기록한다.
+ *
+ * 2단계의 AppIntent가 0.1초 안에 끄고 켜야 하므로, 날짜별 배열이 아니라
+ * "한 키 = 한 완료"인 평면(flat) 맵으로 두었다. Swift에서는
+ * `[String: Double]` 하나만 읽고 쓰면 된다.
+ */
+export type CompletionLog = Record<CompletionKey, number>;
+
+/** AsyncStorage에 저장하는 최상위 상태 */
+export interface PersistedState {
+  /** 저장 스키마 버전. 구조를 바꿀 때 마이그레이션 지점으로 쓴다. */
+  version: number;
+  routines: Routine[];
+  completions: CompletionLog;
+  /** 마지막으로 저장한 시각 (epoch ms) */
+  updatedAt: number;
+}

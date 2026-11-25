@@ -220,7 +220,7 @@ export function AddRoutineSheet({
               maxLength={24}
               returnKeyType="done"
               autoCorrect={false}
-              onSubmitEditing={handleSave}
+              onSubmitEditing={() => Keyboard.dismiss()}
               style={[styles.input, { color: colors.label }]}
             />
             {title.length > 0 ? (

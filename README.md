@@ -48,7 +48,7 @@ npx expo start
 | 코드를 고쳤는데 반영이 안 됨 | 터미널에서 `r` (reload) 또는 앱을 흔들어 Reload |
 
 > Expo Go는 **1단계 앱 실행용**입니다. 2단계의 iOS 위젯(WidgetKit)은 Expo Go에서 동작하지 않아
-> development build(EAS Build 또는 `npx expo run:ios`, macOS 필요)가 필요합니다. 아래 6번 참고.
+> development build(EAS Build 또는 `npx expo run:ios`, macOS 필요)가 필요합니다. 아래 6번(EAS Build), 7번 참고.
 
 ---
 
@@ -141,18 +141,74 @@ export type CompletionLog = Record<CompletionKey, number>;
 | `npx tsc --noEmit` | 타입 오류 0건 (`strict: true`) |
 | `npx expo export --platform ios` | iOS 번들 생성 성공 (631 modules) |
 | `npx expo-doctor` | 20/20 검사 통과 |
+| `app.json`·`eas.json` JSON 검증 + `npx expo config` | `expo.extra.eas.projectId` 정상 반영 확인 (EAS 연동 후) |
 | `src/utils/date.ts`·`week.ts` 단위 검증 | 월요일 시작 주차, 월 경계 주(11/30–12/6), 요일 도트, n/목표, 연속 달성, 빈 목록 등 전부 통과 |
 
 아이폰 실기기 화면은 Expo Go로 `npx expo start` 후 확인해 주세요 (이 저장소는 에뮬레이터 없이 작성됨).
 
 ---
 
-## 6. 2단계: iOS 위젯(WidgetKit + AppIntent) 연동 설계
+## 6. EAS Build (클라우드 iOS 빌드) 시작하기
+
+맥 없이 Windows에서도 아이폰에 설치되는 앱(development build)을 만들려면 **EAS Build**를 씁니다.
+필요한 설정은 이미 저장소에 들어 있습니다.
+
+| 파일 | 내용 |
+| --- | --- |
+| `app.json` | `expo.extra.eas.projectId` = `851f832d-234c-46bc-9578-d99a872266b9` (expo.dev 프로젝트와 연결) |
+| `eas.json` | 빌드 프로파일 `development` / `development-simulator` / `preview` / `production` |
+
+### 6.1 프로파일
+
+| 프로파일 | 용도 |
+| --- | --- |
+| `development` | development build(개발 클라이언트)를 실기기에 internal distribution으로 설치. 2단계 위젯 작업은 이 빌드로 진행 |
+| `development-simulator` | iOS 시뮬레이터용 development build (맥이 있을 때만) |
+| `preview` | 실기기 설치용 internal 배포 빌드 (development client 없음) |
+| `production` | 스토어 제출용. 빌드 번호 자동 증가(`autoIncrement`) |
+
+`eas.json`의 `cli.appVersionSource`는 `remote`입니다. 앱 버전·빌드 번호는 expo.dev 프로젝트에서 관리됩니다.
+
+### 6.2 expo.dev에서 GitHub 연동하기
+
+1. https://expo.dev 에 로그인합니다. (계정이 없으면 가입)
+2. **계정에 GitHub 연결** — expo.dev/settings → **Connections → GitHub → Connect** 에서 Expo GitHub App을 설치·승인하고 **Link installation** 으로 연결합니다.
+3. **프로젝트에 저장소 연결** — **Projects → `daily-routine-app` → Project settings → GitHub** 에서
+   **Connect a GitHub repository** → `JHMOO/daily-routine-app` 을 찾아 **Connect** (소스 루트는 `/` 그대로).
+4. 연결 후에는 **Builds** 페이지에서 플랫폼을 골라 빌드를 시작할 수 있고(커맨드라인 없이),
+   PR에 `eas-build-ios:development` 같은 라벨을 붙여 자동 빌드도 돌릴 수 있습니다.
+   `git push` 로 올린 커밋도 프로젝트 화면에서 함께 보입니다.
+
+### 6.3 빌드 실행 (Windows 터미널)
+
+```bash
+# 1) Expo 계정 로그인 (한 번만)
+npx eas-cli@latest login
+
+# 2) development build 만들기 (아이폰 실기기 설치용)
+npx eas-cli@latest build --profile development --platform ios
+```
+
+- iOS 빌드는 **Apple 계정 로그인**을 요구합니다. 처음 실행하면 EAS가 Apple ID 로그인과
+  기기 등록(UDID)을 안내합니다. 무료 Apple ID로도 development 빌드는 가능하지만 프로비저닝
+  프로파일 유효기간이 7일이라 자주 다시 빌드해야 하고, TestFlight·스토어 배포에는
+  유료 Apple Developer Program($99/년)이 필요합니다. (세부 조건은 EAS가 안내하는 내용을 따르세요.)
+- Android는 계정 없이 `--platform android` 로 APK(internal)를 만들 수 있습니다.
+- 빌드가 끝나면 터미널과 expo.dev **Builds** 탭에 설치 링크(QR)가 나옵니다. 아이폰에서 열어 설치하세요.
+- 웹에서 빌드하려면 expo.dev **Builds** 페이지에서 플랫폼과 프로파일을 골라 시작하면 됩니다.
+- PR 라벨 자동 빌드를 쓰려면 해당 프로파일 `eas.json` 에 `ios.image` / `android.image` 를 `"latest"` 로 지정해야 합니다.
+
+> 빌드는 Expo 클라우드에서 실행되므로 PC를 꺼도 됩니다. 무료 플랜은 월 빌드 횟수·동시 빌드 수에
+> 제한이 있으니 필요할 때만 돌리세요.
+
+---
+
+## 7. 2단계: iOS 위젯(WidgetKit + AppIntent) 연동 설계
 
 1단계는 위젯에 바로 붙일 수 있도록 데이터 모델과 주차 계산을 화면에서 분리해 두었습니다.
 2단계에서 할 일은 다음과 같습니다.
 
-### 6.1 App Group 공유 저장소
+### 7.1 App Group 공유 저장소
 
 - bundle id: `com.jhmo.dailyroutine` (app.json에 설정됨), URL scheme: `dailyroutine://`
 - App Group(제안): `group.com.jhmo.dailyroutine`
@@ -184,7 +240,7 @@ export type CompletionLog = Record<CompletionKey, number>;
 }
 ```
 
-### 6.2 단계별 작업
+### 7.2 단계별 작업
 
 1. **development build로 전환** — `npx expo prebuild -p ios` 로 `ios/` 생성
    (Expo Go로는 위젯 확장을 붙일 수 없음. macOS 또는 EAS Build 필요)
@@ -198,7 +254,7 @@ export type CompletionLog = Record<CompletionKey, number>;
    "더 최신 `completedAt`" 기준으로 병합하는 것이 안전합니다.
 6. 위젯에서 앱 열기: `dailyroutine://today` 딥링크 (`scheme` 설정 완료)
 
-### 6.3 참고
+### 7.3 참고
 
 - 위젯 체크는 위젯 프로세스에서 끝나므로 "0.1초 체크"에 알맞습니다. 앱이 꺼져 있어도 동작합니다.
 - 1단계의 `CompletionLog` 키 규칙(`YYYY-MM-DD#routineId`)을 Swift에서 그대로 쓰면
@@ -206,7 +262,7 @@ export type CompletionLog = Record<CompletionKey, number>;
 
 ---
 
-## 7. 다음에 붙이면 좋은 것
+## 8. 다음에 붙이면 좋은 것
 
 - 알림 리마인더 (`expo-notifications`, 시간대별 루틴 알림)
 - 루틴별 통계(월간 달성률, 캘린더 히트맵)

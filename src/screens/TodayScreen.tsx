@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { routinePointColor } from '../constants/emojiPalette';
 import type { CompletionLog, Routine } from '../models/types';
-import { RADIUS, type ThemeColors } from '../theme';
+import { SCREEN_PADDING, useTheme } from '../theme';
 import { formatKoreanDate, fromDateKey, greeting } from '../utils/date';
 import {
   getCurrentStreak,
@@ -12,6 +13,7 @@ import {
   getWeekSummary,
   isCompleted,
 } from '../utils/week';
+import { GlassSurface } from '../components/Glass';
 import { RoutineRow } from '../components/RoutineRow';
 import { TodaySummaryCard } from '../components/TodaySummaryCard';
 
@@ -20,7 +22,8 @@ interface TodayScreenProps {
   completions: CompletionLog;
   /** 오늘의 `YYYY-MM-DD` */
   todayDateKey: string;
-  colors: ThemeColors;
+  /** 플로팅 탭바에 가리지 않도록 주는 아래 여백 */
+  bottomPadding: number;
   onToggle: (routineId: string) => void;
   onAdd: () => void;
   onEdit: (routine: Routine) => void;
@@ -30,11 +33,12 @@ export function TodayScreen({
   routines,
   completions,
   todayDateKey,
-  colors,
+  bottomPadding,
   onToggle,
   onAdd,
   onEdit,
 }: TodayScreenProps) {
+  const { colors } = useTheme();
   const today = useMemo(() => fromDateKey(todayDateKey), [todayDateKey]);
   const days = useMemo(() => getWeekDays(today), [today]);
   const dayProgress = useMemo(
@@ -48,42 +52,63 @@ export function TodayScreen({
 
   return (
     <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
         <Text style={[styles.greeting, { color: colors.secondaryLabel }]}>
-          {greeting()}
+          {greeting()} · {formatKoreanDate(today)}
         </Text>
         <Text style={[styles.title, { color: colors.label }]}>오늘의 루틴</Text>
-        <Text style={[styles.date, { color: colors.secondaryLabel }]}>
-          {formatKoreanDate(today)}
-        </Text>
       </View>
 
-      <TodaySummaryCard
-        dayProgress={dayProgress}
-        weekSummary={weekSummary}
-        colors={colors}
-      />
+      <TodaySummaryCard dayProgress={dayProgress} weekSummary={weekSummary} />
 
-      <Text style={[styles.sectionTitle, { color: colors.secondaryLabel }]}>
-        루틴 {routines.length}개
-      </Text>
+      <View style={styles.sectionRow}>
+        <Text style={[styles.sectionTitle, { color: colors.secondaryLabel }]}>
+          루틴 {routines.length}개
+        </Text>
+        <Pressable
+          onPress={onAdd}
+          accessibilityRole="button"
+          accessibilityLabel="루틴 추가"
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.addChip,
+            {
+              backgroundColor: pressed ? colors.tintSoft : colors.glassFill,
+              borderColor: colors.glassBorder,
+            },
+          ]}
+        >
+          <Text style={[styles.addChipText, { color: colors.tint }]}>＋ 추가</Text>
+        </Pressable>
+      </View>
 
       {routines.length === 0 ? (
-        <View style={[styles.emptyCard, { backgroundColor: colors.card }]}>
+        <GlassSurface contentStyle={styles.emptyCard}>
           <Text style={[styles.emptyTitle, { color: colors.label }]}>
             아직 루틴이 없어요
           </Text>
           <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
             매일 지키고 싶은 일을 하나 추가해 보세요.{'\n'}
-            주간 목표만큼 채우면 이번 주 화면에서 달성으로 표시돼요.
+            주간 목표만큼 채우면 달성률 화면에 색으로 쌓여요.
           </Text>
-        </View>
+          <Pressable
+            onPress={onAdd}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.emptyButton,
+              { backgroundColor: pressed ? colors.tintSoft : colors.glassFill },
+            ]}
+          >
+            <Text style={[styles.emptyButtonText, { color: colors.tint }]}>
+              ＋ 첫 루틴 추가하기
+            </Text>
+          </Pressable>
+        </GlassSurface>
       ) : (
-        <View style={[styles.list, { backgroundColor: colors.card }]}>
+        <GlassSurface contentStyle={styles.list}>
           {routines.map((routine, index) => {
             const progress = getRoutineWeekProgress(routine, completions, days);
             return (
@@ -94,34 +119,18 @@ export function TodayScreen({
                 weekCount={progress.completedCount}
                 weekGoal={progress.goal}
                 streak={getCurrentStreak(completions, routine.id, today)}
-                colors={colors}
+                color={routinePointColor(routine)}
                 isFirst={index === 0}
                 onToggle={() => onToggle(routine.id)}
                 onEdit={() => onEdit(routine)}
               />
             );
           })}
-        </View>
+        </GlassSurface>
       )}
 
-      <Pressable
-        onPress={onAdd}
-        accessibilityRole="button"
-        accessibilityLabel="루틴 추가"
-        style={({ pressed }) => [
-          styles.addButton,
-          {
-            backgroundColor: pressed ? colors.tintSoft : colors.card,
-            borderColor: colors.separator,
-          },
-        ]}
-      >
-        <Text style={[styles.addIcon, { color: colors.tint }]}>＋</Text>
-        <Text style={[styles.addLabel, { color: colors.tint }]}>루틴 추가</Text>
-      </Pressable>
-
       <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
-        루틴을 길게 누르면 이름·이모지·주간 목표를 수정하거나 삭제할 수 있어요.
+        행을 길게 누르면 이름·이모지·주간 목표를 수정할 수 있어요.
       </Text>
     </ScrollView>
   );
@@ -129,74 +138,79 @@ export function TodayScreen({
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    paddingBottom: 28,
-    gap: 14,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: 2,
+    gap: 9,
   },
   header: {
-    gap: 2,
-    marginBottom: 2,
+    gap: 1,
+    paddingHorizontal: 2,
+    paddingTop: 2,
   },
   greeting: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
+    letterSpacing: -0.1,
   },
   title: {
-    fontSize: 32,
-    fontWeight: '700',
-    letterSpacing: -0.8,
+    fontSize: 27,
+    fontWeight: '800',
+    letterSpacing: -1,
   },
-  date: {
-    fontSize: 15,
-    fontWeight: '500',
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 4,
+    marginTop: 2,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginLeft: 4,
-    marginTop: 6,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  addChip: {
+    paddingHorizontal: 10,
+    height: 26,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth * 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   list: {
-    borderRadius: RADIUS.card,
-    overflow: 'hidden',
+    paddingVertical: 2,
   },
   emptyCard: {
-    borderRadius: RADIUS.card,
-    padding: 20,
+    padding: 16,
     gap: 6,
   },
   emptyTitle: {
-    fontSize: 17,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
   },
   emptyBody: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '500',
-    lineHeight: 19,
+    lineHeight: 18,
   },
-  addButton: {
-    flexDirection: 'row',
+  emptyButton: {
+    marginTop: 6,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 52,
-    borderRadius: RADIUS.card,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  addIcon: {
-    fontSize: 20,
-    fontWeight: '600',
-  },
-  addLabel: {
-    fontSize: 16,
-    fontWeight: '600',
+  emptyButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   hint: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '500',
     textAlign: 'center',
-    lineHeight: 17,
-    marginTop: 2,
+    marginTop: 1,
   },
 });

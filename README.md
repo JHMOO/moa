@@ -1,13 +1,17 @@
-# 매일 루틴 (Daily Routine) — 1단계
+# 매일 루틴 (Daily Routine)
 
-매일 지키고 싶은 일을 체크하는 iOS 스타일 루틴 앱입니다.
+매일 지키고 싶은 일을 체크하는 **Apple Liquid Glass(iOS 26 스타일)** 루틴 앱입니다.
 **Expo(React Native) + TypeScript** 로 만들어서, Windows PC에서 `npx expo start` 를 켜고
 아이폰 **Expo Go** 앱으로 QR만 찍으면 네이티브 빌드 없이 바로 실행됩니다.
 
-| 화면 | 내용 |
+| 탭 | 내용 |
 | --- | --- |
 | **오늘** | 오늘의 루틴을 큰 터치 영역으로 체크. 완료 시 햅틱 + 스프링 애니메이션, 진행률 카드 |
-| **이번 주** | 월~일 기준 루틴별 `3 / 7회` 달성 횟수, 요일별 완료 도트, 주간 합계 |
+| **달성률** | `주간 / 월간 / 연간` 전환. 루틴별 달성률 % + 월간·연간은 **이모지 포인트 컬러 사각박스(잔디)** |
+| **위젯** | iOS 홈 화면 위젯 **미리보기 2종**(오늘 체크 · 주간 달성 횟수) + 위젯 설정 |
+
+> 디자인: 반투명 유리 카드, 빛나는 1px 반사 테두리, 떠 있는 유리 필 탭바.
+> 라이트/다크 모드 모두에서 유리가 비치는 배경 그라디언트 + 광원(오브)을 함께 구성했습니다.
 
 ---
 
@@ -21,14 +25,17 @@
 ### 순서
 
 ```bash
-# 1) 저장소 복제
+# 1) 저장소 복제 (이미 받았다면 생략)
 git clone https://github.com/JHMOO/daily-routine-app.git
 cd daily-routine-app
 
-# 2) 패키지 설치 (최초 1회, 3~5분)
+# 2) 최신 코드로 갱신
+git pull origin main
+
+# 3) 패키지 설치 (새로 추가된 expo-blur · expo-linear-gradient 포함, 최초 1회 또는 package.json 변경 시)
 npm install
 
-# 3) 개발 서버 실행
+# 4) 개발 서버 실행
 npx expo start
 ```
 
@@ -38,77 +45,130 @@ npx expo start
 
 5) 잠시 뒤 앱이 아이폰에서 실행됩니다. (첫 실행 시 샘플 루틴 3개가 자동으로 생깁니다.)
 
+> Expo Go(SDK 58)에는 `expo-blur`, `expo-linear-gradient` 가 이미 들어 있어서
+> **네이티브 빌드 없이** 유리(블러) 효과가 그대로 동작합니다.
+
 ### 잘 안 될 때
 
 | 증상 | 해결 |
 | --- | --- |
-| QR을 찍어도 연결이 안 됨 | PC와 아이폰이 **같은 Wi-Fi**에 있는지 확인 → 안 되면 `npx expo start --tunnel` 로 실행 (인터넷만 있으면 됨, 느릴 수 있음) |
+| QR을 찍어도 연결이 안 됨 | PC와 아이폰이 **같은 Wi-Fi**인지 확인 → 안 되면 `npx expo start --tunnel` (인터넷만 있으면 됨, 느릴 수 있음) |
 | "Unable to connect" / 계속 로딩 | Windows **방화벽에서 Node.js 허용** (사설 네트워크), 또는 위의 `--tunnel` 사용 |
-| Expo Go에서 "SDK 58을 지원하지 않습니다" | App Store에서 **Expo Go 업데이트** (이 프로젝트는 Expo SDK 58) |
+| Expo Go에서 "SDK 58을 지원하지 않습니다" | App Store에서 **Expo Go 업데이트** |
 | 코드를 고쳤는데 반영이 안 됨 | 터미널에서 `r` (reload) 또는 앱을 흔들어 Reload |
+| 유리 효과가 안 보임 | Expo Go를 최신으로 업데이트 (`expo-blur` 가 빠진 구버전이면 반투명 색만 적용됨) |
 
-> Expo Go는 **1단계 앱 실행용**입니다. 2단계의 iOS 위젯(WidgetKit)은 Expo Go에서 동작하지 않아
-> development build(EAS Build 또는 `npx expo run:ios`, macOS 필요)가 필요합니다. 아래 6번(EAS Build), 7번 참고.
+> Expo Go는 **앱 실행용**입니다. 실제 홈 화면 위젯(WidgetKit)은 Expo Go에서 동작하지 않아
+> development build(EAS Build 또는 `npx expo run:ios`, macOS 필요)가 필요합니다. 7번 참고.
 
 ---
 
 ## 2. 기능
 
-**오늘 화면**
+### 오늘
 - 루틴 체크: 행 아무 곳이나 누르면 완료/해제, 완료 시 `expo-haptics` 임팩트 햅틱
 - 이번 주 목표를 채우는 순간 성공 알림 햅틱이 한 번 더 울림
-- 상단 카드: 오늘 `n / m 완료` + 퍼센트 진행바 + 이번 주 누적 횟수
-- 루틴 추가: `＋ 루틴 추가`
-  - 이모지 28종 선택, 이름 입력(최대 24자), 주간 목표 `1~7회`(7 = 매일)
-- 루틴 수정/삭제: 행을 **길게 누르면** 수정 시트 (삭제 시 확인 → 그 루틴의 기록도 함께 삭제)
-- 라이트/다크 모드 자동 대응 (`userInterfaceStyle: automatic`)
+- 상단 카드: 오늘 `n / m 완료` + 퍼센트 + 진행바 + 이번 주 누적·활동일
+- 루틴마다 **이모지 포인트 컬러**가 왼쪽 라인·이모지 배경·체크 원에 쓰여 한눈에 구분됨
+- 루틴 추가: `＋ 추가`. 이름을 길게 눌러 수정/삭제
 
-**이번 주 화면 (월~일)**
-- 루틴별 `3 / 7회` : 이번 주 달성 횟수 / 주간 목표
-- 월~일 요일별 완료 도트 (완료 = 초록 체크, 오늘 = 파란 테두리, 아직 오지 않은 날 = 흐림)
-- 요일 스트립: 오늘 날짜 강조 + 루틴을 하나라도 한 날에 초록 점
-- 주간 요약: 총 달성 / 총 목표, 목표 달성 루틴 수, 활동한 날 수
-- 카드를 누르면 해당 루틴 수정
+### 루틴 추가·수정 시트
+- **이름을 입력하면 어울리는 이모지를 실시간 추천** (한글·영문 키워드)
+  - 예: `물 마시기` → 💧, `스트레칭` → 🧘, `영어 스피킹` → 🗣️, `독서` → 📚, `비타민` → 💊,
+    `러닝` → 🏃, `일기` → ✍️, `설거지` → 🧺, `코딩` → 💻, `금연` → 🚭, `가계부` → 💰 …
+  - 아직 직접 고르지 않았다면 **1순위 추천을 자동 선택**하고, 직접 고른 뒤에는 그 선택을 유지
+    (추천 칩은 계속 보이고, `추천으로 되돌리기` 로 언제든 복귀)
+- 전체 이모지 40종, 주간 목표 `1~7회`(7 = 매일)
+- 맨 아래 **오늘 화면 미리보기**로 저장 후 모습을 미리 확인
+- 시트 하단에 **항상 보이는 큰 `저장` 버튼**
 
-**데이터**
+### 달성률
+- 상단 세그먼트: **주간 | 월간 | 연간** (유리 썸이 미끄러지는 컨트롤)
+- 요약 카드: 기간 달성률 %, 달성/목표, 활동일 수
+- **루틴별 카드**: 달성 횟수(`3 / 7회`) · 달성률 % 배지 · 아래 시각화
+  - **주간**: 월~일 요일별 완료 도트 (오늘 = 파란 테두리)
+  - **월간**: 이번 달 날짜를 사각박스 그리드로 배치, 완료한 날은 **그 루틴 이모지의 포인트 컬러**로 채움
+  - **연간**: 올해 1월 1일~12월 31일을 **52~53주 × 7요일 잔디**로 배치, 완료한 날을 같은 색으로 채움
+- 월간·연간 달성률은 **"지나간 날 수"를 분모**로 계산 (미래는 세지 않음)
+
+### 위젯
+- ① **오늘 루틴 체크 위젯**: 위젯 모양 그대로 미리보기. **미리보기 안의 체크를 직접 눌러 체크/해제 체험** 가능
+  (실제 기록도 함께 바뀝니다)
+- ② **주간 달성 횟수 위젯**: 루틴별 `3 / 7회` + 요일 도트
+- 설정: **위젯에 표시할 루틴 선택**, **최대 표시 개수(3~6개)**, **완료한 항목 표시 여부**
+- 설정은 `AsyncStorage`에 저장되고, 같은 값이 **위젯 스냅샷 JSON**(`widgetSnapshot.ts`)에도 함께 기록됨
+  (2단계 WidgetKit이 그대로 읽습니다. 화면에 마지막 동기화 시각이 표시됩니다)
+
+### 데이터
 - `@react-native-async-storage/async-storage` 로 기기 안에 로컬 저장 (서버·로그인 없음)
-- 자정을 넘기면 앱을 켜 둔 상태에서도 오늘/이번 주가 자동으로 새로 계산됨
+- 자정을 넘기면 앱을 켜 둔 상태에서도 오늘/달성률이 자동으로 새로 계산됨
 
 ---
 
-## 3. 폴더 구조
+## 3. 디자인: Apple Liquid Glass
+
+유리 카드는 **네 겹**을 포개서 만듭니다 (`src/components/Glass.tsx`).
+
+| 겹 | 역할 |
+| --- | --- |
+| `BlurView` (`expo-blur`) | 뒤 배경(그라디언트·광원·다른 카드)을 흐림 |
+| `glassFill` + `glassSheen` | 유리 자체의 반투명 색 + 위에서 아래로 사라지는 광택 |
+| 1px 테두리 + 상단 하이라이트 | 빛을 받는 유리 모서리 (specular highlight) |
+| 아래쪽 그늘 | 유리에 두께감 |
+
+- 배경은 `GlassBackdrop` — 그라디언트 3색 + 은은한 광원(오브) 3개
+- **플로팅 유리 필 탭바**: 화면 위에 떠 있고, 활성 탭은 유리 알약으로 강조
+- **세그먼트 컨트롤**: 유리 트랙 위에서 흰 썸이 스프링으로 미끄러짐
+- 밀도 원칙: 카드 안쪽 여백은 줄이되, **행 사이 1px 구분선 · 항목 경계 테두리 · 이모지 포인트 컬러**로
+  서로 헷갈리지 않게 구분했습니다. (한 화면에 최대한 많은 루틴이 보이도록)
+
+---
+
+## 4. 폴더 구조
 
 ```
-App.tsx                     루트: 탭 전환, 시트 연결, 테마/상태 주입
-index.ts                    expo registerRootComponent
+App.tsx                        루트: 탭 전환, 시트 연결, 위젯 스냅샷 동기화, 테마 주입
+index.ts                       expo registerRootComponent
 src/
-  models/types.ts           Routine, CompletionLog, PersistedState (2단계 위젯과 공유할 모델)
-  constants/routines.ts     이모지 목록, 주간 목표 선택지, 샘플 루틴 3개, id 생성
-  theme.ts                  iOS 라이트/다크 팔레트, useTheme()
-  utils/date.ts             YYYY-MM-DD 변환, 월요일 시작 주차, 한국어 날짜 포맷
-  utils/week.ts             완료 키, 요일별 도트, 이번 주 n/목표, 연속 달성 계산
-  storage/routineStorage.ts AsyncStorage 읽기/쓰기, 스키마 버전, 샘플 시드
-  storage/widgetSnapshot.ts 2단계 위젯용 App Group JSON 스냅샷 빌더
-  hooks/useRoutineStore.ts  상태 + 저장 + 햅틱 (체크/추가/수정/삭제)
-  hooks/useTodayKey.ts      오늘 날짜 키 (자정 넘김 자동 반영)
-  components/               RoutineRow, CheckCircle, ProgressBar, TodaySummaryCard,
-                            WeekStrip, WeekRoutineCard, AddRoutineSheet, TabBar
-  screens/TodayScreen.tsx   오늘 화면
-  screens/WeekScreen.tsx    이번 주 화면
+  models/types.ts              Routine, CompletionLog, PersistedState (2단계 위젯과 공유할 모델)
+  constants/routines.ts        이모지 40종, 주간 목표 선택지, 샘플 루틴 3개, id 생성
+  constants/emojiPalette.ts    이모지 → 포인트 컬러 매핑 + 기본 팔레트
+  theme.ts                     Liquid Glass 라이트/다크 팔레트, useTheme()
+  utils/date.ts                YYYY-MM-DD 변환, 월요일 시작 주차, 한국어 날짜 포맷
+  utils/week.ts                완료 키, 요일별 도트, 이번 주 n/목표, 연속 달성
+  utils/periods.ts             주간·월간·연간 기간 집계, 월 그리드, 연간 잔디
+  utils/emoji.ts               루틴 이름 → 이모지 자동 추천 (키워드 점수)
+  storage/routineStorage.ts    AsyncStorage 읽기/쓰기, 스키마 버전, 샘플 시드
+  storage/widgetSettings.ts    위젯 설정(표시 루틴·최대 개수·완료 표시) 저장
+  storage/widgetSnapshot.ts    위젯 스냅샷 JSON v2 빌더 (미리보기·2단계 위젯 공용)
+  hooks/useRoutineStore.ts     상태 + 저장 + 햅틱 (체크/추가/수정/삭제)
+  hooks/useWidgetSettings.ts   위젯 설정 상태 + 저장
+  hooks/useTodayKey.ts         오늘 날짜 키 (자정 넘김 자동 반영)
+  components/Glass.tsx         유리 표면(GlassSurface) + 배경(GlassBackdrop)
+  components/SegmentedControl.tsx  유리 세그먼트 (주간/월간/연간, 개수 선택)
+  components/TabBar.tsx        플로팅 유리 필 탭바 (오늘/달성률/위젯)
+  components/RoutineRow.tsx    오늘 화면의 루틴 한 줄
+  components/StatRoutineRow.tsx 달성률 화면의 루틴 카드 (주/월/연 시각화)
+  components/WidgetPreview.tsx  위젯 미리보기 2종
+  components/AddRoutineSheet.tsx 루틴 추가/수정 시트 (이모지 추천 + 하단 고정 저장)
+  components/CheckCircle.tsx · ProgressBar.tsx · TodaySummaryCard.tsx
+  screens/TodayScreen.tsx      오늘 화면
+  screens/StatsScreen.tsx      달성률 화면
+  screens/WidgetScreen.tsx     위젯 설정 화면
 ```
 
 ---
 
-## 4. 데이터 모델
+## 5. 데이터 모델
 
 모든 날짜 키는 **기기 로컬 시간대의 `YYYY-MM-DD`** 입니다 (UTC를 쓰면 한국 시간 새벽에 하루가 밀립니다).
 
 ```ts
 export interface Routine {
-  id: string;        // 안정적인 고유 id (2단계 위젯/AppIntent도 같은 id 사용)
-  title: string;     // "영어 스피킹 10분"
-  emoji: string;     // "🗣️"
-  weeklyGoal: number;   // 1~7 (월~일 기준 목표 횟수)
+  id: string;            // 안정적인 고유 id (2단계 위젯/AppIntent도 같은 id 사용)
+  title: string;         // "영어 스피킹 10분"
+  emoji: string;         // "🗣️"
+  weeklyGoal: number;    // 1~7 (월~일 기준 목표 횟수)
   createdAt: number;
   sortOrder: number;
 }
@@ -122,64 +182,69 @@ export type CompletionLog = Record<CompletionKey, number>;
 앱 인텐트(AppIntent)가 위젯에서 체크를 누를 때 키 하나만 쓰면 되고, Swift에서는
 `[String: Double]` 하나만 읽고 쓰면 됩니다.
 
-주간 계산은 `src/utils/week.ts` 한 곳에 모여 있습니다.
+주간 계산은 `src/utils/week.ts`, 월간·연간은 `src/utils/periods.ts` 에 모여 있습니다.
 
 - `getWeekDays(reference)` — 그 주의 월~일 7일 (오늘/미래 여부 포함)
 - `getRoutineWeekProgress(routine, log, days)` — `completedDays[7]`, `completedCount`, `goal`, `ratio`
-- `getWeekSummary(routines, log, days)` — 총 달성/총 목표, 목표 달성 루틴 수, 활동일 수
+- `getPeriodRange(period, reference)` — 주간/월간/연간 시작·끝, **지나간 날 수**
+- `getPeriodStat(period, routines, log, reference)` — 루틴별 횟수·분모·% (주간은 주간 목표, 월간·연간은 경과일)
+- `getMonthGrid(reference)` / `getYearGrass(reference)` — 사각박스 그리드 좌표
 - `getCurrentStreak(log, routineId, reference)` — 오늘까지 이어진 연속 달성 일수
 
 ---
 
-## 5. 검증한 것
+## 6. "저장 버튼이 안 눌리던" 문제: 원인과 수정
 
-이 저장소의 코드는 커밋 전에 아래를 실제로 실행해 확인했습니다.
+증상: 루틴을 추가하려고 이름을 입력해도 **상단 `저장` 이 반응하지 않음**.
 
-| 명령 | 결과 |
-| --- | --- |
-| `npm install` | 성공 (Expo SDK 58, React Native 0.88, React 19.3) |
-| `npx tsc --noEmit` | 타입 오류 0건 (`strict: true`) |
-| `npx expo export --platform ios` | iOS 번들 생성 성공 (631 modules) |
-| `npx expo-doctor` | 20/20 검사 통과 |
-| `app.json`·`eas.json` JSON 검증 + `npx expo config` | `expo.extra.eas.projectId` 정상 반영 확인 (EAS 연동 후) |
-| `src/utils/date.ts`·`week.ts` 단위 검증 | 월요일 시작 주차, 월 경계 주(11/30–12/6), 요일 도트, n/목표, 연속 달성, 빈 목록 등 전부 통과 |
+원인은 저장 동작이 **시트 상단 헤더의 작은 텍스트 버튼 하나에만** 매달려 있던 구조였습니다.
 
-아이폰 실기기 화면은 Expo Go로 `npx expo start` 후 확인해 주세요 (이 저장소는 에뮬레이터 없이 작성됨).
+1. 저장 버튼이 `pageSheet` 모달의 헤더(높이 44pt 안의 16pt 글자, 폭 약 30pt)에만 있었고,
+   키보드가 올라오면 `KeyboardAvoidingView` 가 시트 레이아웃을 다시 잡는 동안
+   iOS 시트 프레젠테이션의 상단 그랩 영역과 겹쳐 **터치가 버튼까지 도달하지 못하는 경우**가 있었습니다.
+2. 스크롤뷰만 `keyboardShouldPersistTaps="handled"` 였고, 헤더는 그 밖이라
+   키보드가 열린 상태의 첫 탭이 일관되게 처리되지 않았습니다.
+3. 저장할 수 없는 상태(이름 공백)에서 버튼이 회색으로 `disabled` 인데 **이유를 알려주는 문구가 없었고**,
+   연타 방지 장치도 없어 두 번 눌리면 루틴이 두 개 생길 수 있었습니다.
+
+수정 (`src/components/AddRoutineSheet.tsx`):
+
+- **화면 아래 고정(footer) 큰 `저장` 버튼**을 주 저장 동작으로 추가 — 스크롤 위치·키보드와 무관하게 항상 같은 자리,
+  키보드가 올라오면 `KeyboardAvoidingView` 가 이 버튼을 키보드 위로 올려 줍니다.
+- 헤더 `저장` 도 유지(둘 중 무엇을 눌러도 동작). 이제 헤더 터치가 빗나가도 저장할 수 있습니다.
+- `pageSheet` 대신 **전체 화면 Modal** 로 바꿔 시트 프레젠테이션의 터치 가로채기를 없앴습니다.
+- 스크롤뷰 `keyboardShouldPersistTaps="always"` + `keyboardDismissMode="interactive"`.
+- 제출 잠금(`submittingRef`)으로 연타 시 중복 추가 방지, 저장 시 `Keyboard.dismiss()`.
+- 이름이 비면 하단 버튼 아래에 `이름을 입력하면 저장할 수 있어요` 안내.
 
 ---
 
-## 6. EAS Build (클라우드 iOS 빌드) 시작하기
+## 7. 검증한 것
+
+커밋 전에 아래를 실제로 실행했습니다.
+
+| 명령 | 결과 |
+| --- | --- |
+| `npm install` | 성공 (Expo SDK 58, RN 0.88.1, React 19.3, expo-blur 58.0.6, expo-linear-gradient 58.0.4) |
+| `npx tsc --noEmit` | 타입 오류 0건 (`strict: true`) |
+| `npx expo export --platform ios` | iOS 번들 생성 성공 (Hermes 1.6MB) |
+| `npx expo-doctor` | 20/20 검사 통과 |
+| 유틸 런타임 검증 (30건) | 이모지 추천 18건(한글·영문, 매칭 실패·빈 문자열 포함), 포인트 컬러, 주/월/연 기간 경계, 월 그리드(11월 1일=일요일), 연간 잔디(53주·365일), 기간별 완료 수, 주간/월간/연간 달성률 분모, 목표 달성 판정, 빈 목록 분모 0 — 전부 통과 |
+| 화면 렌더 확인 | 웹 빌드로 라이트/다크 × (오늘·주간·월간·연간·위젯·시트) 실제 렌더를 캡처해 레이아웃·밀도·유리 질감 확인 |
+
+아이폰 실기기 화면은 Expo Go로 `npx expo start` 후 확인해 주세요 (이 저장소는 실기기 없이 작성됨).
+`BlurView` 는 iOS에서 네이티브 재질로 그려져 웹 미리보기보다 유리에 더 가깝게 보입니다.
+
+---
+
+## 8. EAS Build (클라우드 iOS 빌드)
 
 맥 없이 Windows에서도 아이폰에 설치되는 앱(development build)을 만들려면 **EAS Build**를 씁니다.
-필요한 설정은 이미 저장소에 들어 있습니다.
 
 | 파일 | 내용 |
 | --- | --- |
-| `app.json` | `expo.extra.eas.projectId` = `851f832d-234c-46bc-9578-d99a872266b9` (expo.dev 프로젝트와 연결) |
-| `eas.json` | 빌드 프로파일 `development` / `development-simulator` / `preview` / `production` |
-
-### 6.1 프로파일
-
-| 프로파일 | 용도 |
-| --- | --- |
-| `development` | development build(개발 클라이언트)를 실기기에 internal distribution으로 설치. 2단계 위젯 작업은 이 빌드로 진행 |
-| `development-simulator` | iOS 시뮬레이터용 development build (맥이 있을 때만) |
-| `preview` | 실기기 설치용 internal 배포 빌드 (development client 없음) |
-| `production` | 스토어 제출용. 빌드 번호 자동 증가(`autoIncrement`) |
-
-`eas.json`의 `cli.appVersionSource`는 `remote`입니다. 앱 버전·빌드 번호는 expo.dev 프로젝트에서 관리됩니다.
-
-### 6.2 expo.dev에서 GitHub 연동하기
-
-1. https://expo.dev 에 로그인합니다. (계정이 없으면 가입)
-2. **계정에 GitHub 연결** — expo.dev/settings → **Connections → GitHub → Connect** 에서 Expo GitHub App을 설치·승인하고 **Link installation** 으로 연결합니다.
-3. **프로젝트에 저장소 연결** — **Projects → `daily-routine-app` → Project settings → GitHub** 에서
-   **Connect a GitHub repository** → `JHMOO/daily-routine-app` 을 찾아 **Connect** (소스 루트는 `/` 그대로).
-4. 연결 후에는 **Builds** 페이지에서 플랫폼을 골라 빌드를 시작할 수 있고(커맨드라인 없이),
-   PR에 `eas-build-ios:development` 같은 라벨을 붙여 자동 빌드도 돌릴 수 있습니다.
-   `git push` 로 올린 커밋도 프로젝트 화면에서 함께 보입니다.
-
-### 6.3 빌드 실행 (Windows 터미널)
+| `app.json` | `expo.extra.eas.projectId` = `851f832d-234c-46bc-9578-d99a872266b9` |
+| `eas.json` | 프로파일 `development` / `development-simulator` / `preview` / `production` |
 
 ```bash
 # 1) Expo 계정 로그인 (한 번만)
@@ -189,84 +254,80 @@ npx eas-cli@latest login
 npx eas-cli@latest build --profile development --platform ios
 ```
 
-- iOS 빌드는 **Apple 계정 로그인**을 요구합니다. 처음 실행하면 EAS가 Apple ID 로그인과
-  기기 등록(UDID)을 안내합니다. 무료 Apple ID로도 development 빌드는 가능하지만 프로비저닝
-  프로파일 유효기간이 7일이라 자주 다시 빌드해야 하고, TestFlight·스토어 배포에는
-  유료 Apple Developer Program($99/년)이 필요합니다. (세부 조건은 EAS가 안내하는 내용을 따르세요.)
-- Android는 계정 없이 `--platform android` 로 APK(internal)를 만들 수 있습니다.
-- 빌드가 끝나면 터미널과 expo.dev **Builds** 탭에 설치 링크(QR)가 나옵니다. 아이폰에서 열어 설치하세요.
-- 웹에서 빌드하려면 expo.dev **Builds** 페이지에서 플랫폼과 프로파일을 골라 시작하면 됩니다.
-- PR 라벨 자동 빌드를 쓰려면 해당 프로파일 `eas.json` 에 `ios.image` / `android.image` 를 `"latest"` 로 지정해야 합니다.
-
-> 빌드는 Expo 클라우드에서 실행되므로 PC를 꺼도 됩니다. 무료 플랜은 월 빌드 횟수·동시 빌드 수에
-> 제한이 있으니 필요할 때만 돌리세요.
+- iOS 빌드는 **Apple 계정 로그인**을 요구합니다. 무료 Apple ID도 가능하지만 프로비저닝 프로파일
+  유효기간이 7일이라 자주 다시 빌드해야 하고, TestFlight·스토어 배포에는 유료 개발자 프로그램이 필요합니다.
+- 빌드가 끝나면 터미널과 expo.dev **Builds** 탭에 설치 링크(QR)가 나옵니다.
 
 ---
 
-## 7. 2단계: iOS 위젯(WidgetKit + AppIntent) 연동 설계
+## 9. 2단계: iOS 위젯(WidgetKit + AppIntent) 연동
 
-1단계는 위젯에 바로 붙일 수 있도록 데이터 모델과 주차 계산을 화면에서 분리해 두었습니다.
-2단계에서 할 일은 다음과 같습니다.
+1단계는 위젯에 바로 붙일 수 있도록 데이터 모델·기간 계산·스냅샷을 화면에서 분리해 두었습니다.
 
-### 7.1 App Group 공유 저장소
+### 9.1 App Group 공유 저장소
 
-- bundle id: `com.jhmo.dailyroutine` (app.json에 설정됨), URL scheme: `dailyroutine://`
+- bundle id: `com.jhmo.dailyroutine` (app.json), URL scheme: `dailyroutine://`
 - App Group(제안): `group.com.jhmo.dailyroutine`
 - 저장 키(제안): `widget_snapshot` — `UserDefaults(suiteName:)` 에 JSON 문자열
+- 지금(Expo Go)은 같은 JSON을 `AsyncStorage` 의 `daily-routine-app:widget-snapshot` 에 씁니다.
 
-앱이 상태를 저장할 때 `src/storage/widgetSnapshot.ts` 의 `buildWidgetSnapshot(state)` 결과를
-같은 JSON으로 써 두면, 위젯 확장은 RN 런타임 없이 그 JSON만 읽어 화면을 그립니다.
+`src/storage/widgetSnapshot.ts` 의 `buildWidgetSnapshot(state, settings, reference)` 결과:
 
 ```jsonc
 {
-  "version": 1,
+  "version": 2,
   "generatedAt": 1764040582000,
-  "weekStart": "2026-11-23",
   "todayKey": "2026-11-25",
-  "completions": { "2026-11-25#rtn_ab12cd": 1764040500000 },
-  "routines": [
-    {
-      "id": "rtn_ab12cd",
-      "title": "영어 스피킹 10분",
-      "emoji": "🗣️",
-      "weeklyGoal": 5,
-      "completedCount": 3,
-      "isGoalReached": false,
-      "completedDays": [true, true, true, false, false, false, false],
-      "isCompletedToday": true,
-      "currentStreak": 3
-    }
-  ]
+  "weekStart": "2026-11-23",
+  "config": { "selectedRoutineIds": null, "maxItems": 4, "showCompleted": true },
+  "today": {
+    "kind": "today",
+    "title": "오늘의 루틴",
+    "totalCount": 3,
+    "completedToday": 2,
+    "hiddenCount": 0,
+    "items": [
+      {
+        "id": "rtn_ab12cd",
+        "title": "영어 스피킹 10분",
+        "emoji": "🗣️",
+        "color": "#32ADE6",
+        "weeklyGoal": 5,
+        "completedCount": 3,
+        "isGoalReached": false,
+        "completedDays": [true, true, true, false, false, false, false],
+        "isCompletedToday": true,
+        "currentStreak": 3
+      }
+    ]
+  },
+  "week": { "kind": "week", "title": "이번 주 달성", "goalTotal": 17, "completedTotal": 7, "items": [] },
+  "completions": { "2026-11-25#rtn_ab12cd": 1764040500000 }
 }
 ```
 
-### 7.2 단계별 작업
+`config` 덕분에 위젯은 위젯 크기(스몰/미디엄)에 맞춰 `items` 를 그대로 잘라 그리면 됩니다.
+
+### 9.2 단계별 작업
 
 1. **development build로 전환** — `npx expo prebuild -p ios` 로 `ios/` 생성
-   (Expo Go로는 위젯 확장을 붙일 수 없음. macOS 또는 EAS Build 필요)
-2. **App Group 추가** — 메인 앱과 위젯 타깃에 같은 `group.com.jhmo.dailyroutine` 활성화
-3. **Widget Extension 타깃 추가** — Small/Medium 위젯: 오늘 루틴 목록 + 체크 상태
-4. **AppIntent** (`ToggleRoutineCompletionIntent`) — `perform()`에서
-   App Group UserDefaults의 `completions`에 `"{오늘}#{id}"` 키를 쓰고 즉시 위젯 리로드
-   (`WidgetCenter.shared.reloadAllTimelines()`), 햅틱은 `UIImpactFeedbackGenerator`
-5. **양방향 병합** — 앱은 시작/포그라운드 복귀 시(`AppState`) App Group JSON을 읽어
-   AsyncStorage 상태와 합칩니다. 위젯이 먼저 쓴 완료 기록을 앱이 덮어쓰지 않도록
-   "더 최신 `completedAt`" 기준으로 병합하는 것이 안전합니다.
+2. **App Group 추가** — 메인 앱과 위젯 타깃에 `group.com.jhmo.dailyroutine` 활성화
+3. **Widget Extension 타깃 추가** — ① 오늘 체크 위젯(스몰·미디엄) ② 주간 달성 횟수 위젯
+4. **AppIntent** (`ToggleRoutineCompletionIntent`) — `perform()`에서 App Group UserDefaults의
+   `completions` 에 `"{오늘}#{id}"` 키를 쓰고 `WidgetCenter.shared.reloadAllTimelines()`
+5. **양방향 병합** — 앱은 포그라운드 복귀 시(`AppState`) App Group JSON을 읽어 AsyncStorage 상태와 합칩니다.
+   위젯이 먼저 쓴 기록을 앱이 덮어쓰지 않도록 "더 최신 `completedAt`" 기준 병합이 안전합니다.
 6. 위젯에서 앱 열기: `dailyroutine://today` 딥링크 (`scheme` 설정 완료)
 
-### 7.3 참고
-
-- 위젯 체크는 위젯 프로세스에서 끝나므로 "0.1초 체크"에 알맞습니다. 앱이 꺼져 있어도 동작합니다.
-- 1단계의 `CompletionLog` 키 규칙(`YYYY-MM-DD#routineId`)을 Swift에서 그대로 쓰면
-  2단계에서 데이터 마이그레이션이 필요 없습니다.
+앱 안의 **위젯 미리보기(위젯 탭)** 가 곧 9.3의 최종 화면이므로, 위젯 UI는 그 미리보기를 SwiftUI로 옮기면 됩니다.
 
 ---
 
-## 8. 다음에 붙이면 좋은 것
+## 10. 다음에 붙이면 좋은 것
 
 - 알림 리마인더 (`expo-notifications`, 시간대별 루틴 알림)
-- 루틴별 통계(월간 달성률, 캘린더 히트맵)
 - 루틴 순서 변경(드래그) · 루틴 그룹
+- 달성률 화면에서 날짜 칸을 눌러 그날 기록 수정
 - iCloud 동기화가 필요하면 AsyncStorage → SQLite/SwiftData로 교체
 
 ---

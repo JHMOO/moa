@@ -1,108 +1,101 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { RADIUS, type ThemeColors } from '../theme';
+import { useTheme } from '../theme';
 import type { DayProgress, WeekSummary } from '../utils/week';
+import { GlassSurface } from './Glass';
 import { ProgressBar } from './ProgressBar';
 
 interface TodaySummaryCardProps {
   dayProgress: DayProgress;
   weekSummary: WeekSummary;
-  colors: ThemeColors;
 }
 
-/** 오늘 화면 맨 위의 요약 카드 */
-export function TodaySummaryCard({
-  dayProgress,
-  weekSummary,
-  colors,
-}: TodaySummaryCardProps) {
+/** 오늘 화면 맨 위의 요약 카드 (유리) */
+export function TodaySummaryCard({ dayProgress, weekSummary }: TodaySummaryCardProps) {
+  const { colors } = useTheme();
   const percent = Math.round(dayProgress.ratio * 100);
+  const allDone = dayProgress.allDone && dayProgress.total > 0;
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card }]}>
+    <GlassSurface contentStyle={styles.card}>
       <View style={styles.topRow}>
-        <Text style={[styles.caption, { color: colors.secondaryLabel }]}>
-          오늘의 달성
-        </Text>
-        <Text
-          style={[
-            styles.percent,
-            { color: dayProgress.allDone ? colors.success : colors.secondaryLabel },
-          ]}
-        >
-          {percent}%
+        <Text style={[styles.caption, { color: colors.secondaryLabel }]}>오늘의 달성</Text>
+        <Text style={[styles.weekLine, { color: colors.secondaryLabel }]}>
+          이번 주 <Text style={{ color: colors.label, fontWeight: '700' }}>
+            {weekSummary.totalCompleted}/{weekSummary.totalGoal}
+          </Text>
+          회 · {weekSummary.activeDays}일 활동
         </Text>
       </View>
 
       <View style={styles.countRow}>
         <Text
-          style={[
-            styles.bigNumber,
-            { color: dayProgress.allDone ? colors.success : colors.label },
-          ]}
+          style={[styles.bigNumber, { color: allDone ? colors.success : colors.label }]}
         >
           {dayProgress.completed}
         </Text>
         <Text style={[styles.totalNumber, { color: colors.secondaryLabel }]}>
-          {' '}
           / {dayProgress.total} 완료
+        </Text>
+        <View style={styles.spacer} />
+        <Text style={[styles.percent, { color: allDone ? colors.success : colors.label }]}>
+          {percent}%
         </Text>
       </View>
 
       <ProgressBar
         ratio={dayProgress.ratio}
-        color={dayProgress.allDone ? colors.success : colors.tint}
+        color={allDone ? colors.success : colors.tint}
         trackColor={colors.track}
-        height={10}
+        borderColor={colors.glassBorderSoft}
+        height={7}
       />
-
-      <Text style={[styles.weekLine, { color: colors.secondaryLabel }]}>
-        {dayProgress.allDone && dayProgress.total > 0
-          ? '오늘 루틴을 모두 완료했어요 🎉  '
-          : ''}
-        이번 주 {weekSummary.totalCompleted} / {weekSummary.totalGoal}회 ·{' '}
-        {weekSummary.activeDays}일 활동
-      </Text>
-    </View>
+    </GlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: RADIUS.card,
-    padding: 18,
-    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 6,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   caption: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
   },
-  percent: {
-    fontSize: 13,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+  weekLine: {
+    fontSize: 11.5,
+    fontWeight: '500',
   },
   countRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
   },
   bigNumber: {
-    fontSize: 34,
-    fontWeight: '700',
-    letterSpacing: -0.8,
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -1,
     fontVariant: ['tabular-nums'],
   },
   totalNumber: {
-    fontSize: 17,
+    fontSize: 14,
     fontWeight: '600',
+    paddingLeft: 4,
   },
-  weekLine: {
-    fontSize: 12.5,
-    fontWeight: '500',
+  spacer: {
+    flex: 1,
+  },
+  percent: {
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
   },
 });

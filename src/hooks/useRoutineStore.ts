@@ -194,6 +194,8 @@ export function useRoutineStore() {
 
   return {
     isReady: state !== null,
+    /** 위젯 스냅샷 등 원본 상태가 필요한 곳에 그대로 넘긴다 */
+    state,
     routines: state?.routines ?? [],
     completions: state?.completions ?? {},
     toggleCompletion,

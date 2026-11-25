@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
-import type { ThemeColors } from '../theme';
+import { useTheme } from '../theme';
 
 interface CheckCircleProps {
   completed: boolean;
-  colors: ThemeColors;
+  /** 채워지는 원의 색 (기본: 완료 초록, 루틴 포인트 컬러를 넘길 수도 있다) */
+  color?: string;
   size?: number;
 }
 
@@ -13,7 +14,9 @@ interface CheckCircleProps {
  * 완료 체크 원. 누를 때 살짝 튀어오르는 스프링 애니메이션만 담당한다.
  * (터치 영역과 햅틱은 감싸는 RoutineRow가 맡는다.)
  */
-export function CheckCircle({ completed, colors, size = 30 }: CheckCircleProps) {
+export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
+  const { colors } = useTheme();
+  const fill = color ?? colors.success;
   const progress = useRef(new Animated.Value(completed ? 1 : 0)).current;
 
   useEffect(() => {
@@ -38,7 +41,7 @@ export function CheckCircle({ completed, colors, size = 30 }: CheckCircleProps) 
           width: size,
           height: size,
           borderRadius: size / 2,
-          borderColor: completed ? colors.success : colors.tertiaryLabel,
+          borderColor: completed ? fill : colors.hairline,
         },
       ]}
     >
@@ -47,7 +50,7 @@ export function CheckCircle({ completed, colors, size = 30 }: CheckCircleProps) 
           styles.fill,
           {
             borderRadius: size / 2,
-            backgroundColor: colors.success,
+            backgroundColor: fill,
             opacity: progress,
             transform: [{ scale }],
           },
@@ -57,7 +60,7 @@ export function CheckCircle({ completed, colors, size = 30 }: CheckCircleProps) 
         style={[
           styles.check,
           {
-            fontSize: size * 0.62,
+            fontSize: size * 0.6,
             opacity: progress,
           },
         ]}
@@ -72,7 +75,7 @@ const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    borderWidth: 1.8,
   },
   fill: {
     position: 'absolute',

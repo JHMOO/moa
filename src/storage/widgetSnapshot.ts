@@ -238,11 +238,9 @@ export function buildTodayWidgetPayload(
   const visible = settings.showCompleted
     ? all
     : all.filter((item) => !item.isCompletedToday);
-  // 아직 안 한 루틴을 위로 — 위젯에서 바로 누를 것이 먼저 보이게.
-  const ordered = [
-    ...visible.filter((item) => !item.isCompletedToday),
-    ...visible.filter((item) => item.isCompletedToday),
-  ];
+  // ★ 루틴 화면에서 정한 순서를 위젯도 그대로 따른다 (완료한 항목을 아래로 몰지 않는다).
+  //   순서 편집의 결과가 위젯에 바로 보여야 '동기화됐다'고 느낄 수 있다.
+  const ordered = visible;
 
   const capacity = WIDGET_TODAY_CAPACITY[settings.todaySize];
   // 안드로이드 위젯은 홈 화면에서 늘린 크기만큼 더 보여 줄 수 있게 대형 상한(16개)까지 싣는다.

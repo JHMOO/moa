@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ① 오늘 체크 위젯의 루틴 한 줄 (1열일 때).
-     높이는 가중치(weight)로 나눠 실제 위젯 높이를 꽉 채운다. -->
+     ★ 높이는 가중치(weight)로 나누지 않고 **28dp 고정**이다.
+       (예전에는 weight=1 이라 두 줄이 위젯 전체 높이를 반씩 차지해,
+        큰 위젯인데도 두 개만 보이고 위아래가 텅 비었다.)
+     글자 크기·체크 크기는 WidgetRender.kt 가 위젯 폭에 맞춰 다시 정한다.
+     Metrics.TODAY_ROW_HEIGHT_DP 와 이 28dp 는 같아야 한다. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rw_item_root"
     android:layout_width="match_parent"
-    android:layout_height="0dp"
-    android:layout_weight="1"
+    android:layout_height="28dp"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
@@ -15,7 +18,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:singleLine="true"
-        android:textSize="15sp" />
+        android:textSize="13sp" />
 
     <TextView
         android:id="@+id/rw_item_title"
@@ -27,7 +30,7 @@
         android:paddingRight="2dp"
         android:singleLine="true"
         android:textColor="#111111"
-        android:textSize="13sp"
+        android:textSize="12.5sp"
         android:textStyle="bold" />
 
     <ImageView

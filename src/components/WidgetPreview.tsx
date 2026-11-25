@@ -51,6 +51,12 @@ interface Metrics {
   count: number;
   barHeight: number;
   titleColumn: number;
+  /** 제목 + 날짜 두 줄짜리 헤더 높이 (줄 수를 셀 때 뺀다) */
+  headerHeight: number;
+  /** '+N개 더 있어요' 한 줄 높이 */
+  footerHeight: number;
+  /** 루틴 한 줄의 최대 높이 — 남는 높이가 있어도 이보다 커지지 않는다 (컴팩트하게 위에서부터) */
+  maxRowHeight: number;
 }
 
 const METRICS: Record<WidgetSize, Metrics> = {
@@ -73,6 +79,9 @@ const METRICS: Record<WidgetSize, Metrics> = {
     count: 8.5,
     barHeight: 3.5,
     titleColumn: 60,
+    headerHeight: 26,
+    footerHeight: 11,
+    maxRowHeight: 28,
   },
   medium: {
     padding: 12,
@@ -93,6 +102,9 @@ const METRICS: Record<WidgetSize, Metrics> = {
     count: 10,
     barHeight: 4,
     titleColumn: 78,
+    headerHeight: 30,
+    footerHeight: 12,
+    maxRowHeight: 34,
   },
   large: {
     padding: 13,
@@ -113,6 +125,9 @@ const METRICS: Record<WidgetSize, Metrics> = {
     count: 11,
     barHeight: 4.5,
     titleColumn: 88,
+    headerHeight: 33,
+    footerHeight: 14,
+    maxRowHeight: 34,
   },
 };
 
@@ -128,6 +143,8 @@ const CELL = {
   check: 15,
   gap: 4,
 } as const;
+/** 위젯 카드 테두리 두께 — 안쪽 폭을 계산할 때도 빼야 목록이 카드 밖으로 넘치지 않는다 */
+const SHELL_BORDER = StyleSheet.hairlineWidth * 2;
 
 /** 미리보기 카드의 실제 픽셀 폭 (화면 폭 기준) */
 function useWidgetBox(size: WidgetSize) {
@@ -137,7 +154,8 @@ function useWidgetBox(size: WidgetSize) {
   return {
     boxWidth,
     aspect: WIDGET_SIZE_ASPECT[size],
-    innerWidth: boxWidth - METRICS[size].padding * 2,
+    // 테두리(border)는 폭 안쪽에서 그려지므로 패딩과 함께 빼 준다.
+    innerWidth: boxWidth - METRICS[size].padding * 2 - SHELL_BORDER * 2,
   };
 }
 
@@ -151,7 +169,7 @@ function widgetShellStyle(
     width: boxWidth,
     aspectRatio: aspect,
     borderRadius: metrics.radius,
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderWidth: SHELL_BORDER,
     padding: metrics.padding,
     gap: metrics.gap,
     backgroundColor: colors.widget,
@@ -171,26 +189,28 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
   const { colors } = useTheme();
   const size = payload.size;
   const metrics = METRICS[size];
-  const { boxWidth, aspect } = useWidgetBox(size);
-  const [itemsBox, setItemsBox] = useState({ width: 0, height: 0 });
+  const { boxWidth, aspect, innerWidth } = useWidgetBox(size);
 
-  // 대형은 2열 그리드 — 줄과 칸을 남는 높이에 맞춰 정확히 나눈다 (최대 16개).
+  // 대형은 2열 그리드 (2열 × 8줄 = 16개)
   const isGrid = size === 'large';
   const columns = isGrid ? 2 : 1;
-  const rows = Math.max(1, Math.ceil(payload.items.length / columns));
+  const count = payload.items.length;
+  const rowCount = Math.max(1, Math.ceil(count / columns));
   const rowGap = isGrid ? GRID_ROW_GAP : metrics.rowGap;
-  const gridWidth = itemsBox.width > 0 ? itemsBox.width : boxWidth - metrics.padding * 2;
-  const cellWidth = isGrid ? Math.floor((gridWidth - GRID_COLUMN_GAP) / 2) : undefined;
-  const fallbackHeight = (boxWidth - metrics.padding * 2) * 0.72;
-  const cellHeight = isGrid
-    ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) - rowGap * (rows - 1)) /
-      rows
-    : undefined;
+  const footerHeight = payload.hiddenCount > 0 ? metrics.footerHeight + metrics.gap : 0;
+  const cardHeight = boxWidth / aspect;
+  const listHeight = Math.max(
+    0,
+    cardHeight - metrics.padding * 2 - metrics.headerHeight - metrics.gap - footerHeight,
+  );
 
-  const handleItemsLayout = (event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    setItemsBox({ width, height });
-  };
+  // ★ 줄 높이를 남는 높이로 나누지 않는다 (예전에는 flex 로 나눠 두 줄이 화면을 꽉 채웠다).
+  //   같은 높이의 컴팩트한 줄을 위에서부터 차곡차곡 쌓고, 공간이 남으면 아래를 비워 둔다.
+  const rowHeight = Math.max(
+    0,
+    Math.min(metrics.maxRowHeight, (listHeight - rowGap * (rowCount - 1)) / rowCount),
+  );
+  const cellWidth = isGrid ? Math.floor((innerWidth - GRID_COLUMN_GAP) / 2) : innerWidth;
 
   return (
     <View style={widgetShellStyle(boxWidth, aspect, metrics, colors)}>
@@ -228,7 +248,7 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
         </View>
       </View>
 
-      {payload.items.length === 0 ? (
+      {count === 0 ? (
         <Text
           style={[styles.emptyText, { color: colors.secondaryLabel, fontSize: metrics.rowTitle }]}
         >
@@ -238,12 +258,16 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
         <View
           style={[
             styles.list,
-            { flex: 1, rowGap },
-            isGrid
-              ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: GRID_COLUMN_GAP }
-              : { flexDirection: 'column' },
+            {
+              height: listHeight,
+              flexDirection: isGrid ? 'row' : 'column',
+              flexWrap: isGrid ? 'wrap' : 'nowrap',
+              rowGap,
+              columnGap: isGrid ? GRID_COLUMN_GAP : 0,
+              alignContent: 'flex-start',
+              overflow: 'hidden',
+            },
           ]}
-          onLayout={handleItemsLayout}
         >
           {payload.items.map((item) => (
             <TodayWidgetItem
@@ -251,7 +275,8 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
               item={item}
               metrics={metrics}
               width={cellWidth}
-              height={cellHeight}
+              height={rowHeight}
+              compact={isGrid}
               onToggle={onToggle}
             />
           ))}
@@ -274,18 +299,24 @@ const TodayWidgetItem = memo(function TodayWidgetItem({
   metrics,
   width,
   height,
+  compact,
   onToggle,
 }: {
   item: WidgetRoutineItem;
   metrics: Metrics;
-  /** 2열 그리드 칸 폭 (없으면 한 줄 전체를 쓴다) */
-  width?: number;
-  /** 2열 그리드 칸 높이 */
-  height?: number;
+  /** 칸 폭 (2열이면 반쪽, 1열이면 전체) */
+  width: number;
+  /** 칸 높이 — 고정 컴팩트 높이 */
+  height: number;
+  /** 2열 그리드처럼 더 촘촘한 글자를 쓰는지 */
+  compact: boolean;
   onToggle: (routineId: string) => void;
 }) {
   const { colors } = useTheme();
-  const isCell = width !== undefined && height !== undefined;
+  const emojiSize = compact ? CELL.emoji : metrics.emoji;
+  const emojiWidth = compact ? CELL.emojiWidth : metrics.emojiBox;
+  const titleSize = compact ? CELL.title : metrics.rowTitle;
+  const checkSize = compact ? CELL.check : metrics.check;
 
   return (
     <Pressable
@@ -295,30 +326,16 @@ const TodayWidgetItem = memo(function TodayWidgetItem({
       accessibilityLabel={`${item.title} 체크`}
       style={({ pressed }) => [
         styles.itemRow,
-        isCell
-          ? {
-              width,
-              height,
-              gap: CELL.gap,
-              paddingHorizontal: 2,
-              opacity: pressed ? 0.55 : 1,
-            }
-          : {
-              flex: 1,
-              maxHeight: Math.round(metrics.rowHeight * 1.28),
-              gap: Math.max(5, metrics.rowTitle * 0.55),
-              paddingHorizontal: 2,
-              opacity: pressed ? 0.55 : 1,
-            },
+        {
+          width,
+          height,
+          gap: compact ? CELL.gap : Math.max(5, metrics.rowTitle * 0.55),
+          paddingHorizontal: 2,
+          opacity: pressed ? 0.55 : 1,
+        },
       ]}
     >
-      <Text
-        style={{
-          fontSize: isCell ? CELL.emoji : metrics.emoji,
-          width: isCell ? CELL.emojiWidth : metrics.emojiBox,
-          textAlign: 'center',
-        }}
-      >
+      <Text style={{ fontSize: emojiSize, width: emojiWidth, textAlign: 'center' }}>
         {item.emoji}
       </Text>
       <Text
@@ -327,19 +344,15 @@ const TodayWidgetItem = memo(function TodayWidgetItem({
           styles.itemTitle,
           {
             color: item.isCompletedToday ? colors.secondaryLabel : colors.label,
-            fontSize: isCell ? CELL.title : metrics.rowTitle,
-            lineHeight: isCell ? CELL.title * 1.2 : undefined,
+            fontSize: titleSize,
+            lineHeight: titleSize * 1.25,
             textDecorationLine: item.isCompletedToday ? 'line-through' : 'none',
           },
         ]}
       >
         {item.title}
       </Text>
-      <CheckCircle
-        completed={item.isCompletedToday}
-        color={item.color}
-        size={isCell ? CELL.check : metrics.check}
-      />
+      <CheckCircle completed={item.isCompletedToday} color={item.color} size={checkSize} />
     </Pressable>
   );
 });

@@ -84,6 +84,26 @@ export function formatYearMonth(date: Date): string {
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월`;
 }
 
+/** 그 달 1일 00:00 */
+export function startOfMonth(date: Date): Date {
+  const next = startOfDay(date);
+  next.setDate(1);
+  return next;
+}
+
+/** 달 단위 덧셈(뺄셈) — 1월 31일 + 1달은 2월 말일로 자동 보정된다 */
+export function addMonths(date: Date, months: number): Date {
+  const next = new Date(date);
+  next.setMonth(next.getMonth() + months);
+  return next;
+}
+
+/** `YYYY-MM-DD` 두 개를 로컬 날짜로 비교 — a 가 b 보다 뒤면 양수 */
+export function compareDateKeys(a: ISODateKey, b: ISODateKey): number {
+  if (a === b) return 0;
+  return a > b ? 1 : -1;
+}
+
 /**
  * 주간 범위 라벨.
  * 같은 달이면 `11월 24일 – 30일`, 달을 넘기면 `11월 30일 – 12월 6일`.

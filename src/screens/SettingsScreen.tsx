@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import appConfig from '../../app.json';
+import { DEFAULT_ROUTINE_SEEDS } from '../constants/routines';
 import { THEME_MODE_OPTIONS, type AppSettings } from '../storage/appSettings';
 import { SCREEN_PADDING, useTheme } from '../theme';
 
@@ -9,6 +11,8 @@ interface SettingsScreenProps {
   /** 플로팅 탭바·+ 버튼에 가리지 않도록 주는 아래 여백 */
   bottomPadding: number;
   onUpdate: (patch: Partial<AppSettings>) => void;
+  /** 테스트용 루틴 14개로 갈아 끼우기 — 확인 창 없이 바로 (brief 요청) */
+  onFillTestRoutines: () => void;
 }
 
 const APP_VERSION = appConfig.expo.version;
@@ -18,11 +22,25 @@ const APP_VERSION = appConfig.expo.version;
  *
  *  - 테마: 시스템 · 라이트 · 다크 — 고르는 즉시 화면 색이 바뀐다.
  *  - 햅틱: 체크할 때 가볍게 울리는 진동.
+ *  - 테스트: 루틴 14개를 한 번에 채우는 버튼 (위젯이 꽉 찼는지 바로 확인할 때)
  * 두 값은 AsyncStorage에 저장돼 앱을 다시 켜도 유지된다.
  * 포인트 컬러는 아이콘의 파랑으로 고정이라 여기서 고를 것이 없다.
  */
-export function SettingsScreen({ settings, bottomPadding, onUpdate }: SettingsScreenProps) {
+export function SettingsScreen({
+  settings,
+  bottomPadding,
+  onUpdate,
+  onFillTestRoutines,
+}: SettingsScreenProps) {
   const { colors } = useTheme();
+  const [filledMessage, setFilledMessage] = useState(false);
+
+  // 버튼을 누른 뒤 잠깐만 안내를 보여 준다.
+  useEffect(() => {
+    if (!filledMessage) return;
+    const timer = setTimeout(() => setFilledMessage(false), 2200);
+    return () => clearTimeout(timer);
+  }, [filledMessage]);
 
   return (
     <ScrollView
@@ -88,6 +106,38 @@ export function SettingsScreen({ settings, bottomPadding, onUpdate }: SettingsSc
           thumbColor="#FFFFFF"
           ios_backgroundColor={colors.track}
         />
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+
+      {/* 테스트용 루틴 채우기 */}
+      <View style={styles.section}>
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>테스트</Text>
+        <Text style={[styles.sectionCaption, { color: colors.tertiaryLabel }]}>
+          위젯에 루틴이 꽉 찼는지 바로 보려면 아래 버튼을 누르세요. 기존 루틴과 체크 기록은
+          테스트용 {DEFAULT_ROUTINE_SEEDS.length}개로 갈아 끼워져요.
+        </Text>
+        <Pressable
+          onPress={() => {
+            onFillTestRoutines();
+            setFilledMessage(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`테스트용 루틴 ${DEFAULT_ROUTINE_SEEDS.length}개 채우기`}
+          style={({ pressed }) => [
+            styles.testButton,
+            { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
+          ]}
+        >
+          <Text style={[styles.testButtonText, { color: colors.label }]}>
+            테스트용 루틴 {DEFAULT_ROUTINE_SEEDS.length}개 채우기
+          </Text>
+        </Pressable>
+        {filledMessage ? (
+          <Text style={[styles.filledMessage, { color: colors.tint }]}>
+            테스트용 루틴 {DEFAULT_ROUTINE_SEEDS.length}개로 채웠어요
+          </Text>
+        ) : null}
       </View>
 
       <View style={[styles.divider, { backgroundColor: colors.separator }]} />
@@ -178,5 +228,26 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     textAlign: 'center',
     marginTop: 26,
+  },
+  sectionCaption: {
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 17,
+  },
+  testButton: {
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  testButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  filledMessage: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });

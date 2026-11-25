@@ -64,6 +64,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:gravity="top"
         android:orientation="vertical">
 
         <!-- 첫 화면용 안내 문구 — 위젯을 그리면 removeAllViews 로 지워진다.

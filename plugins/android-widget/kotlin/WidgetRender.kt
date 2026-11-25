@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -93,16 +94,19 @@ private data class WidgetBox(val widthDp: Float, val heightDp: Float, val densit
  * 앱 미리보기(WidgetPreview.tsx)와 **같은 비율**로 위젯 크기에 맞춰 늘었다 줄었다 하는 치수.
  *
  * 미리보기의 '대' 카드 폭(360pt)을 기준으로 보고, 실제 위젯 폭의 비율만큼
- * 여백·글자·체크·막대를 함께 키운다. 그래서 작은 위젯은 촘촘하게,
- * 넓은 위젯은 미리보기와 같은 비례로 커진다 (0.72~1.55배로 제한해 가독성 유지).
+ * 여백·글자·체크·막대를 함께 키운다. 다만 1.25배를 넘기지 않는다 —
+ * 런처가 폭을 실제보다 크게 알려 줘도 글자가 갑자기 거대해지지 않게.
  */
 private class Metrics(val box: WidgetBox, val palette: WidgetPalette) {
-    val scale: Float = (box.widthDp / REFERENCE_WIDTH_DP).coerceIn(0.72f, 1.55f)
+    val scale: Float = (box.widthDp / REFERENCE_WIDTH_DP).coerceIn(0.72f, 1.25f)
     val density: Float = box.density
 
-    /** 미리보기 pt → 위젯 px */
+    /** 미리보기 pt → 위젯 px (글자 크기는 위젯 폭에 비례해 함께 커진다) */
     fun px(pt: Float): Float = pt * scale * density
     fun pxInt(pt: Float): Int = max(1, px(pt).roundToInt())
+
+    /** dp → px — 레이아웃 XML 의 고정 크기(줄 높이)와 정확히 같은 값 */
+    fun dp(value: Float): Int = max(1, (value * density).roundToInt())
 
     val padding: Int = pxInt(13f)
     val gap: Int = pxInt(7f)
@@ -124,12 +128,30 @@ private class Metrics(val box: WidgetBox, val palette: WidgetPalette) {
     val titleColumn: Int = pxInt(88f)
     val rowHeight: Int = pxInt(33f)
 
-    /** 제목 + 날짜 두 줄 (헤더) 높이 추정 */
+    // ---- ① 오늘 체크 위젯 전용 (컴팩트한 고정 줄)
+
+    /** 줄 하나의 높이 — routine_widget_item.xml 의 28dp 와 같은 값 */
+    val todayRowHeight: Int = dp(TODAY_ROW_HEIGHT_DP)
+    /** 제목 + 날짜 두 줄짜리 헤더 높이 추정 */
+    val todayHeaderHeight: Int = dp(30f)
+    val todayPadding: Int = dp(10f)
+    val todayGap: Int = dp(4f)
+    val todayTitle: Float = px(13f)
+    val todaySubtitle: Float = px(8.5f)
+    val todayBadge: Float = px(9.5f)
+    val todayRowTitle: Float = px(12.5f)
+    val todayEmoji: Float = px(13f)
+    val todayEmojiBox: Int = dp(18f)
+    val todayCheck: Int = dp(16f)
+
+    /** 제목 + 날짜 두 줄 (헤더) 높이 추정 — 달성률 위젯 */
     val headerHeight: Int = pxInt(36f)
 
     companion object {
         /** 앱 미리보기의 '대' 카드 폭 (pt) */
         const val REFERENCE_WIDTH_DP = 360f
+        /** 오늘 체크 위젯 한 줄의 고정 높이 (dp) — XML 의 layout_height 와 같아야 한다 */
+        const val TODAY_ROW_HEIGHT_DP = 28f
     }
 }
 
@@ -165,6 +187,8 @@ internal object WidgetRender {
     private const val MAX_WIDTH_DP = 1600f
     private const val MIN_HEIGHT_DP = 50f
     private const val MAX_HEIGHT_DP = 2400f
+    /** 위젯 상자의 가로:세로 허용 범위 — 이보다 벌어지면 비율을 보정한다 (최대 3.2:1) */
+    private const val MAX_ASPECT = 3.2f
 
     /**
      * 통째로 그리는 달성률 위젯 Bitmap 의 상한.
@@ -311,21 +335,21 @@ internal object WidgetRender {
         )
         views.setViewPadding(
             R.id.rw_today_root,
-            metrics.padding,
-            metrics.padding,
-            metrics.padding,
-            metrics.padding,
+            metrics.todayPadding,
+            metrics.todayPadding,
+            metrics.todayPadding,
+            metrics.todayPadding,
         )
-        views.setViewPadding(R.id.rw_today_header, 0, 0, 0, metrics.gap)
+        views.setViewPadding(R.id.rw_today_header, 0, 0, 0, metrics.todayGap)
 
-        views.setTextViewTextSize(R.id.rw_today_title, TypedValue.COMPLEX_UNIT_PX, metrics.title)
+        views.setTextViewTextSize(R.id.rw_today_title, TypedValue.COMPLEX_UNIT_PX, metrics.todayTitle)
         views.setTextColor(R.id.rw_today_title, palette.label)
-        views.setTextViewTextSize(R.id.rw_today_date, TypedValue.COMPLEX_UNIT_PX, metrics.subtitle)
+        views.setTextViewTextSize(R.id.rw_today_date, TypedValue.COMPLEX_UNIT_PX, metrics.todaySubtitle)
         views.setTextColor(R.id.rw_today_date, palette.secondary)
         views.setTextViewText(R.id.rw_today_date, WidgetDates.koreanDateLabel())
 
         views.setViewVisibility(R.id.rw_today_counter, View.VISIBLE)
-        views.setTextViewTextSize(R.id.rw_today_counter, TypedValue.COMPLEX_UNIT_PX, metrics.badge)
+        views.setTextViewTextSize(R.id.rw_today_counter, TypedValue.COMPLEX_UNIT_PX, metrics.todayBadge)
         views.setTextColor(R.id.rw_today_counter, palette.label)
         views.setInt(
             R.id.rw_today_counter,
@@ -424,26 +448,24 @@ internal object WidgetRender {
             views.setTextViewTextSize(
                 R.id.rw_today_footer,
                 TypedValue.COMPLEX_UNIT_PX,
-                metrics.subtitle,
+                metrics.todaySubtitle,
             )
             views.setViewVisibility(R.id.rw_today_footer, View.VISIBLE)
         }
         return views
     }
 
-    /** 가용 높이에 들어가는 줄 수 × 열 수 (최대 allItems 개수만큼만 그린다) */
+    /** 가용 높이에 들어가는 줄 수 × 열 수 (줄은 28dp 고정 높이로 위에서부터 쌓인다) */
     private fun todayCapacity(
         metrics: Metrics,
         box: WidgetBox,
         columns: Int,
         reserveFooter: Boolean,
     ): Int {
-        val footer = if (reserveFooter) metrics.pxInt(16f) else 0
-        val available = box.heightPx - metrics.padding * 2 - metrics.headerHeight - metrics.gap - footer
-        // 미리보기의 줄 높이(33pt)보다 조금 낮게 잡아, 크기를 살짝 크게 알려 주는
-        // 런처에서도 잘리지 않고 한 줄이라도 더 들어가게 한다.
-        val minRowHeight = metrics.pxInt(24f)
-        val rowsFit = max(1, available / minRowHeight)
+        val footer = if (reserveFooter) metrics.dp(14f) else 0
+        val available =
+            box.heightPx - metrics.todayPadding * 2 - metrics.todayHeaderHeight - metrics.todayGap - footer
+        val rowsFit = max(1, available / metrics.todayRowHeight)
         return max(columns, rowsFit * columns)
     }
 
@@ -516,16 +538,16 @@ internal object WidgetRender {
     ) {
         // 이모지는 폭을 고정해 두어야 두 열에서도 이름이 같은 자리에서 시작한다.
         views.setTextViewText(emojiId, row.emoji)
-        views.setTextViewTextSize(emojiId, TypedValue.COMPLEX_UNIT_PX, metrics.emoji)
-        views.setInt(emojiId, "setWidth", metrics.emojiBox)
+        views.setTextViewTextSize(emojiId, TypedValue.COMPLEX_UNIT_PX, metrics.todayEmoji)
+        views.setInt(emojiId, "setWidth", metrics.todayEmojiBox)
 
         // 완료한 항목의 취소선은 `setPaintFlags` 대신 SpannableString 으로 넣는다
         // (Spannable 은 모든 안드로이드 버전의 RemoteViews 가 그대로 지원한다).
         views.setTextViewText(titleId, if (row.done) strikethrough(row.title) else row.title)
-        views.setTextViewTextSize(titleId, TypedValue.COMPLEX_UNIT_PX, metrics.rowTitle)
+        views.setTextViewTextSize(titleId, TypedValue.COMPLEX_UNIT_PX, metrics.todayRowTitle)
         views.setTextColor(titleId, if (row.done) metrics.palette.tertiary else metrics.palette.label)
 
-        views.setImageViewBitmap(checkId, checkBitmap(metrics, row.done, row.color))
+        views.setImageViewBitmap(checkId, checkBitmap(metrics, row.done, row.color, metrics.todayCheck))
     }
 
     /** 취소선이 그어진 이름 — RemoteViews 는 SpannableString 을 그대로 넘길 수 있다 */
@@ -537,8 +559,13 @@ internal object WidgetRender {
     }
 
     /** 동그란 체크 — 앱의 CheckCircle 과 같은 모양(빈 링 / 루틴 색 + 흰 ✓) */
-    private fun checkBitmap(metrics: Metrics, done: Boolean, color: Int): Bitmap {
-        val size = max(8, metrics.check)
+    private fun checkBitmap(
+        metrics: Metrics,
+        done: Boolean,
+        color: Int,
+        sizePx: Int = metrics.check,
+    ): Bitmap {
+        val size = max(8, sizePx)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -794,7 +821,9 @@ internal object WidgetRender {
     /** 가용 높이에 들어가는 칸 수 (2열이면 한 줄에 두 개) */
     private fun statsCapacity(metrics: Metrics, columns: Int, height: Float): Int {
         if (height <= 0f) return 0
-        val minCell = if (columns > 1) metrics.px(46f) else metrics.px(34f)
+        // 칸 하나에 들어가는 것은 이모지·이름 한 줄 + 기간 시각화(도트/달력/잔디)다.
+        // 예전 46pt 는 너무 넉넉해 4×2 위젯에서 두 줄밖에 안 들어갔다.
+        val minCell = if (columns > 1) metrics.px(34f) else metrics.px(30f)
         val rows = max(1, (height / minCell).toInt())
         return rows * columns
     }
@@ -1358,11 +1387,16 @@ internal object WidgetRender {
     /**
      * 홈 화면에서 사용자가 정한 **실제 위젯 크기**를 dp 로 읽는다.
      *
-     * 런처마다 min/max 를 채우는 방식이 달라서(어떤 런처는 min 에 최소 크기만 준다),
-     * 둘 중 큰 값 = 지금 크기의 위쪽 경계를 쓴다. 작게 잡아 여백이 남는 것보다
-     * 크게 잡아 꽉 채우는 편이 안전하다 (줄은 가중치로 나누므로 넘치지 않는다).
+     * 런처의 옵션 네 값은 방향에 따라 의미가 다르다 (AppWidgetManager 문서).
+     *   · 세로(portrait)  : 폭 = MIN_WIDTH , 높이 = MAX_HEIGHT
+     *   · 가로(landscape) : 폭 = MAX_WIDTH , 높이 = MIN_HEIGHT
+     * 예전처럼 폭·높이 모두 네 값 중 **큰 것**을 쓰면, 가로 방향의 폭과 세로 방향의 높이를
+     * 섞어서 실제보다 훨씬 넓고 납작한 상자(예: 7:1)를 만들 수 있었다. 그러면 달성률 위젯의
+     * Bitmap 이 실제 뷰와 다른 비율로 그려져 글자가 세로로 짜부라져 보인다.
+     * 그래서 지금 화면 방향에 맞는 두 값만 쓰고, 그래도 비정상적인 비율이 나오면
+     * 높이를 폭에 맞춰 보정해 어떤 런처에서도 심하게 찌그러지지 않게 한다.
      * Android 12+ 는 `OPTION_APPWIDGET_SIZES`(가질 수 있는 칸 크기 목록)도 주므로,
-     * 계산한 값과 가장 가까운 실제 칸 크기로 맞춰 준다.
+     * 계산한 값과 가장 가까운 실제 칸 크기로 마지막에 맞춰 준다.
      */
     private fun resolveBox(
         context: Context,
@@ -1381,8 +1415,12 @@ internal object WidgetRender {
         val minHeight = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
         val maxHeight = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
 
-        var widthDp = max(minWidth, maxWidth).toFloat()
-        var heightDp = max(minHeight, maxHeight).toFloat()
+        val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        var widthDp = (if (portrait) minWidth else maxWidth).toFloat()
+        var heightDp = (if (portrait) maxHeight else minHeight).toFloat()
+        // 방향에 맞는 값이 비어 있는 런처도 있다 — 그때만 네 값 중 큰 쪽으로 되돌아간다.
+        if (widthDp <= 0f) widthDp = max(minWidth, maxWidth).toFloat()
+        if (heightDp <= 0f) heightDp = max(minHeight, maxHeight).toFloat()
 
         // 크기 보정은 '있으면 좋은' 단계다. 여기서 나는 예외 때문에 위젯 전체가
         // 그려지지 않으면 안 되므로 실패하면 min/max 값 그대로 쓴다.
@@ -1398,11 +1436,20 @@ internal object WidgetRender {
         if (widthDp <= 0f) widthDp = FALLBACK_WIDTH_DP
         if (heightDp <= 0f) heightDp = FALLBACK_HEIGHT_DP
 
-        return WidgetBox(
-            widthDp = widthDp.coerceIn(MIN_WIDTH_DP, MAX_WIDTH_DP),
-            heightDp = heightDp.coerceIn(MIN_HEIGHT_DP, MAX_HEIGHT_DP),
-            density = density,
-        )
+        widthDp = widthDp.coerceIn(MIN_WIDTH_DP, MAX_WIDTH_DP)
+        heightDp = heightDp.coerceIn(MIN_HEIGHT_DP, MAX_HEIGHT_DP)
+
+        // ★ 가로:세로가 비정상으로 벌어지면(런처가 엉뚱한 값을 준 경우) 높이를 폭에 맞춰 보정한다.
+        //   Bitmap 은 이 비율로 그려지고 ImageView 는 fitCenter 로 비율을 지켜 그리므로,
+        //   여기서 비율만 정상 범위로 들어오면 글자가 짜부라지는 일이 없다.
+        val ratio = widthDp / heightDp
+        if (ratio > MAX_ASPECT) {
+            heightDp = widthDp / MAX_ASPECT
+        } else if (ratio < 1f / MAX_ASPECT) {
+            widthDp = heightDp * MAX_ASPECT
+        }
+
+        return WidgetBox(widthDp = widthDp, heightDp = heightDp, density = density)
     }
 
     /** Android 12+ 의 `OPTION_APPWIDGET_SIZES` 중 지금 크기와 가장 가까운 칸 크기로 맞춘다 */
@@ -1477,7 +1524,7 @@ internal object WidgetRender {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_message)
         views.setTextViewText(R.id.rw_message, message)
         views.setTextColor(R.id.rw_message, palette.secondary)
-        views.setTextViewTextSize(R.id.rw_message, TypedValue.COMPLEX_UNIT_PX, metrics.subtitle)
+        views.setTextViewTextSize(R.id.rw_message, TypedValue.COMPLEX_UNIT_PX, metrics.todaySubtitle)
         return views
     }
 

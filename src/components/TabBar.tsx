@@ -19,16 +19,18 @@ interface TabBarProps {
 }
 
 const ITEMS: ReadonlyArray<{ key: TabKey; label: string }> = [
-  { key: 'today', label: '오늘' },
+  { key: 'today', label: '루틴' },
   { key: 'stats', label: '달성률' },
   { key: 'widget', label: '위젯' },
   { key: 'settings', label: '설정' },
 ];
 
 /**
- * 화면 아래에 떠 있는 알약 탭바 — 오늘 | 달성률 | 위젯 | 설정.
+ * 화면 아래에 떠 있는 알약 탭바 — 루틴 | 달성률 | 위젯 | 설정.
  * 흰(다크: 짙은 회색) 알약 하나에 텍스트만 — 고른 항목만 검게 채운다.
  * + 버튼은 이 탭바에 붙이지 않고 바로 위(오른쪽 아래)에 따로 띄운다.
+ * 이미 그 탭을 눌러도 onChange 를 그대로 부른다 — App 이 '루틴' 탭에서는
+ * 몇 번을 눌러도 오늘 날짜로 돌아가도록 처리한다.
  */
 export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
   const { colors, isDark } = useTheme();

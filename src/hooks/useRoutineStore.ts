@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { createRoutineId } from '../constants/routines';
+import { createRoutineId, createTestRoutines } from '../constants/routines';
 import type { CompletionLog, PersistedState, Routine } from '../models/types';
 import type { WidgetToggle } from '../storage/androidWidget';
 import { loadState, saveState } from '../storage/routineStorage';
@@ -198,6 +198,65 @@ export function useRoutineStore() {
   );
 
   /**
+   * 루틴 순서를 바꾼다 — 넘긴 id 순서대로 `sortOrder` 를 0,1,2… 로 다시 매기고 저장한다.
+   * 목록에 없는 id 는 무시하고, 목록에서 빠진 루틴(동시에 추가된 것 등)은 맨 뒤에 붙인다.
+   * 저장되면 App 의 위젯 스냅샷 효과가 자동으로 돌아 홈 화면 위젯까지 같은 순서가 된다.
+   */
+  const reorderRoutines = useCallback(
+    (orderedIds: readonly string[]) => {
+      const prev = stateRef.current;
+      if (!prev) return;
+
+      const byId = new Map(prev.routines.map((routine) => [routine.id, routine]));
+      const next: Routine[] = [];
+      for (const id of orderedIds) {
+        const routine = byId.get(id);
+        if (!routine) continue;
+        byId.delete(id);
+        next.push(routine);
+      }
+      for (const routine of byId.values()) next.push(routine);
+
+      const changed = next.some(
+        (routine, index) =>
+          routine.sortOrder !== index || prev.routines[index]?.id !== routine.id,
+      );
+      if (!changed) return;
+
+      commit({
+        ...prev,
+        routines: next.map((routine, index) => ({ ...routine, sortOrder: index })),
+        updatedAt: Date.now(),
+      });
+      haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+    },
+    [commit],
+  );
+
+  /**
+   * 설정 탭의 '테스트용 루틴 14개 채우기' — 확인 창 없이 한 번에 갈아 끼운다.
+   * 루틴 id 가 모두 새로 발급되므로, 지워진 루틴의 완료 기록은 함께 정리한다
+   * (남겨 두면 아무 데도 쓰이지 않는 기록이 저장소에 계속 쌓인다).
+   */
+  const fillTestRoutines = useCallback(() => {
+    const prev = stateRef.current;
+    if (!prev) return;
+
+    const routines = createTestRoutines(new Date());
+    const ids = new Set(routines.map((routine) => routine.id));
+    const completions: CompletionLog = {};
+    for (const [key, value] of Object.entries(prev.completions)) {
+      const routineId = key.slice(key.indexOf('#') + 1);
+      if (ids.has(routineId)) completions[key] = value;
+    }
+
+    commit({ ...prev, routines, completions, updatedAt: Date.now() });
+    haptic(() =>
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+    );
+  }, [commit]);
+
+  /**
    * 위젯(안드로이드 홈 화면)에서 누른 체크를 실제 기록에 합칩니다.
    * 여러 건을 한 번에 반영하고, 실제로 바뀐 게 없으면 저장하지 않아요.
    */
@@ -242,5 +301,7 @@ export function useRoutineStore() {
     addRoutine,
     updateRoutine,
     deleteRoutine,
+    reorderRoutines,
+    fillTestRoutines,
   };
 }

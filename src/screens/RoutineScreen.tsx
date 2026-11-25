@@ -1,0 +1,392 @@
+import { useMemo, useRef, useState } from 'react';
+import {
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import { routinePointColor } from '../constants/emojiPalette';
+import type { CompletionLog, Routine } from '../models/types';
+import { SCREEN_PADDING, useTheme } from '../theme';
+import { WEEKDAY_LABELS, fromDateKey, weekdayIndex } from '../utils/date';
+import { getDayProgress, isCompleted } from '../utils/week';
+import { RoutineRow } from '../components/RoutineRow';
+
+interface RoutineScreenProps {
+  routines: Routine[];
+  completions: CompletionLog;
+  /** 지금 보고 있는 날짜 (`YYYY-MM-DD`) — 오늘이 아닌 과거일 수 있다 */
+  dateKey: string;
+  /** 오늘 (`YYYY-MM-DD`) */
+  todayDateKey: string;
+  /** 플로팅 탭바에 가리지 않도록 주는 아래 여백 */
+  bottomPadding: number;
+  onToggle: (routineId: string, dateKey: string) => void;
+  onEdit: (routine: Routine) => void;
+  /** 순서 편집을 마쳤을 때 — 새 순서대로 저장하고 위젯까지 동기화한다 */
+  onReorder: (orderedIds: string[]) => void;
+  /** 좌상단 날짜를 눌렀을 때 — 달력 모달을 연다 */
+  onOpenDatePicker: () => void;
+  /** '오늘로' 뱃지를 눌렀을 때 */
+  onJumpToToday: () => void;
+  /** 스와이프로 하루 이동 (-1 = 전날, +1 = 다음날) */
+  onShiftDate: (days: number) => void;
+}
+
+/**
+ * 루틴 화면 (예전 '오늘' 탭).
+ *
+ * - 좌상단 날짜를 누르면 달력에서 **과거 날짜**를 고를 수 있고,
+ *   화면을 좌→우로 스와이프하면 전날, 우→좌로 스와이프하면 다음날로 간다 (오늘까지만).
+ * - 과거 날짜에서도 그 날의 체크를 켜고 끌 수 있다.
+ * - 우상단 '편집'을 누르면 순서 편집 모드 — 각 줄의 ↑ / ↓ 로 자리를 바꾸고
+ *   '완료'를 누르면 저장된다 (저장되면 위젯 스냅샷도 자동으로 새로 만들어진다).
+ */
+export function RoutineScreen({
+  routines,
+  completions,
+  dateKey,
+  todayDateKey,
+  bottomPadding,
+  onToggle,
+  onEdit,
+  onReorder,
+  onOpenDatePicker,
+  onJumpToToday,
+  onShiftDate,
+}: RoutineScreenProps) {
+  const { colors } = useTheme();
+  const date = useMemo(() => fromDateKey(dateKey), [dateKey]);
+  const isToday = dateKey === todayDateKey;
+  const dayProgress = useMemo(
+    () => getDayProgress(routines, completions, dateKey),
+    [routines, completions, dateKey],
+  );
+
+  /** 순서 편집 모드인지 */
+  const [isEditing, setEditing] = useState(false);
+  /** 편집 중인 순서 (루틴 id 배열). '완료'를 눌러야 실제로 저장된다. */
+  const [draftOrder, setDraftOrder] = useState<string[] | null>(null);
+
+  const startEditing = () => {
+    setDraftOrder(routines.map((routine) => routine.id));
+    setEditing(true);
+  };
+
+  const finishEditing = () => {
+    if (draftOrder) onReorder(draftOrder);
+    setEditing(false);
+    setDraftOrder(null);
+  };
+
+  const cancelEditing = () => {
+    setEditing(false);
+    setDraftOrder(null);
+  };
+
+  const move = (index: number, direction: -1 | 1) => {
+    setDraftOrder((current) => {
+      const base = current ?? routines.map((routine) => routine.id);
+      const target = index + direction;
+      if (target < 0 || target >= base.length) return base;
+      const next = [...base];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  };
+
+  /** 화면에 그릴 순서 — 편집 중이면 임시 순서, 아니면 저장된 순서 */
+  const orderedRoutines = useMemo(() => {
+    if (!isEditing || !draftOrder) return routines;
+    const byId = new Map(routines.map((routine) => [routine.id, routine]));
+    const ordered: Routine[] = [];
+    for (const id of draftOrder) {
+      const routine = byId.get(id);
+      if (routine) {
+        byId.delete(id);
+        ordered.push(routine);
+      }
+    }
+    // 편집 중에 새로 추가된 루틴은 맨 뒤에 붙인다.
+    for (const routine of byId.values()) ordered.push(routine);
+    return ordered;
+  }, [isEditing, draftOrder, routines]);
+
+  // 스와이프로 날짜 이동 — 세로 스크롤·체크 터치와 겹치지 않게 수평 성분이 확실할 때만 잡는다.
+  const shiftRef = useRef(onShiftDate);
+  shiftRef.current = onShiftDate;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_event, gesture) =>
+          Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+        onPanResponderTerminationRequest: () => true,
+        onPanResponderRelease: (_event, gesture) => {
+          if (Math.abs(gesture.dx) <= 40 || Math.abs(gesture.dx) <= Math.abs(gesture.dy) * 1.5) {
+            return;
+          }
+          // 손가락이 오른쪽으로 = 전날, 왼쪽으로 = 다음날
+          shiftRef.current(gesture.dx > 0 ? -1 : 1);
+        },
+      }),
+    [],
+  );
+
+  return (
+    <View style={styles.root} {...panResponder.panHandlers}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={[styles.year, { color: colors.secondaryLabel }]}>
+              {date.getFullYear()}
+            </Text>
+            <View style={styles.dateRow}>
+              <Pressable
+                onPress={onOpenDatePicker}
+                accessibilityRole="button"
+                accessibilityLabel="날짜 선택"
+                accessibilityHint="달력에서 과거 날짜를 고를 수 있습니다."
+                hitSlop={8}
+                style={({ pressed }) => [styles.dateButton, { opacity: pressed ? 0.5 : 1 }]}
+              >
+                <Text style={[styles.date, { color: colors.label }]}>
+                  {date.getMonth() + 1}.{date.getDate()}{' '}
+                  <Text style={[styles.weekday, { color: colors.secondaryLabel }]}>
+                    {WEEKDAY_LABELS[weekdayIndex(date)]}
+                  </Text>
+                </Text>
+                <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
+              </Pressable>
+
+              {isToday ? null : (
+                <Pressable
+                  onPress={onJumpToToday}
+                  accessibilityRole="button"
+                  accessibilityLabel="오늘로 돌아가기"
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.todayBadge,
+                    { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <Text style={[styles.todayBadgeText, { color: colors.tint }]}>오늘로</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+
+          <View style={styles.headerRight}>
+            <Pressable
+              onPress={isEditing ? finishEditing : startEditing}
+              accessibilityRole="button"
+              accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.editButton,
+                { backgroundColor: isEditing ? colors.label : colors.fill, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.editButtonText,
+                  { color: isEditing ? colors.background : colors.secondaryLabel },
+                ]}
+              >
+                {isEditing ? '완료' : '편집'}
+              </Text>
+            </Pressable>
+
+            <Text style={[styles.counter, { color: colors.tertiaryLabel }]}>
+              <Text style={{ color: colors.label, fontWeight: '700' }}>
+                {dayProgress.completed}
+              </Text>
+              {' / '}
+              {dayProgress.total}
+            </Text>
+          </View>
+        </View>
+
+        {routines.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: colors.label }]}>아직 루틴이 없어요</Text>
+            <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
+              오른쪽 아래 + 버튼으로 매일 지키고 싶은 일을 추가해 보세요.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.list}>
+            {orderedRoutines.map((routine, index) => (
+              <RoutineRow
+                key={routine.id}
+                routine={routine}
+                completed={isCompleted(completions, dateKey, routine.id)}
+                color={routinePointColor(routine)}
+                isFirst={index === 0}
+                editing={isEditing}
+                canMoveUp={index > 0}
+                canMoveDown={index < orderedRoutines.length - 1}
+                onMoveUp={() => move(index, -1)}
+                onMoveDown={() => move(index, 1)}
+                onToggle={() => onToggle(routine.id, dateKey)}
+                onEdit={() => onEdit(routine)}
+              />
+            ))}
+          </View>
+        )}
+
+        {routines.length > 0 ? (
+          <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
+            {isEditing
+              ? '↑ ↓ 로 순서를 바꾸고 완료를 누르면 위젯에도 그대로 반영돼요'
+              : isToday
+                ? '길게 누르면 수정할 수 있어요 · 좌우로 밀면 날짜가 바뀌어요'
+                : '과거 기록을 보고 있어요 · 체크를 누르면 그 날 기록이 바뀌어요'}
+          </Text>
+        ) : null}
+
+        {isEditing ? (
+          <Pressable
+            onPress={cancelEditing}
+            accessibilityRole="button"
+            accessibilityLabel="편집 취소"
+            style={({ pressed }) => [styles.cancelButton, { opacity: pressed ? 0.55 : 1 }]}
+          >
+            <Text style={[styles.cancelText, { color: colors.secondaryLabel }]}>되돌리기</Text>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: 10,
+  },
+  header: {
+    paddingTop: 8,
+    paddingBottom: 18,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  headerLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  headerRight: {
+    alignItems: 'flex-end',
+    gap: 8,
+    paddingTop: 2,
+  },
+  year: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+  },
+  date: {
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -1.2,
+    fontVariant: ['tabular-nums'],
+  },
+  weekday: {
+    fontSize: 20,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+  },
+  chevron: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginLeft: 2,
+  },
+  todayBadge: {
+    paddingHorizontal: 9,
+    height: 24,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+  },
+  todayBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  editButton: {
+    paddingHorizontal: 12,
+    height: 30,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editButtonText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  counter: {
+    fontSize: 15,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  list: {
+    marginTop: 2,
+  },
+  empty: {
+    paddingVertical: 48,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  emptyBody: {
+    fontSize: 13.5,
+    fontWeight: '500',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  hint: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    textAlign: 'center',
+    marginTop: 22,
+    lineHeight: 16,
+  },
+  cancelButton: {
+    alignSelf: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+  },
+  cancelText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+});

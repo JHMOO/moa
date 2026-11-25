@@ -5,28 +5,30 @@ import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddRoutineSheet } from './src/components/AddRoutineSheet';
+import { DatePickerSheet } from './src/components/DatePickerSheet';
 import { AddFab, TabBar, type TabKey } from './src/components/TabBar';
 import { useAppSettings, type AppSettingsStore } from './src/hooks/useAppSettings';
 import { useRoutineStore, type RoutineDraft } from './src/hooks/useRoutineStore';
 import { useTodayKey } from './src/hooks/useTodayKey';
 import { useWidgetSettings } from './src/hooks/useWidgetSettings';
 import type { Routine } from './src/models/types';
-import { TodayScreen } from './src/screens/TodayScreen';
+import { RoutineScreen } from './src/screens/RoutineScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWidget';
 import { buildWidgetSnapshot, writeWidgetSnapshot } from './src/storage/widgetSnapshot';
 import { ThemeProvider, floatingBottomPadding, useTheme } from './src/theme';
+import { addDays, fromDateKey, toDateKey } from './src/utils/date';
 
 /**
  * 모아 — 매일 루틴을 체크하는 미니멀 리스트 앱
  *
  * 화면은 네 개다.
- *  - 오늘: 오늘의 루틴을 체크 (헤어라인 목록 + 동그란 체크)
+ *  - 루틴: 그 날의 루틴을 체크 (헤어라인 목록 + 동그란 체크) · 날짜를 골라 과거 기록도 고친다
  *  - 달성률: 주간 표 / 월간 타일 / 연간 도트 매트릭스
  *  - 위젯: 홈 화면 위젯 미리보기 + 위젯 설정
- *  - 설정: 테마(시스템/라이트/다크) · 햅틱
+ *  - 설정: 테마(시스템/라이트/다크) · 햅틱 · 테스트용 루틴 채우기
  *
  * 아래에는 폭을 다 쓰는 알약 탭바가 떠 있고, 동그란 + 버튼은 그 바로 위(오른쪽 아래)에 뜬다.
  * 상태·저장은 useRoutineStore, 위젯 설정은 useWidgetSettings,
@@ -69,6 +71,9 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
 
   const [tab, setTab] = useState<TabKey>('today');
   const [isSheetVisible, setSheetVisible] = useState(false);
+  /** 루틴 화면이 보고 있는 날짜 — 과거를 볼 수 있고, 오늘을 넘어가지는 않는다 */
+  const [selectedDateKey, setSelectedDateKey] = useState(todayDateKey);
+  const [isDatePickerVisible, setDatePickerVisible] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
   /** 저장할 때 고칠 루틴 id (null이면 새 루틴) — 시트를 열 때 확정된다 */
   const editingIdRef = useRef<string | null>(null);
@@ -135,6 +140,18 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     };
   }, [storeReady, applyWidgetToggles]);
 
+  /** 자정이 지나 '오늘'이 바뀌면, 오늘을 보고 있던 화면도 같이 넘어간다 */
+  const previousTodayRef = useRef(todayDateKey);
+  useEffect(() => {
+    const previous = previousTodayRef.current;
+    previousTodayRef.current = todayDateKey;
+    setSelectedDateKey((current) => {
+      if (current > todayDateKey) return todayDateKey; // 미래는 없다
+      if (current === previous) return todayDateKey; // 오늘을 보고 있었으면 새 오늘로
+      return current;
+    });
+  }, [todayDateKey]);
+
   const openCreateSheet = useCallback(() => {
     setEditingRoutine(null);
     editingIdRef.current = null;
@@ -171,15 +188,39 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
 
   /** 체크할 때 설정에 따라 가볍게 진동 */
   const handleToggle = useCallback(
-    (routineId: string) => {
+    (routineId: string, dateKey: string = todayDateKey) => {
       if (appSettings.settings.haptics) {
         Haptics.selectionAsync().catch(() => {
           // 진동을 지원하지 않는 기기에서는 조용히 넘어간다.
         });
       }
-      store.toggleCompletion(routineId);
+      store.toggleCompletion(routineId, dateKey);
     },
-    [appSettings.settings.haptics, store.toggleCompletion],
+    [appSettings.settings.haptics, store.toggleCompletion, todayDateKey],
+  );
+
+  /** 스와이프·달력으로 날짜를 옮긴다 — 오늘을 넘어 미래로는 가지 않는다 */
+  const shiftDate = useCallback(
+    (days: number) => {
+      setSelectedDateKey((current) => {
+        const next = toDateKey(addDays(fromDateKey(current), days));
+        return next > todayDateKey ? todayDateKey : next;
+      });
+    },
+    [todayDateKey],
+  );
+
+  const jumpToToday = useCallback(() => {
+    setSelectedDateKey(todayDateKey);
+  }, [todayDateKey]);
+
+  /** 하단 탭 — '루틴' 탭을 누르면 언제나 오늘로 돌아온다 (이미 그 탭이어도) */
+  const handleTabChange = useCallback(
+    (next: TabKey) => {
+      if (next === 'today') setSelectedDateKey(todayDateKey);
+      setTab(next);
+    },
+    [todayDateKey],
   );
 
   const toggleWidgetRoutine = useCallback(
@@ -199,13 +240,18 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       {store.isReady ? (
         <View style={[styles.body, { paddingTop: insets.top }]}>
           {tab === 'today' ? (
-            <TodayScreen
+            <RoutineScreen
               routines={store.routines}
               completions={store.completions}
+              dateKey={selectedDateKey}
               todayDateKey={todayDateKey}
               bottomPadding={bottomPadding}
               onToggle={handleToggle}
               onEdit={openEditSheet}
+              onReorder={store.reorderRoutines}
+              onOpenDatePicker={() => setDatePickerVisible(true)}
+              onJumpToToday={jumpToToday}
+              onShiftDate={shiftDate}
             />
           ) : tab === 'stats' ? (
             <StatsScreen
@@ -233,6 +279,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               settings={appSettings.settings}
               bottomPadding={bottomPadding}
               onUpdate={appSettings.update}
+              onFillTestRoutines={store.fillTestRoutines}
             />
           )}
         </View>
@@ -242,10 +289,21 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         </View>
       )}
 
-      <TabBar active={tab} bottomInset={insets.bottom} onChange={setTab} />
+      <TabBar active={tab} bottomInset={insets.bottom} onChange={handleTabChange} />
       {tab !== 'settings' ? (
         <AddFab bottomInset={insets.bottom} onPress={openCreateSheet} />
       ) : null}
+
+      <DatePickerSheet
+        visible={isDatePickerVisible}
+        selectedDateKey={selectedDateKey}
+        todayDateKey={todayDateKey}
+        onSelect={(dateKey) => {
+          setSelectedDateKey(dateKey);
+          setDatePickerVisible(false);
+        }}
+        onClose={() => setDatePickerVisible(false)}
+      />
 
       <AddRoutineSheet
         key={sheetSession}

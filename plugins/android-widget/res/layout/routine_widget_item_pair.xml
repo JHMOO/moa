@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ① 오늘 체크 위젯의 한 줄에 루틴 둘 (넓은 위젯의 2열 그리드).
-     두 칸의 폭·높이는 가중치로 반씩 나눈다. -->
+     ★ 높이는 **28dp 고정** — 가중치로 위젯 높이를 나누지 않는다 (위에서부터 차곡차곡).
+       두 칸의 폭만 weight 1 로 반씩 나눈다. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rw_pair_root"
     android:layout_width="match_parent"
-    android:layout_height="0dp"
-    android:layout_weight="1"
+    android:layout_height="28dp"
     android:orientation="horizontal">
 
     <LinearLayout
@@ -21,7 +22,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:singleLine="true"
-            android:textSize="15sp" />
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/rw_pair_left_title"
@@ -33,7 +34,7 @@
             android:paddingRight="2dp"
             android:singleLine="true"
             android:textColor="#111111"
-            android:textSize="13sp"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
 
         <ImageView
@@ -57,7 +58,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:singleLine="true"
-            android:textSize="15sp" />
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/rw_pair_right_title"
@@ -69,7 +70,7 @@
             android:paddingRight="2dp"
             android:singleLine="true"
             android:textColor="#111111"
-            android:textSize="13sp"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
 
         <ImageView

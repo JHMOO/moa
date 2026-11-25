@@ -4,7 +4,13 @@
 
      ★ Bitmap 을 못 그리거나 런처가 받지 못하는 경우에도 **투명 화면**이 남지 않도록
        카드 배경과 안내 문구(rw_stats_text)를 기본으로 두고, Bitmap 이 성공하면
-       rw_stats_text 를 GONE 으로 숨긴다. -->
+       rw_stats_text 를 GONE 으로 숨긴다.
+
+     ★ scaleType 은 fitXY 가 아니라 **fitCenter**.
+       fitXY 는 Bitmap 을 뷰 크기에 무조건 늘려 붙이기 때문에, 런처가 알려 준
+       크기와 실제 뷰 크기가 조금만 달라도 글자가 세로로 짜부러진다.
+       fitCenter 는 비율을 지켜 그리고, 비율이 남는 쪽은 같은 카드 배경으로 비워 둔다.
+       (WidgetRender.kt 가 Bitmap 을 위젯 비율과 같게 그리고 비정상 비율은 보정한다.) -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rw_stats_root"
     android:layout_width="match_parent"
@@ -16,7 +22,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@string/routine_widget_stats_label"
-        android:scaleType="fitXY" />
+        android:scaleType="fitCenter" />
 
     <TextView
         android:id="@+id/rw_stats_text"

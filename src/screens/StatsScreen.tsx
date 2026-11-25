@@ -222,8 +222,7 @@ function WeekSection({
             );
           })}
         </Pressable>
-      ))}
-    </View>
+      ))}    </View>
   );
 }
 
@@ -287,7 +286,7 @@ function MonthSection({
             monthGrid={monthGrid}
             completions={completions}
             width={tileWidth}
-            onEdit={() => onEdit(routineStat.routine)}
+            onEdit={onEdit}
           />
         ))}
       </View>
@@ -334,7 +333,7 @@ function YearSection({
             completions={completions}
             reference={reference}
             isFirst={index === 0}
-            onEdit={() => onEdit(routineStat.routine)}
+            onEdit={onEdit}
           />
         ))}
       </View>
@@ -440,6 +439,8 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '800',
+    lineHeight: 24,
+    textAlign: 'center',
   },
   bigTitle: {
     fontSize: 28,

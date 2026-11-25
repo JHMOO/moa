@@ -195,15 +195,6 @@ export function getPeriodStat(
   };
 }
 
-/** 달성률 화면 위쪽의 한 줄 요약 문구 */
-export function describePeriodStat(stat: PeriodStat): string {
-  const { range } = stat;
-  if (range.period === 'week') {
-    return `루틴 ${stat.routines.length}개 · 목표 달성 ${stat.routinesAchieved}개 · ${stat.activeDays}일 활동`;
-  }
-  return `루틴 ${stat.routines.length}개 · ${range.elapsedDays}일 중 ${stat.activeDays}일 활동 · 목표 달성 ${stat.routinesAchieved}개`;
-}
-
 /** 월간 그리드 한 칸 (달 시작 전 빈칸은 null) */
 export interface MonthCell {
   dateKey: ISODateKey;

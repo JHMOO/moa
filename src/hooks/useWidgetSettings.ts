@@ -68,5 +68,3 @@ export function useWidgetSettings() {
 
   return { settings, isReady, update, toggleRoutine, selectAll };
 }
-
-export type WidgetSettingsStore = ReturnType<typeof useWidgetSettings>;

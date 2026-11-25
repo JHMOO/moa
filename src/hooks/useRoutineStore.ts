@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { createRoutineId } from '../constants/routines';
-import type { PersistedState, Routine } from '../models/types';
+import type { CompletionLog, PersistedState, Routine } from '../models/types';
 import { loadState, saveState } from '../storage/routineStorage';
 import { fromDateKey, todayKey } from '../utils/date';
 import {
@@ -17,6 +17,10 @@ export interface RoutineDraft {
   emoji: string;
   weeklyGoal: number;
 }
+
+/** 상태를 아직 불러오기 전에 돌려줄 빈 값 (매 렌더마다 새 배열을 만들지 않도록 고정) */
+const NO_ROUTINES: Routine[] = [];
+const NO_COMPLETIONS: CompletionLog = {};
 
 function clampGoal(goal: number): number {
   return Math.max(1, Math.min(7, Math.round(goal)));
@@ -196,13 +200,11 @@ export function useRoutineStore() {
     isReady: state !== null,
     /** 위젯 스냅샷 등 원본 상태가 필요한 곳에 그대로 넘긴다 */
     state,
-    routines: state?.routines ?? [],
-    completions: state?.completions ?? {},
+    routines: state?.routines ?? NO_ROUTINES,
+    completions: state?.completions ?? NO_COMPLETIONS,
     toggleCompletion,
     addRoutine,
     updateRoutine,
     deleteRoutine,
   };
 }
-
-export type RoutineStore = ReturnType<typeof useRoutineStore>;

@@ -64,11 +64,6 @@ export function startOfWeek(reference: Date = new Date()): Date {
   return addDays(base, -offset);
 }
 
-/** 일요일 00:00 (그 주의 마지막 날) */
-export function endOfWeek(reference: Date = new Date()): Date {
-  return addDays(startOfWeek(reference), 6);
-}
-
 /** 월요일 기준 요일 인덱스 (월=0 … 일=6) */
 export function weekdayIndex(reference: Date = new Date()): number {
   return (startOfDay(reference).getDay() + 6) % 7;
@@ -100,13 +95,4 @@ export function formatWeekRange(reference: Date = new Date()): string {
     return `${formatMonthDay(start)} – ${end.getDate()}일`;
   }
   return `${formatMonthDay(start)} – ${formatMonthDay(end)}`;
-}
-
-/** 시간대에 맞춘 인사말 */
-export function greeting(now: Date = new Date()): string {
-  const hour = now.getHours();
-  if (hour < 5) return '늦은 시간이네요';
-  if (hour < 12) return '좋은 아침이에요';
-  if (hour < 18) return '좋은 오후예요';
-  return '좋은 저녁이에요';
 }

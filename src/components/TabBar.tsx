@@ -105,9 +105,7 @@ export function AddFab({ bottomInset, onPress }: AddFabProps) {
       ]}
     >
       <View style={[styles.plusBar, { backgroundColor: colors.onTint }]} />
-      <View
-        style={[styles.plusBar, styles.plusBarVertical, { backgroundColor: colors.onTint }]}
-      />
+      <View style={[styles.plusBarVertical, { backgroundColor: colors.onTint }]} />
     </Pressable>
   );
 }
@@ -140,6 +138,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: -0.2,
+    lineHeight: 17,
+    textAlign: 'center',
   },
   fab: {
     position: 'absolute',
@@ -154,15 +154,22 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 6,
   },
+  /** + 기호의 가로획 — 정확히 가운데에 놓는다 */
   plusBar: {
+    position: 'absolute',
     width: 20,
     height: 2,
     borderRadius: 1,
-  },
-  plusBarVertical: {
-    position: 'absolute',
     top: (FAB_SIZE - 2) / 2,
     left: (FAB_SIZE - 20) / 2,
-    transform: [{ rotate: '90deg' }],
+  },
+  /** + 기호의 세로획 — 회전 없이 좌표로만 가운데 맞춤 (1px도 틀어지지 않게) */
+  plusBarVertical: {
+    position: 'absolute',
+    width: 2,
+    height: 20,
+    borderRadius: 1,
+    top: (FAB_SIZE - 20) / 2,
+    left: (FAB_SIZE - 2) / 2,
   },
 });

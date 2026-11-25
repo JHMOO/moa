@@ -8,7 +8,6 @@ import {
   accentColor,
   type AccentKey,
   type AppSettings,
-  type ThemeMode,
 } from '../storage/appSettings';
 import { SCREEN_PADDING, useTheme } from '../theme';
 
@@ -227,6 +226,8 @@ const styles = StyleSheet.create({
   themeButtonText: {
     fontSize: 14,
     letterSpacing: -0.2,
+    lineHeight: 19,
+    textAlign: 'center',
   },
   divider: {
     height: StyleSheet.hairlineWidth,

@@ -13,7 +13,6 @@ import {
   getMonthGrid,
   getPeriodStat,
   getYearGrass,
-  isRoutineDone,
   type StatsPeriod,
 } from '../utils/periods';
 import {
@@ -44,7 +43,6 @@ import {
  *     `today.size`·`stats.size`·`stats.period`를 싣고, 임의 개수(maxItems)를 없앴다.
  */
 export const WIDGET_SNAPSHOT_KEY = 'daily-routine-app:widget-snapshot';
-export const WIDGET_SUITE = 'group.com.jhmo.dailyroutine';
 
 /** 위젯 아이콘·목록에 필요한 루틴 하나의 상태 */
 export interface WidgetRoutineItem {
@@ -246,6 +244,22 @@ export function buildStatsWidgetPayload(
   const monthGrid = period === 'month' ? getMonthGrid(reference) : [];
   const yearWeeks = period === 'year' ? getYearGrass(reference) : [];
 
+  /** 루틴별 완료 날짜 집합 — 칸마다 키 문자열을 만드는 대신 한 번만 모아 둔다 (연간 365칸 × 루틴 수) */
+  const doneDatesByRoutine = new Map<string, Set<string>>();
+  for (const key of Object.keys(log)) {
+    const dateKey = key.slice(0, 10);
+    const routineId = key.slice(11);
+    if (!routineId) continue;
+    const set = doneDatesByRoutine.get(routineId);
+    if (set) {
+      set.add(dateKey);
+    } else {
+      doneDatesByRoutine.set(routineId, new Set([dateKey]));
+    }
+  }
+  const doneDatesOf = (routineId: string) =>
+    doneDatesByRoutine.get(routineId) ?? new Set<string>();
+
   const items: WidgetStatsItem[] = visible.map((routineStat) => {
     const base: WidgetStatsItem = {
       id: routineStat.routine.id,
@@ -258,12 +272,12 @@ export function buildStatsWidgetPayload(
       isGoalReached: routineStat.isGoalReached,
     };
 
+    const doneDates = doneDatesOf(routineStat.routine.id);
+
     if (period === 'week') {
       return {
         ...base,
-        completedDays: days.map((day) =>
-          isRoutineDone(log, day.dateKey, routineStat.routine.id),
-        ),
+        completedDays: days.map((day) => doneDates.has(day.dateKey)),
       };
     }
 
@@ -275,7 +289,7 @@ export function buildStatsWidgetPayload(
             ? {
                 dateKey: cell.dateKey,
                 day: cell.day,
-                done: isRoutineDone(log, cell.dateKey, routineStat.routine.id),
+                done: doneDates.has(cell.dateKey),
                 isToday: cell.isToday,
                 isFuture: cell.isFuture,
               }
@@ -291,7 +305,7 @@ export function buildStatsWidgetPayload(
         days: week.days.map((day) => ({
           dateKey: day.dateKey,
           inYear: day.inYear,
-          done: isRoutineDone(log, day.dateKey, routineStat.routine.id),
+          done: doneDates.has(day.dateKey),
           isToday: day.isToday,
           isFuture: day.isFuture,
         })),

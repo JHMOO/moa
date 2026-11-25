@@ -84,8 +84,3 @@ export function lastEmoji(text: string): string | null {
   }
   return null;
 }
-
-/** 문자열 전체가 이모지 한 덩어리인지 (저장된 값 검사용) */
-export function isEmoji(text: string): boolean {
-  return hasBase(text) && EMOJI_FULL.test(text);
-}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -118,6 +118,16 @@ const METRICS: Record<WidgetSize, Metrics> = {
 
 /** 대형 위젯 2열 그리드 사이 간격 */
 const GRID_COLUMN_GAP = 8;
+/** 대형 위젯 2열 그리드의 줄 사이 간격 — 8줄(16개)까지 카드 안에 넣기 위해 좁게 */
+const GRID_ROW_GAP = 3;
+/** 2열 칸 안의 글자·체크 크기 (16개를 넘치지 않게 컴팩트하게) */
+const CELL = {
+  emoji: 12,
+  emojiWidth: 18,
+  title: 11.5,
+  check: 15,
+  gap: 4,
+} as const;
 
 /** 미리보기 카드의 실제 픽셀 폭 (화면 폭 기준) */
 function useWidgetBox(size: WidgetSize) {
@@ -164,16 +174,16 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
   const { boxWidth, aspect } = useWidgetBox(size);
   const [itemsBox, setItemsBox] = useState({ width: 0, height: 0 });
 
-  // 대형은 2열 그리드 — 줄과 칸을 남는 높이에 맞춰 정확히 나눈다.
+  // 대형은 2열 그리드 — 줄과 칸을 남는 높이에 맞춰 정확히 나눈다 (최대 16개).
   const isGrid = size === 'large';
   const columns = isGrid ? 2 : 1;
   const rows = Math.max(1, Math.ceil(payload.items.length / columns));
+  const rowGap = isGrid ? GRID_ROW_GAP : metrics.rowGap;
   const gridWidth = itemsBox.width > 0 ? itemsBox.width : boxWidth - metrics.padding * 2;
   const cellWidth = isGrid ? Math.floor((gridWidth - GRID_COLUMN_GAP) / 2) : undefined;
   const fallbackHeight = (boxWidth - metrics.padding * 2) * 0.72;
   const cellHeight = isGrid
-    ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) -
-        metrics.rowGap * (rows - 1)) /
+    ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) - rowGap * (rows - 1)) /
       rows
     : undefined;
 
@@ -228,7 +238,7 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
         <View
           style={[
             styles.list,
-            { flex: 1, rowGap: metrics.rowGap },
+            { flex: 1, rowGap },
             isGrid
               ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: GRID_COLUMN_GAP }
               : { flexDirection: 'column' },
@@ -259,7 +269,7 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
   );
 }
 
-function TodayWidgetItem({
+const TodayWidgetItem = memo(function TodayWidgetItem({
   item,
   metrics,
   width,
@@ -289,7 +299,7 @@ function TodayWidgetItem({
           ? {
               width,
               height,
-              gap: 5,
+              gap: CELL.gap,
               paddingHorizontal: 2,
               opacity: pressed ? 0.55 : 1,
             }
@@ -303,7 +313,11 @@ function TodayWidgetItem({
       ]}
     >
       <Text
-        style={{ fontSize: isCell ? 13 : metrics.emoji, width: isCell ? 20 : metrics.emojiBox }}
+        style={{
+          fontSize: isCell ? CELL.emoji : metrics.emoji,
+          width: isCell ? CELL.emojiWidth : metrics.emojiBox,
+          textAlign: 'center',
+        }}
       >
         {item.emoji}
       </Text>
@@ -313,7 +327,8 @@ function TodayWidgetItem({
           styles.itemTitle,
           {
             color: item.isCompletedToday ? colors.secondaryLabel : colors.label,
-            fontSize: isCell ? 12 : metrics.rowTitle,
+            fontSize: isCell ? CELL.title : metrics.rowTitle,
+            lineHeight: isCell ? CELL.title * 1.2 : undefined,
             textDecorationLine: item.isCompletedToday ? 'line-through' : 'none',
           },
         ]}
@@ -323,11 +338,11 @@ function TodayWidgetItem({
       <CheckCircle
         completed={item.isCompletedToday}
         color={item.color}
-        size={isCell ? 16 : metrics.check}
+        size={isCell ? CELL.check : metrics.check}
       />
     </Pressable>
   );
-}
+});
 
 interface StatsWidgetPreviewProps {
   payload: WidgetStatsPayload;
@@ -354,15 +369,15 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
       : metrics.rowHeight;
   const availableWidth = itemsBox.width > 0 ? itemsBox.width : boxWidth - metrics.padding * 2;
 
-  // 대형은 2열 그리드 — 한 칸에 이모지·이름·기간 시각화를 모두 넣는다.
+  // 대형은 2열 그리드 — 한 칸에 이모지·이름·기간 시각화를 모두 넣는다 (최대 8개 = 2열 × 4줄).
   const isGrid = size === 'large';
   const columns = isGrid ? 2 : 1;
   const rows = Math.max(1, Math.ceil(count / columns));
+  const gridRowGap = isGrid ? GRID_ROW_GAP : metrics.rowGap;
   const cellWidth = isGrid ? Math.floor((availableWidth - GRID_COLUMN_GAP) / 2) : undefined;
   const fallbackHeight = (boxWidth - metrics.padding * 2) * 0.72;
   const cellHeight = isGrid
-    ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) -
-        metrics.rowGap * (rows - 1)) /
+    ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) - gridRowGap * (rows - 1)) /
       rows
     : undefined;
 
@@ -424,7 +439,7 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
         <View
           style={[
             styles.list,
-            { flex: 1, rowGap: metrics.rowGap },
+            { flex: 1, rowGap: gridRowGap },
             isGrid
               ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: GRID_COLUMN_GAP }
               : { flexDirection: 'column' },
@@ -467,7 +482,7 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
   );
 }
 
-function StatsWidgetItem({
+const StatsWidgetItem = memo(function StatsWidgetItem({
   item,
   metrics,
   size,
@@ -565,7 +580,8 @@ function StatsWidgetItem({
         <MiniMonth
           cells={item.monthCells}
           color={item.color}
-          cell={monthCell}
+          cellW={monthCell}
+          cellH={monthCell}
           cellGap={monthGap}
         />
       ) : null}
@@ -596,13 +612,13 @@ function StatsWidgetItem({
       ) : null}
     </View>
   );
-}
+});
 
 /**
  * 대형 달성률 위젯의 한 칸 (2열 그리드).
  * 위: 이모지 + 이름 + 달성 수 / 아래: 기간 시각화(주간 도트 · 월간 칸 · 연간 잔디).
  */
-function StatsWidgetCell({
+const StatsWidgetCell = memo(function StatsWidgetCell({
   item,
   metrics,
   period,
@@ -621,18 +637,19 @@ function StatsWidgetCell({
   const paddingH = Math.max(4, metrics.padding * 0.35);
   const paddingV = Math.max(2, metrics.rowGap * 0.5);
   const innerWidth = Math.max(20, width - paddingH * 2);
-  const topRow = 15;
+  // 2열 × 4줄(8개)에서 칸이 넉넉하면 글자를 한 단계 키워 읽기 쉽게 한다.
+  const roomy = height >= 46;
+  const topRow = roomy ? 17 : 15;
   const vizHeight = Math.max(6, height - paddingV * 2 - topRow - 3);
 
   // 주간 도트는 칸 폭과 높이 중 작은 쪽에 맞춘다.
-  const weekDot = Math.max(3, Math.min(8, (innerWidth - 1.6 * 6) / 7, vizHeight));
+  const weekDot = Math.max(3, Math.min(10, (innerWidth - 1.6 * 6) / 7, vizHeight));
 
-  // 월간 칸도 7열 · 6줄이 칸 안에 정확히 들어가게 계산한다.
+  // 월간 칸은 7열 · 6줄 — 가로는 칸 폭을 끝까지 쓰고 세로만 높이에 맞춘다
+  // (정사각형으로 줄이면 6pt 남짓으로 작아져, 달력 모양이 뭉개진다).
   const monthGap = Math.max(0.4, Math.min(1.2, innerWidth * 0.012));
-  const monthCell = Math.max(
-    2.5,
-    Math.min(10, (innerWidth - monthGap * 6) / 7, (vizHeight - monthGap * 5) / 6),
-  );
+  const monthCellW = Math.max(2.5, Math.min(24, (innerWidth - monthGap * 6) / 7));
+  const monthCellH = Math.max(2.5, Math.min(12, (vizHeight - monthGap * 5) / 6));
 
   return (
     <View
@@ -646,10 +663,15 @@ function StatsWidgetCell({
       }}
     >
       <View style={styles.cellTop}>
-        <Text style={{ fontSize: 12, width: 16 }}>{item.emoji}</Text>
+        <Text style={{ fontSize: roomy ? 13 : 12, width: roomy ? 18 : 16, textAlign: 'center' }}>
+          {item.emoji}
+        </Text>
         <Text
           numberOfLines={1}
-          style={[styles.itemTitle, { flex: 1, color: colors.label, fontSize: 11.5 }]}
+          style={[
+            styles.itemTitle,
+            { flex: 1, color: colors.label, fontSize: roomy ? 12 : 11.5 },
+          ]}
         >
           {item.title}
         </Text>
@@ -659,7 +681,7 @@ function StatsWidgetCell({
             styles.cellCount,
             {
               color: item.isGoalReached ? item.color : colors.secondaryLabel,
-              fontSize: 9.5,
+              fontSize: roomy ? 10 : 9.5,
             },
           ]}
         >
@@ -676,7 +698,8 @@ function StatsWidgetCell({
           <MiniMonth
             cells={item.monthCells}
             color={item.color}
-            cell={monthCell}
+            cellW={monthCellW}
+            cellH={monthCellH}
             cellGap={monthGap}
           />
         ) : null}
@@ -691,9 +714,9 @@ function StatsWidgetCell({
       </View>
     </View>
   );
-}
+});
 
-function WeekDots({ item, dot }: { item: WidgetStatsItem; dot: number }) {
+const WeekDots = memo(function WeekDots({ item, dot }: { item: WidgetStatsItem; dot: number }) {
   const { colors } = useTheme();
   const days = item.completedDays ?? [];
 
@@ -714,52 +737,77 @@ function WeekDots({ item, dot }: { item: WidgetStatsItem; dot: number }) {
       ))}
     </View>
   );
-}
+});
 
-/** 월간 미니 그리드 — 7열 사각박스, 완료한 날은 루틴 포인트 컬러 */
-function MiniMonth({
+/**
+ * 월간 미니 그리드 — 7열 사각박스, 완료한 날은 루틴 포인트 컬러.
+ *
+ * `flexWrap`으로 흘려보내면 소수점 폭 때문에 6칸에서 줄이 바뀌어 계단처럼 어긋난다.
+ * 그래서 7칸씩 줄을 직접 만들고 `space-between`으로 폭을 정확히 나눠 쓴다.
+ */
+const MiniMonth = memo(function MiniMonth({
   cells,
   color,
-  cell,
+  cellW,
+  cellH,
   cellGap,
 }: {
   cells: Array<WidgetMonthCell | null>;
   color: string;
-  cell: number;
+  cellW: number;
+  cellH: number;
   cellGap: number;
 }) {
   const { colors } = useTheme();
 
+  const rows = useMemo(() => {
+    const rowsOfWeek: Array<Array<WidgetMonthCell | null>> = [];
+    for (let index = 0; index < cells.length; index += 7) {
+      rowsOfWeek.push(cells.slice(index, index + 7));
+    }
+    return rowsOfWeek;
+  }, [cells]);
+
   return (
-    <View style={[styles.monthGrid, { width: (cell + cellGap) * 7, rowGap: cellGap }]}>
-      {cells.map((day, index) =>
-        day ? (
-          <View
-            key={day.dateKey}
-            style={{
-              width: cell,
-              height: cell,
-              marginRight: cellGap,
-              borderRadius: Math.max(1, cell * 0.26),
-              backgroundColor: day.done ? color : colors.track,
-              opacity: !day.done && day.isFuture ? 0.45 : 1,
-              borderWidth: day.isToday ? 1 : 0,
-              borderColor: colors.tint,
-            }}
-          />
-        ) : (
-          <View
-            key={`empty-${index}`}
-            style={{ width: cell, height: cell, marginRight: cellGap }}
-          />
-        ),
-      )}
+    <View style={{ width: cellW * 7 + cellGap * 6, rowGap: cellGap }}>
+      {rows.map((week, weekIndex) => (
+        <View
+          key={`week-${weekIndex}`}
+          style={{ flexDirection: 'row', justifyContent: 'space-between' }}
+        >
+          {Array.from({ length: 7 }, (_, dayIndex) => {
+            const day = week[dayIndex] ?? null;
+            if (!day) {
+              return (
+                <View
+                  key={`empty-${weekIndex}-${dayIndex}`}
+                  style={{ width: cellW, height: cellH }}
+                />
+              );
+            }
+            return (
+              <View
+                key={day.dateKey}
+                style={{
+                  width: cellW,
+                  height: cellH,
+                  borderRadius: Math.max(1, Math.min(cellW, cellH) * 0.26),
+                  backgroundColor: day.done ? color : colors.track,
+                  opacity: !day.done && day.isFuture ? 0.45 : 1,
+                  borderWidth: day.isToday ? 1 : 0,
+                  borderColor: colors.tint,
+                }}
+              />
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
-}
+});
 
 /** 연간 미니 잔디 — 열 = 한 주, 행 = 월~일 */
-function MiniGrass({
+const MiniGrass = memo(function MiniGrass({
   weeks,
   color,
   width,
@@ -796,7 +844,7 @@ function MiniGrass({
       ))}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   header: {
@@ -875,6 +923,7 @@ const styles = StyleSheet.create({
   },
   cellViz: {
     flex: 1,
+    alignItems: 'center',
     justifyContent: 'flex-start',
   },
   dots: {

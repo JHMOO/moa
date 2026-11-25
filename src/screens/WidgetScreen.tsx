@@ -11,7 +11,6 @@ import {
 import {
   WIDGET_PERIOD_OPTIONS,
   WIDGET_SIZE_OPTIONS,
-  WIDGET_STATS_CAPACITY,
   WIDGET_TODAY_CAPACITY,
   isPeriodAllowed,
   normalizeStatsView,
@@ -132,7 +131,7 @@ export function WidgetScreen({
           ① 오늘 루틴 체크
         </Text>
         <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
-          {SIZE_CAPTION[settings.todaySize]} · {WIDGET_TODAY_CAPACITY[settings.todaySize]}개
+          {SIZE_CAPTION[settings.todaySize]} · 최대 {WIDGET_TODAY_CAPACITY[settings.todaySize]}개
         </Text>
       </View>
       <TodayWidgetPreview
@@ -158,7 +157,7 @@ export function WidgetScreen({
         <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
           {PERIOD_LABEL[statsPayload.period]} · {statsPayload.completedTotal}/
           {statsPayload.denominatorTotal}
-          {statsPayload.unit}
+          {statsPayload.unit} · 최대 {statsPayload.capacity}개
         </Text>
       </View>
       <StatsWidgetPreview payload={statsPayload} />
@@ -275,7 +274,8 @@ export function WidgetScreen({
       </View>
 
       <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
-        크기·기간을 고르면 미리보기와 위젯 스냅샷이 바로 함께 바뀌어요.
+        크기·기간을 고르면 미리보기와 위젯 스냅샷이 바로 함께 바뀌어요.{'\n'}
+        대형은 체크 16개(2열 × 8줄), 달성률 8개(2열 × 4줄)까지 보여요.
       </Text>
     </ScrollView>
   );

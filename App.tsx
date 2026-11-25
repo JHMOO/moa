@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,6 +31,9 @@ import { ThemeProvider, floatingBottomPadding, useTheme } from './src/theme';
  * 상태·저장은 useRoutineStore, 위젯 설정은 useWidgetSettings,
  * 앱 설정(색·테마)은 useAppSettings가 맡고 ThemeProvider가 모든 화면에 내려 준다.
  * 2단계 위젯이 읽을 JSON은 src/storage/widgetSnapshot.ts 가 만든다.
+ *
+ * 루틴 시트는 열릴 때마다 `sheetSession`을 올려 **새로 마운트**한다.
+ * 그래서 이전에 열었던 수정/추가 상태나 제출 잠금이 다음 열림에 남지 않는다.
  */
 export default function App() {
   return (
@@ -69,6 +72,10 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   const [tab, setTab] = useState<TabKey>('today');
   const [isSheetVisible, setSheetVisible] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
+  /** 저장할 때 고칠 루틴 id (null이면 새 루틴) — 시트를 열 때 확정된다 */
+  const editingIdRef = useRef<string | null>(null);
+  /** 시트를 열 때마다 올린다 — AddRoutineSheet를 새로 마운트하는 key */
+  const [sheetSession, setSheetSession] = useState(0);
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
 
   /** 탭바와 그 위의 + 버튼에 가리지 않도록 주는 아래 여백 */
@@ -92,37 +99,62 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     return () => clearTimeout(timer);
   }, [store.state, widget.isReady, widget.settings]);
 
-  const openCreateSheet = () => {
+  const openCreateSheet = useCallback(() => {
     setEditingRoutine(null);
+    editingIdRef.current = null;
+    setSheetSession((session) => session + 1);
     setSheetVisible(true);
-  };
+  }, []);
 
-  const openEditSheet = (routine: Routine) => {
+  const openEditSheet = useCallback((routine: Routine) => {
     setEditingRoutine(routine);
+    // 저장 시 어느 루틴을 고칠지 — 화면 상태(클로저)와 무관하게 여기서 확정해 둔다.
+    editingIdRef.current = routine.id;
+    setSheetSession((session) => session + 1);
     setSheetVisible(true);
-  };
+  }, []);
 
-  const closeSheet = () => {
+  const closeSheet = useCallback(() => {
     setSheetVisible(false);
-  };
+  }, []);
 
-  const handleSubmit = (draft: RoutineDraft) => {
-    if (editingRoutine) {
-      store.updateRoutine(editingRoutine.id, draft);
-    } else {
-      store.addRoutine(draft);
-    }
-  };
+  const { updateRoutine, addRoutine } = store;
+
+  /** 시트의 단일 저장 버튼 → 수정 중이면 업데이트, 아니면 추가 */
+  const handleSave = useCallback(
+    (draft: RoutineDraft) => {
+      const editingId = editingIdRef.current;
+      if (editingId) {
+        updateRoutine(editingId, draft);
+        return;
+      }
+      addRoutine(draft);
+    },
+    [addRoutine, updateRoutine],
+  );
 
   /** 체크할 때 설정에 따라 가볍게 진동 */
-  const handleToggle = (routineId: string) => {
-    if (appSettings.settings.haptics) {
-      Haptics.selectionAsync().catch(() => {
-        // 진동을 지원하지 않는 기기에서는 조용히 넘어간다.
-      });
-    }
-    store.toggleCompletion(routineId);
-  };
+  const handleToggle = useCallback(
+    (routineId: string) => {
+      if (appSettings.settings.haptics) {
+        Haptics.selectionAsync().catch(() => {
+          // 진동을 지원하지 않는 기기에서는 조용히 넘어간다.
+        });
+      }
+      store.toggleCompletion(routineId);
+    },
+    [appSettings.settings.haptics, store.toggleCompletion],
+  );
+
+  const toggleWidgetRoutine = useCallback(
+    (routineId: string) => {
+      widget.toggleRoutine(
+        routineId,
+        store.routines.map((routine) => routine.id),
+      );
+    },
+    [store.routines, widget.toggleRoutine],
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -156,12 +188,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               settings={widget.settings}
               syncedAt={syncedAt}
               onUpdateSettings={widget.update}
-              onToggleRoutine={(routineId) =>
-                widget.toggleRoutine(
-                  routineId,
-                  store.routines.map((routine) => routine.id),
-                )
-              }
+              onToggleRoutine={toggleWidgetRoutine}
               onSelectAllRoutines={widget.selectAll}
               onToggleCompletion={handleToggle}
             />
@@ -185,10 +212,11 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       ) : null}
 
       <AddRoutineSheet
+        key={sheetSession}
         visible={isSheetVisible}
         editing={editingRoutine}
         onClose={closeSheet}
-        onSubmit={handleSubmit}
+        onSave={handleSave}
         onDelete={store.deleteRoutine}
       />
     </View>

@@ -144,5 +144,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     letterSpacing: -0.2,
+    lineHeight: 17,
+    textAlign: 'center',
   },
 });

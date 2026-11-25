@@ -63,29 +63,29 @@ export const WIDGET_PERIOD_OPTIONS: ReadonlyArray<{
 
 /**
  * ① 오늘 체크 위젯이 크기별로 보여주는 루틴 수.
- * 대형은 2열 × 6줄 = 12개까지 한눈에 보여 준다.
+ * 대형은 2열 × 8줄 = 16개까지 한눈에 보여 준다.
  */
 export const WIDGET_TODAY_CAPACITY: Record<WidgetSize, number> = {
   small: 3,
   medium: 4,
-  large: 12,
+  large: 16,
 };
 
-/** ② 달성률 위젯이 크기별로 보여주는 루틴 수 (주간 기준, 대형은 2열 × 6줄) */
+/** ② 달성률 위젯이 크기별로 보여주는 루틴 수 (주간 기준, 대형은 2열 × 4줄) */
 export const WIDGET_STATS_CAPACITY: Record<WidgetSize, number> = {
   small: 2,
   medium: 3,
-  large: 12,
+  large: 8,
 };
 
 /**
  * 달성률 위젯의 규격·기간별 표시 루틴 수.
- * 대형은 2열 그리드라 주간은 12개(6줄), 월간은 8개(4줄), 연간은 6개(3줄)까지 담는다.
+ * 대형은 2열 × 4줄 = 8개 — 주간·월간·연간 모두 같은 8개로 맞춘다.
  * 소·중형은 한 줄에 하나씩이라 예전과 같다.
  */
 export function statsCapacity(size: WidgetSize, period: WidgetStatsPeriod): number {
   if (period === 'week') return WIDGET_STATS_CAPACITY[size];
-  if (size === 'large') return period === 'month' ? 8 : 6;
+  if (size === 'large') return 8;
   return 2;
 }
 

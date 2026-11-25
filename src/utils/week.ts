@@ -98,49 +98,6 @@ export function getRoutineWeekProgress(
   };
 }
 
-/** 이번 주 전체 요약 */
-export interface WeekSummary {
-  totalCompleted: number;
-  totalGoal: number;
-  /** 목표를 채운 루틴 수 */
-  routinesAchieved: number;
-  routinesTotal: number;
-  /** 그날 루틴을 하나라도 한 날의 수 */
-  activeDays: number;
-  /** 전체 진행률 (0~1) */
-  ratio: number;
-}
-
-export function getWeekSummary(
-  routines: Routine[],
-  log: CompletionLog,
-  days: WeekDay[],
-): WeekSummary {
-  let totalCompleted = 0;
-  let totalGoal = 0;
-  let routinesAchieved = 0;
-
-  for (const routine of routines) {
-    const progress = getRoutineWeekProgress(routine, log, days);
-    totalCompleted += progress.completedCount;
-    totalGoal += progress.goal;
-    if (progress.isGoalReached) routinesAchieved += 1;
-  }
-
-  const activeDays = days.filter((day) =>
-    routines.some((routine) => isCompleted(log, day.dateKey, routine.id)),
-  ).length;
-
-  return {
-    totalCompleted,
-    totalGoal,
-    routinesAchieved,
-    routinesTotal: routines.length,
-    activeDays,
-    ratio: totalGoal === 0 ? 0 : Math.min(1, totalCompleted / totalGoal),
-  };
-}
-
 /** 오늘 하루 진행 상황 */
 export interface DayProgress {
   completed: number;

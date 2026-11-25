@@ -116,12 +116,6 @@ function buildColors(accent: AccentKey, isDark: boolean): ThemeColors {
   };
 }
 
-/** 기본(앰버) 팔레트 — 테마와 무관하게 색만 볼 때 쓴다 */
-export const palettes = {
-  light: buildColors('amber', false),
-  dark: buildColors('amber', true),
-} as const;
-
 interface ThemePrefs {
   mode: ThemeMode;
   accent: AccentKey;

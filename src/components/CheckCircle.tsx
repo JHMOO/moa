@@ -57,7 +57,14 @@ export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
         ]}
       />
       <Animated.Text
-        style={[styles.check, { fontSize: size * 0.54, opacity: progress }]}
+        style={[
+          styles.check,
+          {
+            fontSize: size * 0.54,
+            lineHeight: Math.round(size * 0.64),
+            opacity: progress,
+          },
+        ]}
       >
         ✓
       </Animated.Text>

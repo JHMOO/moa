@@ -77,8 +77,3 @@ export function createSeedRoutines(now: Date = new Date()): Routine[] {
     sortOrder: index,
   }));
 }
-
-/** 목표 횟수를 사람이 읽는 문구로 */
-export function describeWeeklyGoal(goal: number): string {
-  return goal >= 7 ? '매일' : `주 ${goal}회`;
-}

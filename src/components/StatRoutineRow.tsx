@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import type { CompletionLog } from '../models/types';
+import type { CompletionLog, Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { startOfDay, toDateKey } from '../utils/date';
-import { isRoutineDone, type RoutinePeriodStat } from '../utils/periods';
+import type { RoutinePeriodStat } from '../utils/periods';
 
 interface YearRoutineRowProps {
   stat: RoutinePeriodStat;
@@ -12,7 +12,7 @@ interface YearRoutineRowProps {
   /** 기준 날짜 (연도·오늘 표시) */
   reference: Date;
   isFirst: boolean;
-  onEdit: () => void;
+  onEdit: (routine: Routine) => void;
 }
 
 /** 왼쪽 월 이름 열 폭 */
@@ -25,8 +25,12 @@ const COLUMNS = 31;
  * 달성률 › 연간 뷰의 루틴 한 블록.
  * 12개월 × 31일 도트 매트릭스 — 완료한 날은 그 루틴의 이모지 포인트 컬러로 채운다.
  * 칸 크기는 실제 폭을 재서 31칸이 딱 맞도록 계산한다.
+ *
+ * 12 × 31 = 372칸이라 매 렌더마다 다시 계산하면 무겁다.
+ * 그래서 (연도 · 완료 기록 · 루틴)이 바뀔 때만 달력 칸을 `useMemo`로 만들고,
+ * 컴포넌트는 `memo`로 감싸 다른 루틴의 변경에 다시 그리지 않는다.
  */
-export function YearRoutineRow({
+export const YearRoutineRow = memo(function YearRoutineRow({
   stat,
   completions,
   reference,
@@ -37,14 +41,42 @@ export function YearRoutineRow({
   const [width, setWidth] = useState(0);
 
   const year = reference.getFullYear();
-  const today = startOfDay(reference);
+  const today = useMemo(() => startOfDay(reference), [reference]);
   const percent = Math.round(stat.ratio * 100);
 
   const dot =
     width > 0
       ? Math.max(2.5, Math.floor((width - LABEL_WIDTH - GAP * COLUMNS) / COLUMNS))
       : 0;
-  const step = dot + GAP;
+
+  /** 이 루틴의 완료 날짜만 모은 집합 — 372번의 키 조회를 한 번의 Set 조회로 */
+  const doneDays = useMemo(() => {
+    const suffix = `#${stat.routine.id}`;
+    const set = new Set<string>();
+    for (const key of Object.keys(completions)) {
+      if (key.endsWith(suffix)) set.add(key.slice(0, 10));
+    }
+    return set;
+  }, [completions, stat.routine.id]);
+
+  /** 12개월 × 31일 칸 — 연도나 완료 기록이 바뀔 때만 다시 만든다 */
+  const months = useMemo(() => {
+    return Array.from({ length: 12 }, (_, monthIndex) => {
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      return {
+        monthIndex,
+        days: Array.from({ length: COLUMNS }, (_, dayIndex) => {
+          if (dayIndex >= daysInMonth) return null;
+          const date = new Date(year, monthIndex, dayIndex + 1);
+          return {
+            dateKey: toDateKey(date),
+            done: doneDays.has(toDateKey(date)),
+            isFuture: date.getTime() > today.getTime(),
+          };
+        }),
+      };
+    });
+  }, [year, doneDays, today]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     setWidth(event.nativeEvent.layout.width);
@@ -52,7 +84,7 @@ export function YearRoutineRow({
 
   return (
     <Pressable
-      onPress={onEdit}
+      onPress={() => onEdit(stat.routine)}
       accessibilityRole="button"
       accessibilityLabel={`${stat.routine.title}, ${stat.count} / ${stat.denominator}일, ${percent}%`}
       accessibilityHint="두 번 탭하면 루틴을 수정합니다."
@@ -90,7 +122,7 @@ export function YearRoutineRow({
               <Text
                 style={[
                   styles.dayHeaderText,
-                  { left: LABEL_WIDTH + step * 14, color: colors.tertiaryLabel },
+                  { left: LABEL_WIDTH + (dot + GAP) * 14, color: colors.tertiaryLabel },
                 ]}
               >
                 15
@@ -100,51 +132,39 @@ export function YearRoutineRow({
               </Text>
             </View>
 
-            {Array.from({ length: 12 }, (_, monthIndex) => {
-              const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-              return (
-                <View key={monthIndex} style={styles.monthRow}>
-                  <Text style={[styles.monthLabel, { color: colors.tertiaryLabel }]}>
-                    {monthIndex + 1}월
-                  </Text>
-                  {Array.from({ length: COLUMNS }, (_, dayIndex) => {
-                    if (dayIndex >= daysInMonth) {
-                      return (
-                        <View
-                          key={dayIndex}
-                          style={{ width: dot, height: dot, marginRight: GAP }}
-                        />
-                      );
-                    }
-                    const date = new Date(year, monthIndex, dayIndex + 1);
-                    const done = isRoutineDone(
-                      completions,
-                      toDateKey(date),
-                      stat.routine.id,
-                    );
-                    return (
-                      <View
-                        key={dayIndex}
-                        style={{
-                          width: dot,
-                          height: dot,
-                          borderRadius: dot / 2,
-                          marginRight: GAP,
-                          backgroundColor: done ? stat.color : colors.track,
-                          opacity: date.getTime() > today.getTime() ? 0.35 : 1,
-                        }}
-                      />
-                    );
-                  })}
-                </View>
-              );
-            })}
+            {months.map(({ monthIndex, days }) => (
+              <View key={monthIndex} style={styles.monthRow}>
+                <Text style={[styles.monthLabel, { color: colors.tertiaryLabel }]}>
+                  {monthIndex + 1}월
+                </Text>
+                {days.map((day, dayIndex) =>
+                  day ? (
+                    <View
+                      key={dayIndex}
+                      style={{
+                        width: dot,
+                        height: dot,
+                        borderRadius: dot / 2,
+                        marginRight: GAP,
+                        backgroundColor: day.done ? stat.color : colors.track,
+                        opacity: day.isFuture ? 0.35 : 1,
+                      }}
+                    />
+                  ) : (
+                    <View
+                      key={dayIndex}
+                      style={{ width: dot, height: dot, marginRight: GAP }}
+                    />
+                  ),
+                )}
+              </View>
+            ))}
           </>
         ) : null}
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: {

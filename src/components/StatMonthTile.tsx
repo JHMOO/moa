@@ -1,6 +1,7 @@
+import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { CompletionLog } from '../models/types';
+import type { CompletionLog, Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { isRoutineDone, type MonthCell, type RoutinePeriodStat } from '../utils/periods';
 
@@ -11,7 +12,7 @@ interface StatMonthTileProps {
   completions: CompletionLog;
   /** 타일 폭 — 2열 그리드라 화면 반폭을 꽉 채운다 */
   width: number;
-  onEdit: () => void;
+  onEdit: (routine: Routine) => void;
 }
 
 const PADDING = 12;
@@ -20,8 +21,11 @@ const GAP = 3;
 /**
  * 달성률 › 월간 뷰의 루틴 타일 (2열 컴팩트 타일).
  * 이름·%·한 달 사각 칸만 남긴 회색 면 타일 — 완료한 날은 루틴 포인트 컬러로 채운다.
+ *
+ * 주·월을 오가도 같은 타일이 다시 계산되지 않도록 `memo`로 감싸고,
+ * 주 단위로 자르는 계산은 `useMemo`로 한 번만 한다.
  */
-export function StatMonthTile({
+export const StatMonthTile = memo(function StatMonthTile({
   stat,
   monthGrid,
   completions,
@@ -32,14 +36,28 @@ export function StatMonthTile({
   const percent = Math.round(stat.ratio * 100);
   const cell = Math.max(8, Math.floor((width - PADDING * 2 - GAP * 6) / 7));
 
-  const weeks: Array<Array<MonthCell | null>> = [];
-  for (let index = 0; index < monthGrid.length; index += 7) {
-    weeks.push(monthGrid.slice(index, index + 7));
-  }
+  const weeks = useMemo(() => {
+    const rows: Array<Array<{ cell: MonthCell; done: boolean } | null>> = [];
+    for (let index = 0; index < monthGrid.length; index += 7) {
+      rows.push(
+        monthGrid
+          .slice(index, index + 7)
+          .map((day) =>
+            day
+              ? {
+                  cell: day,
+                  done: isRoutineDone(completions, day.dateKey, stat.routine.id),
+                }
+              : null,
+          ),
+      );
+    }
+    return rows;
+  }, [monthGrid, completions, stat.routine.id]);
 
   return (
     <Pressable
-      onPress={onEdit}
+      onPress={() => onEdit(stat.routine)}
       accessibilityRole="button"
       accessibilityLabel={`${stat.routine.title}, ${stat.count} / ${stat.denominator}일, ${percent}%`}
       accessibilityHint="두 번 탭하면 루틴을 수정합니다."
@@ -79,16 +97,15 @@ export function StatMonthTile({
                   />
                 );
               }
-              const done = isRoutineDone(completions, day.dateKey, stat.routine.id);
               return (
                 <View
-                  key={day.dateKey}
+                  key={day.cell.dateKey}
                   style={{
                     width: cell,
                     height: cell,
                     borderRadius: 2.5,
-                    backgroundColor: done ? stat.color : colors.track,
-                    opacity: !done && day.isFuture ? 0.4 : 1,
+                    backgroundColor: day.done ? stat.color : colors.track,
+                    opacity: !day.done && day.cell.isFuture ? 0.4 : 1,
                   }}
                 />
               );
@@ -102,7 +119,7 @@ export function StatMonthTile({
       </Text>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

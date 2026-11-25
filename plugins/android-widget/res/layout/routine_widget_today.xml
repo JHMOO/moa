@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ① 오늘 루틴 체크 위젯.
      홈 화면에서 늘리고 줄인 실제 크기는 WidgetRender.kt 가 읽어서
-     열 수(1/2열)·줄 수·글자 크기를 매번 다시 계산한다. -->
+     열 수(1/2열)·줄 수·글자 크기를 매번 다시 계산한다.
+
+     ★ 목록(rw_today_list)은 gravity=center_vertical — 위젯 높이에 비해 줄이 적게 들어갈 때
+       위아래로 고르게 나뉜다 (아래만 비어 보이지 않게).
+     ★ 줄 높이는 WidgetRender.kt 가 계산해 setViewLayoutHeight 로 바꾼다
+       (API 31 미만에서는 아래 28dp 가 그대로 쓰인다). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rw_today_root"
     android:layout_width="match_parent"
@@ -64,7 +69,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:gravity="top"
+        android:gravity="center_vertical"
         android:orientation="vertical">
 
         <!-- 첫 화면용 안내 문구 — 위젯을 그리면 removeAllViews 로 지워진다.

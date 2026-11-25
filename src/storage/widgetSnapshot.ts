@@ -45,7 +45,7 @@ import {
  * v3.1 (추가 필드만): `today.allItems`·`stats.allItems` 를 더했다.
  *     아이폰 위젯은 규격이 정해져 있어 `items`(규격 상한만큼 자른 목록)를 쓰고,
  *     안드로이드 위젯은 홈 화면에서 사용자가 리사이즈한 실제 크기에 맞춰
- *     `allItems`에서 필요한 만큼 잘라 그린다 (오늘 16개 · 달성률 12개까지 싣는다).
+ *     `allItems`에서 필요한 만큼 잘라 그린다 (오늘·달성률 모두 24개까지 싣는다).
  *
  * v3.2 (추가 필드만): `theme`·`accentColor` 를 위젯 스냅샷 맨 위에 실었다.
  *     안드로이드 위젯이 앱(라이트·다크, 포인트 컬러)과 **같은 색**으로 그려지도록
@@ -85,7 +85,7 @@ export interface WidgetTodayPayload {
   completedToday: number;
   items: WidgetRoutineItem[];
   /**
-   * 규격 상한과 무관한 전체 목록 (최대 16개).
+   * 규격 상한과 무관한 전체 목록 (최대 24개).
    * 안드로이드 위젯이 실제 위젯 크기에 맞춰 잘라 쓴다. 아이폰 위젯은 `items`만 쓴다.
    */
   allItems: WidgetRoutineItem[];
@@ -161,7 +161,7 @@ export interface WidgetStatsPayload {
   denominatorTotal: number;
   items: WidgetStatsItem[];
   /**
-   * 규격 상한과 무관한 전체 목록 (최대 8개) — 안드로이드 위젯이 실제 크기에 맞춰 자른다.
+   * 규격 상한과 무관한 전체 목록 (최대 24개) — 안드로이드 위젯이 실제 크기에 맞춰 자른다.
    * `items` 는 `allItems` 의 앞부분이라 시각화 데이터도 그대로 들어 있다.
    */
   allItems: WidgetStatsItem[];
@@ -184,8 +184,10 @@ export const DEFAULT_WIDGET_APPEARANCE: WidgetAppearance = {
   accentColor: '#2C7FF9',
 };
 
-/** 안드로이드 위젯이 실제 크기에 맞춰 쓸 수 있게 싣는 달성률 항목 상한 (2열 × 8줄) */
-export const ANDROID_STATS_MAX_ITEMS = 16;
+/** 안드로이드 위젯이 실제 크기에 맞춰 쓸 수 있게 싣는 오늘 루틴 상한 — 2열 × 12줄 */
+export const ANDROID_TODAY_MAX_ITEMS = 24;
+/** 안드로이드 위젯이 실제 크기에 맞춰 쓸 수 있게 싣는 달성률 항목 상한 — 3열 × 8줄 */
+export const ANDROID_STATS_MAX_ITEMS = 24;
 
 export interface WidgetSnapshot {
   version: 3;
@@ -246,8 +248,8 @@ export function buildTodayWidgetPayload(
   const ordered = visible;
 
   const capacity = WIDGET_TODAY_CAPACITY[settings.todaySize];
-  // 안드로이드 위젯은 홈 화면에서 늘린 크기만큼 더 보여 줄 수 있게 대형 상한(16개)까지 싣는다.
-  const allItems = ordered.slice(0, Math.max(capacity, WIDGET_TODAY_CAPACITY.large));
+  // 안드로이드 위젯은 홈 화면에서 늘린 크기만큼 더 보여 줄 수 있게 넉넉한 상한(24개)까지 싣는다.
+  const allItems = ordered.slice(0, Math.max(capacity, ANDROID_TODAY_MAX_ITEMS));
   const items = allItems.slice(0, capacity);
 
   return {

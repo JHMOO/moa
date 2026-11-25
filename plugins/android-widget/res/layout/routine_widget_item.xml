@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ① 오늘 체크 위젯의 루틴 한 줄 (1열일 때).
-     ★ 높이는 가중치(weight)로 나누지 않고 **28dp 고정**이다.
-       (예전에는 weight=1 이라 두 줄이 위젯 전체 높이를 반씩 차지해,
-        큰 위젯인데도 두 개만 보이고 위아래가 텅 비었다.)
+     ★ 기본 높이는 28dp — 여러 줄이 위젯 전체 높이를 나눠 갖지 않는다.
+       한 화면에 18개(9줄)를 다 넣기 모자란 높이일 때만 WidgetRender.kt 가
+       setViewLayoutHeight 로 줄 높이를 23dp 까지 줄여 다시 잡는다.
      글자 크기·체크 크기는 WidgetRender.kt 가 위젯 폭에 맞춰 다시 정한다.
      Metrics.TODAY_ROW_HEIGHT_DP 와 이 28dp 는 같아야 한다. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"

@@ -18,7 +18,7 @@ import type {
   WidgetTodayPayload,
   WidgetYearWeek,
 } from '../storage/widgetSnapshot';
-import { WIDGET_SIZE_ASPECT, type WidgetSize } from '../storage/widgetSettings';
+import { WIDGET_SIZE_ASPECT, statsGridColumns, type WidgetSize } from '../storage/widgetSettings';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { CheckCircle } from './CheckCircle';
 
@@ -30,6 +30,9 @@ import { CheckCircle } from './CheckCircle';
  * - 대 (large)  : 2:2 큰 정사각형 — 화면 폭 전체, 높이 = 폭
  *
  * 위젯은 앱 유리보다 살짝 더 불투명하고, 모서리가 더 크게 둥글다.
+ *
+ * 두 위젯은 제목 글자 크기를 같은 값(metrics.title)으로 써서, 나란히 놓였을 때
+ * `이번 달 달성`과 `오늘의 루틴`이 같은 크기로 보이게 한다.
  */
 
 interface Metrics {
@@ -196,7 +199,7 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
   const metrics = METRICS[size];
   const { boxWidth, aspect, innerWidth } = useWidgetBox(size);
 
-  // 대형은 2열 그리드 (2열 × 8줄 = 16개)
+  // 대형은 2열 그리드 (2열 × 9줄 = 18개)
   const isGrid = size === 'large';
   const columns = isGrid ? 2 : 1;
   const count = payload.items.length;
@@ -269,7 +272,10 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
               flexWrap: isGrid ? 'wrap' : 'nowrap',
               rowGap,
               columnGap: isGrid ? GRID_COLUMN_GAP : 0,
-              alignContent: 'flex-start',
+              // ★ 위젯 크기에 비해 항목이 적어도 위·아래로 고르게 나뉘어 보이도록 가운데 정렬
+              //   (예전에는 위에서부터 채우고 아래를 비워 두어 하단 여백이 크게 남았다).
+              alignContent: 'center',
+              justifyContent: 'center',
               overflow: 'hidden',
             },
           ]}
@@ -387,12 +393,15 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
       : metrics.rowHeight;
   const availableWidth = itemsBox.width > 0 ? itemsBox.width : boxWidth - metrics.padding * 2;
 
-  // 대형은 2열 그리드 — 한 칸에 이모지·이름·기간 시각화를 모두 넣는다 (최대 8개 = 2열 × 4줄).
+  // 대형은 그리드 — 한 칸에 이모지·이름·기간 시각화를 모두 넣는다.
+  // 월간은 하루가 작은 정사각 타일 하나라 3열 × 6줄 = 18개까지, 주간·연간은 2열.
   const isGrid = size === 'large';
-  const columns = isGrid ? 2 : 1;
+  const columns = statsGridColumns(size, payload.period);
   const rows = Math.max(1, Math.ceil(count / columns));
   const gridRowGap = isGrid ? GRID_ROW_GAP : metrics.rowGap;
-  const cellWidth = isGrid ? Math.floor((availableWidth - GRID_COLUMN_GAP) / 2) : undefined;
+  const cellWidth = isGrid
+    ? Math.floor((availableWidth - GRID_COLUMN_GAP * (columns - 1)) / columns)
+    : undefined;
   const fallbackHeight = (boxWidth - metrics.padding * 2) * 0.72;
   const cellHeight = isGrid
     ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) - gridRowGap * (rows - 1)) /
@@ -419,19 +428,23 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
             {payload.rangeLabel}
           </Text>
         </View>
-        <View style={styles.headerNumber}>
+        {/* 우상단: 달성 일자와 퍼센트를 **한 줄**로 나란히 (퍼센트는 크게, 일자는 작게 같은 baseline).
+            소형은 자리가 없어 퍼센트만 보여 준다. */}
+        <View style={styles.headerNumberRow}>
+          {size !== 'small' ? (
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.headerCount,
+                { color: colors.secondaryLabel, fontSize: metrics.count },
+              ]}
+            >
+              {payload.completedTotal}/{payload.denominatorTotal}
+              {payload.unit}
+            </Text>
+          ) : null}
           <Text style={[styles.percentText, { color: colors.label, fontSize: metrics.percent }]}>
             {percent}%
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.headerCount,
-              { color: colors.secondaryLabel, fontSize: metrics.count },
-            ]}
-          >
-            {payload.completedTotal}/{payload.denominatorTotal}
-            {payload.unit}
           </Text>
         </View>
       </View>
@@ -518,7 +531,8 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
   availableWidth: number;
 }) {
   const { colors } = useTheme();
-  const showCount = size !== 'small';
+  // 월간은 타일이 곧 달성 일자라 `0/26일` 글자를 쓰지 않는다 (주간·연간은 주간 목표를 함께 보여 준다).
+  const showCount = size !== 'small' && period !== 'month';
   const gap = Math.max(3, metrics.rowTitle * 0.4);
   const paddingH = Math.max(4, metrics.padding * 0.4);
   const countWidth = 44;
@@ -642,8 +656,10 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
 });
 
 /**
- * 대형 달성률 위젯의 한 칸 (2열 그리드).
- * 위: 이모지 + 이름 + 달성 수 / 아래: 기간 시각화(주간 도트 · 월간 칸 · 연간 잔디).
+ * 대형 달성률 위젯의 한 칸 (그리드).
+ * 위: 이모지 + 이름 / 아래: 기간 시각화(주간 도트 · 월간 타일 · 연간 잔디).
+ *
+ * 월간은 달성 일자(`0/26일`) 글자를 빽빼고, 정사각 타일을 이모지 아래에 왼쪽부터 채운다.
  */
 const StatsWidgetCell = memo(function StatsWidgetCell({
   item,
@@ -664,15 +680,16 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
   const paddingH = Math.max(4, metrics.padding * 0.35);
   const paddingV = Math.max(2, metrics.rowGap * 0.5);
   const innerWidth = Math.max(20, width - paddingH * 2);
-  // 2열 × 4줄(8개)에서 칸이 넉넉하면 글자를 한 단계 키워 읽기 쉽게 한다.
+  // 칸이 넉넉하면 글자를 한 단계 키워 읽기 쉽게 한다.
   const roomy = height >= 46;
   const topRow = roomy ? 17 : 15;
   const vizHeight = Math.max(6, height - paddingV * 2 - topRow - 3);
-
+  // 월간은 타일이 곧 달성 일자라 개수 글자를 쓰지 않는다 (주간·연간은 주간 목표를 함께 보여 준다).
+  const showCount = period !== 'month';
   // 주간 도트는 칸 폭과 높이 중 작은 쪽에 맞춘다.
   const weekDot = Math.max(3, Math.min(10, (innerWidth - 1.6 * 6) / 7, vizHeight));
 
-  // 월간도 같은 점 모양 — 16열 × 2줄짜리 작은 정사각형 (칸 폭을 다 쓰지 않고 오른쪽 정렬)
+  // 월간도 같은 점 모양 — 16열 × 2줄짜리 작은 정사각 타일 (이모지 아래에 왼쪽 정렬)
   const monthCell = Math.max(2, Math.min(6, vizHeight <= 0 ? 2 : (vizHeight - 1) / 2));
   return (
     <View
@@ -698,22 +715,24 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
         >
           {item.title}
         </Text>
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.cellCount,
-            {
-              color: item.isGoalReached ? item.color : colors.secondaryLabel,
-              fontSize: roomy ? 10 : 9.5,
-            },
-          ]}
-        >
-          {item.count}/{item.denominator}
-          {unit}
-        </Text>
+        {showCount ? (
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.cellCount,
+              {
+                color: item.isGoalReached ? item.color : colors.secondaryLabel,
+                fontSize: roomy ? 10 : 9.5,
+              },
+            ]}
+          >
+            {item.count}/{item.denominator}
+            {unit}
+          </Text>
+        ) : null}
       </View>
 
-      <View style={styles.cellViz}>
+      <View style={[styles.cellViz, period === 'month' ? styles.cellVizLeft : null]}>
         {period === 'week' && item.completedDays ? (
           <WeekDots item={item} dot={weekDot} />
         ) : null}
@@ -726,6 +745,7 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
             maxCell={monthCell}
             columns={MONTH_LAYOUT.wide.columns}
             rows={MONTH_LAYOUT.wide.rows}
+            align="left"
           />
         ) : null}
         {period === 'year' && item.yearWeeks ? (
@@ -780,6 +800,7 @@ const MonthDots = memo(function MonthDots({
   maxCell,
   columns,
   rows,
+  align = 'right',
 }: {
   cells: Array<WidgetMonthCell | null>;
   color: string;
@@ -790,6 +811,8 @@ const MonthDots = memo(function MonthDots({
   /** 한 줄에 며칠씩 놓을지 */
   columns: number;
   rows: number;
+  /** 타일 줄을 어느 쪽에 붙일지 — 그리드 칸에서는 이모지 아래(왼쪽)에 붙인다 */
+  align?: 'left' | 'right';
 }) {
   const { colors } = useTheme();
 
@@ -808,7 +831,13 @@ const MonthDots = memo(function MonthDots({
   const gridWidth = cell * columns + gap * (columns - 1);
 
   return (
-    <View style={{ width: Math.max(width, gridWidth), alignItems: 'flex-end', gap }}>
+    <View
+      style={{
+        width: Math.max(width, gridWidth),
+        alignItems: align === 'left' ? 'flex-start' : 'flex-end',
+        gap,
+      }}
+    >
       {Array.from({ length: rows }, (_, rowIndex) => (
         <View key={`row-${rowIndex}`} style={{ flexDirection: 'row', gap }}>
           {Array.from({ length: columns }, (_, columnIndex) => {
@@ -887,8 +916,11 @@ const styles = StyleSheet.create({
   headerText: {
     flex: 1,
   },
-  headerNumber: {
-    alignItems: 'flex-end',
+  headerNumberRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 5,
+    flexShrink: 0,
   },
   widgetTitle: {
     fontWeight: '800',
@@ -956,6 +988,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-start',
+  },
+  cellVizLeft: {
+    alignItems: 'flex-start',
   },
   dots: {
     flexDirection: 'row',

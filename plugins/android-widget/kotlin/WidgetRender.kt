@@ -133,6 +133,8 @@ private class Metrics(val box: WidgetBox, val palette: WidgetPalette) {
 
     /** 줄 하나의 높이 — routine_widget_item.xml 의 28dp 와 같은 값 */
     val todayRowHeight: Int = dp(TODAY_ROW_HEIGHT_DP)
+    /** 줄 하나의 최소 높이 — 18개(2열 9줄)를 넣으려면 줄을 이만큼까지 줄인다 */
+    val todayMinRowHeight: Int = dp(TODAY_MIN_ROW_HEIGHT_DP)
     /** 제목 + 날짜 두 줄짜리 헤더 높이 추정 */
     val todayHeaderHeight: Int = dp(30f)
     val todayPadding: Int = dp(10f)
@@ -153,6 +155,8 @@ private class Metrics(val box: WidgetBox, val palette: WidgetPalette) {
         const val REFERENCE_WIDTH_DP = 360f
         /** 오늘 체크 위젯 한 줄의 고정 높이 (dp) — XML 의 layout_height 와 같아야 한다 */
         const val TODAY_ROW_HEIGHT_DP = 28f
+        /** 오늘 체크 위젯 한 줄의 최소 높이 (dp) — 18개를 넣을 때만 줄인다 */
+        const val TODAY_MIN_ROW_HEIGHT_DP = 23f
     }
 }
 
@@ -182,6 +186,8 @@ private data class TodayRow(
 internal object WidgetRender {
 
     private const val TWO_COLUMN_MIN_WIDTH_DP = 240f
+    /** 이 폭을 넘으면 월간 달성률을 3열로 그린다 (3열 × 6줄 = 18개) */
+    private const val THREE_COLUMN_MIN_WIDTH_DP = 290f
     private const val FALLBACK_WIDTH_DP = 320f
     private const val FALLBACK_HEIGHT_DP = 260f
     private const val MIN_WIDTH_DP = 60f
@@ -194,6 +200,11 @@ internal object WidgetRender {
     /** 월간 미니 표시의 열·줄 — 1~31일을 작은 정사각형 두 줄로 접는다 (앱 미리보기와 같은 값) */
     private const val MONTH_COLUMNS = 16
     private const val MONTH_ROWS = 2
+
+    /** 오늘 체크 위젯의 한 화면 상한 — 2열 × 9줄 = 18개 (앱 미리보기의 대형과 같다) */
+    private const val TODAY_MAX_ITEMS = 18
+    /** 월간 달성률의 한 화면 줄 수 — 가로 3 × 세로 6 = 18개 */
+    private const val MONTH_MAX_ROWS = 6
 
     /**
      * 통째로 그리는 달성률 위젯 Bitmap 의 상한.
@@ -425,22 +436,25 @@ internal object WidgetRender {
         }
 
         // 폭 → 열 수, 높이 → 줄 수. 둘 다 실제 위젯 크기에서 매번 새로 계산한다.
+        // 18개(2열 9줄)까지 보이도록, 마지막 한 줄이 모자라면 줄 높이를 조금 줄여 채운다.
         val columns = if (box.widthDp >= TWO_COLUMN_MIN_WIDTH_DP) 2 else 1
-        var capacity = todayCapacity(metrics, box, columns, reserveFooter = false)
-        if (rows.size > capacity) {
-            // "+N개 더 있어요" 줄이 들어갈 자리를 비켜 준다.
-            capacity = todayCapacity(metrics, box, columns, reserveFooter = true)
-        }
-        val visible = rows.take(capacity)
+        val layout = planToday(metrics, box, columns, rows.size)
+        val visible = rows.take(layout.capacity)
         val hidden = max(0, total - visible.size)
 
         if (columns == 2) {
             for (pair in visible.chunked(2)) {
-                views.addView(R.id.rw_today_list, pairView(context, appWidgetId, dateKey, pair, metrics))
+                views.addView(
+                    R.id.rw_today_list,
+                    pairView(context, appWidgetId, dateKey, pair, metrics, layout),
+                )
             }
         } else {
             for (row in visible) {
-                views.addView(R.id.rw_today_list, singleView(context, appWidgetId, dateKey, row, metrics))
+                views.addView(
+                    R.id.rw_today_list,
+                    singleView(context, appWidgetId, dateKey, row, metrics, layout),
+                )
             }
         }
 
@@ -460,18 +474,78 @@ internal object WidgetRender {
         return views
     }
 
-    /** 가용 높이에 들어가는 줄 수 × 열 수 (줄은 28dp 고정 높이로 위에서부터 쌓인다) */
-    private fun todayCapacity(
+    /**
+     * 오늘 체크 위젯의 줄 배치 — 열 수·표시 개수·줄 높이.
+     *
+     * 홈 화면 위젯은 사용자가 마음대로 늘리고 줄이므로, 실제 높이에서 헤더·여백·
+     * (`+N개 더 있어요` 자리)를 뺀 가용 높이로 줄 수를 다시 계산한다.
+     * 28dp 줄로 18개(2열 9줄)가 안 들어오면 줄을 최소 23dp 까지 줄여 18개를 채우고,
+     * 그보다 큰 위젯은 들어가는 만큼 더 보여 준다 (Pixel 10 Pro XL 에서 18개가 다 보이게).
+     */
+    private data class TodayLayout(
+        /** 한 화면에 보이는 루틴 수 */
+        val capacity: Int,
+        /** 한 줄의 높이 (px) */
+        val rowHeightPx: Int,
+        /** 한 줄의 높이 (dp) — RemoteViews 의 layout_height 에 넣는 값 */
+        val rowHeightDp: Float,
+    )
+
+    private fun planToday(
         metrics: Metrics,
         box: WidgetBox,
         columns: Int,
-        reserveFooter: Boolean,
-    ): Int {
-        val footer = if (reserveFooter) metrics.dp(14f) else 0
-        val available =
-            box.heightPx - metrics.todayPadding * 2 - metrics.todayHeaderHeight - metrics.todayGap - footer
-        val rowsFit = max(1, available / metrics.todayRowHeight)
-        return max(columns, rowsFit * columns)
+        itemCount: Int,
+    ): TodayLayout {
+        val targetRows = max(1, (TODAY_MAX_ITEMS + columns - 1) / columns)
+
+        fun fit(reserveFooter: Boolean): TodayLayout {
+            val footer = if (reserveFooter) metrics.dp(14f) else 0
+            val available = box.heightPx -
+                metrics.todayPadding * 2 -
+                metrics.todayHeaderHeight -
+                metrics.todayGap -
+                footer
+            if (available <= 0) {
+                return TodayLayout(columns, metrics.todayRowHeight, Metrics.TODAY_ROW_HEIGHT_DP)
+            }
+
+            var rows = max(1, available / metrics.todayRowHeight)
+            var rowHeight = metrics.todayRowHeight
+            if (rows < targetRows) {
+                // 28dp 로는 18개가 모자란다 — 줄을 줄여서라도 채울 수 있는지 본다.
+                val shrunk = available / targetRows
+                if (shrunk >= metrics.todayMinRowHeight) {
+                    rows = targetRows
+                    rowHeight = shrunk
+                }
+            }
+            // 그보다 큰 위젯은 28dp 줄로 들어가는 만큼 더 보여 준다 (표시 개수는 크기마다 다르다).
+            return TodayLayout(
+                capacity = rows * columns,
+                rowHeightPx = rowHeight,
+                rowHeightDp = rowHeight / metrics.density,
+            )
+        }
+
+        val withoutFooter = fit(false)
+        if (itemCount <= withoutFooter.capacity) return withoutFooter
+        // "+N개 더 있어요" 줄이 들어갈 자리를 비켜 주고 다시 센다.
+        return fit(true)
+    }
+
+    /**
+     * 줄 높이를 실제 계산값으로 바꿔 준다 (API 31+).
+     * 지원하지 않는 버전에서는 XML 에 적힌 28dp 그대로 그린다.
+     */
+    private fun applyRowHeight(views: RemoteViews, rootId: Int, layout: TodayLayout) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        try {
+            views.setViewLayoutHeight(rootId, layout.rowHeightDp, TypedValue.COMPLEX_UNIT_DIP)
+        } catch (error: Throwable) {
+            // 런처·버전에 따라 지원하지 않을 수 있다 — XML 기본 높이로 그리면 된다.
+            Log.w(TAG, "오늘 체크 위젯의 줄 높이를 바꾸지 못했습니다", error)
+        }
     }
 
     private fun singleView(
@@ -480,10 +554,12 @@ internal object WidgetRender {
         dateKey: String,
         row: TodayRow,
         metrics: Metrics,
+        layout: TodayLayout,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_item)
         val sidePadding = metrics.pxInt(2f)
         views.setViewPadding(R.id.rw_item_root, sidePadding, 0, sidePadding, 0)
+        applyRowHeight(views, R.id.rw_item_root, layout)
         bindCell(views, R.id.rw_item_emoji, R.id.rw_item_title, R.id.rw_item_check, row, metrics)
         views.setOnClickPendingIntent(
             R.id.rw_item_root,
@@ -498,12 +574,14 @@ internal object WidgetRender {
         dateKey: String,
         pair: List<TodayRow>,
         metrics: Metrics,
+        layout: TodayLayout,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_item_pair)
         val halfGap = max(1, metrics.columnGap / 2)
         val sidePadding = metrics.pxInt(2f)
         views.setViewPadding(R.id.rw_pair_left, sidePadding, 0, halfGap, 0)
         views.setViewPadding(R.id.rw_pair_right, halfGap, 0, sidePadding, 0)
+        applyRowHeight(views, R.id.rw_pair_root, layout)
 
         val left = pair[0]
         bindCell(views, R.id.rw_pair_left_emoji, R.id.rw_pair_left_title, R.id.rw_pair_left_check, left, metrics)
@@ -724,15 +802,27 @@ internal object WidgetRender {
         val percentText = "${(ratio * 100).roundToInt()}%"
         val totalText = "$completed/$denominator$unit"
 
-        val titlePaint = textPaint(metrics.title, palette.label, true)
+        val titlePaint = textPaint(metrics.todayTitle, palette.label, true)
         val subtitlePaint = textPaint(metrics.subtitle, palette.secondary, false)
-        val percentPaint = textPaint(metrics.percent, palette.label, true)
+        // 작은 위젯에서는 퍼센트를 조금 줄이고 달성 일자 글자는 빼서 제목 자리를 지킨다.
+        val narrow = innerWidth < metrics.px(200f)
+        val percentPaint = textPaint(
+            if (narrow) metrics.percent * 0.72f else metrics.percent,
+            palette.label,
+            true,
+        )
         val countPaint = textPaint(metrics.count, palette.secondary, true)
+        val showTotal = innerWidth >= metrics.px(190f)
 
-        val rightWidth = max(percentPaint.measureText(percentText), countPaint.measureText(totalText))
+        // 우상단은 달성 일자(`0/780일`)와 퍼센트(`0%`)를 **한 줄**로 나란히 놓는다.
+        // 예전에는 두 줄로 쌓아 헤더가 높아지고 제목보다 퍼센트가 먼저 눈에 들어왔다.
+        val percentWidth = percentPaint.measureText(percentText)
+        val countWidth = if (showTotal) countPaint.measureText(totalText) else 0f
+        val rightGap = if (showTotal) metrics.px(5f) else 0f
+        val rightWidth = percentWidth + rightGap + countWidth
         val leftWidth = max(1f, innerWidth - rightWidth - metrics.gap * 2f)
 
-        // 헤더 — 왼쪽: 제목 · 기간 / 오른쪽: 퍼센트 · 완료 수
+        // 헤더 — 왼쪽: 제목 · 기간 / 오른쪽: 달성 일자 · 퍼센트 (한 줄)
         var y = metrics.padding.toFloat()
         val titleBottom = drawText(
             canvas,
@@ -742,8 +832,18 @@ internal object WidgetRender {
             titlePaint,
             Paint.Align.LEFT,
         )
-        drawText(canvas, percentText, right, y, percentPaint, Paint.Align.RIGHT)
-        val percentHeight = lineHeight(percentPaint)
+        val percentBaseline = y - percentPaint.fontMetrics.ascent
+        if (showTotal) {
+            drawTextBaseline(
+                canvas,
+                ellipsize(totalText, countPaint, countWidth),
+                right - percentWidth - rightGap,
+                percentBaseline,
+                countPaint,
+                Paint.Align.RIGHT,
+            )
+        }
+        drawTextBaseline(canvas, percentText, right, percentBaseline, percentPaint, Paint.Align.RIGHT)
 
         y = titleBottom + metrics.px(1f)
         val subtitleBottom = drawText(
@@ -754,18 +854,10 @@ internal object WidgetRender {
             subtitlePaint,
             Paint.Align.LEFT,
         )
-        drawText(
-            canvas,
-            ellipsize(totalText, countPaint, rightWidth),
-            right,
-            metrics.padding.toFloat() + percentHeight,
-            countPaint,
-            Paint.Align.RIGHT,
-        )
 
         val headerBottom = max(
             subtitleBottom,
-            metrics.padding.toFloat() + percentHeight + lineHeight(countPaint),
+            metrics.padding.toFloat() + lineHeight(percentPaint),
         )
 
         // 진행 막대
@@ -780,15 +872,21 @@ internal object WidgetRender {
             WidgetStore.itemsOf(payload, "items").length() + payload.optInt("hiddenCount", 0),
             items.length(),
         )
-        val columns = if (box.widthDp >= TWO_COLUMN_MIN_WIDTH_DP) 2 else 1
+        val columns = statsColumns(box.widthDp, period)
         val footerHeight = lineHeight(subtitlePaint)
 
         var bottom = h - metrics.padding.toFloat()
-        var capacity = statsCapacity(metrics, columns, bottom - cursorY, period)
+        var capacity = min(
+            statsCapacity(metrics, columns, bottom - cursorY, period),
+            if (period == "month") monthItemCap(columns) else Int.MAX_VALUE,
+        )
         var drawn = min(totalItems, capacity)
         if (totalItems > drawn) {
             bottom -= footerHeight + metrics.px(2f)
-            capacity = statsCapacity(metrics, columns, bottom - cursorY, period)
+            capacity = min(
+                statsCapacity(metrics, columns, bottom - cursorY, period),
+                if (period == "month") monthItemCap(columns) else Int.MAX_VALUE,
+            )
             drawn = min(totalItems, capacity)
         }
         val hidden = max(0, totalItems - drawn)
@@ -823,11 +921,28 @@ internal object WidgetRender {
         return bitmap
     }
 
-    /** 가용 높이에 들어가는 칸 수 (2열이면 한 줄에 두 개) */
+    /**
+     * 달성률 위젯의 열 수.
+     *
+     * 월간은 하루를 작은 정사각 타일 하나로 접어 그려 한 칸이 낮아, 넓은 위젯
+     * (Pixel 10 Pro XL 같은 4칸 폭)에서는 3열 × 6줄 = 18개까지 넣는다.
+     * 주간·연간은 한 칸에 한 줄짜리 시각화가 들어가므로 2열까지만 쓴다.
+     */
+    private fun statsColumns(widthDp: Float, period: String): Int {
+        if (period == "month" && widthDp >= THREE_COLUMN_MIN_WIDTH_DP) return 3
+        return if (widthDp >= TWO_COLUMN_MIN_WIDTH_DP) 2 else 1
+    }
+
+    /** 월간 달성률은 한 화면 세로 6줄까지만 그린다 (3열이면 18개, 2열이면 12개) */
+    private fun monthItemCap(columns: Int): Int {
+        return MONTH_MAX_ROWS * max(1, columns)
+    }
+
+    /** 가용 높이에 들어가는 칸 수 (2·3열이면 한 줄에 그만큼) */
     private fun statsCapacity(metrics: Metrics, columns: Int, height: Float, period: String): Int {
         if (height <= 0f) return 0
-        // 칸 하나에 들어가는 것은 이모지·이름 한 줄 + 기간 시각화(도트/달력/잔디)다.
-        // 월간은 1~31일을 작은 정사각형 두 줄로 접어 그리므로 한 줄이 더 낮아 더 많이 들어간다.
+        // 칸 하나에 들어가는 것은 이모지·이름 한 줄 + 기간 시각화(타일/도트/잔디)다.
+        // 월간은 1~31을 작은 정사각 타일 두 줄로 접어 그리므로 한 줄이 더 낮아 더 많이 들어간다.
         val minCell = when {
             period == "month" -> if (columns > 1) metrics.px(30f) else metrics.px(26f)
             columns > 1 -> metrics.px(34f)
@@ -854,16 +969,16 @@ internal object WidgetRender {
         if (height <= 0f || width <= 0f) return
 
         if (columns >= 2) {
-            // 대형: 2열 × N줄 — 한 칸에 이모지·이름·개수 + 기간 시각화
-            val rows = max(1, (count + 1) / 2)
+            // 넓은 위젯: 열 수만큼 나누고 줄을 채운다 (월간 3열 × 6줄 = 18개).
+            val rows = max(1, (count + columns - 1) / columns)
             val columnGap = metrics.columnGap.toFloat()
             val rowGap = max(1f, metrics.px(3f))
-            val cellWidth = max(1f, (width - columnGap) / 2f)
+            val cellWidth = max(1f, (width - columnGap * (columns - 1)) / columns)
             val cellHeight = max(1f, (height - rowGap * (rows - 1)) / rows)
             for (index in 0 until count) {
                 val item = items.optJSONObject(index) ?: continue
-                val cx = left + (index % 2) * (cellWidth + columnGap)
-                val cy = top + (index / 2) * (cellHeight + rowGap)
+                val cx = left + (index % columns) * (cellWidth + columnGap)
+                val cy = top + (index / columns) * (cellHeight + rowGap)
                 drawStatsCell(canvas, item, cx, cy, cellWidth, cellHeight, metrics, palette, period, unit)
             }
         } else {
@@ -913,7 +1028,8 @@ internal object WidgetRender {
         drawTextCentered(canvas, item.optString("emoji"), innerLeft + metrics.emojiBox / 2f, centerY, emojiPaint)
 
         val titleLeft = innerLeft + metrics.emojiBox + gap
-        val showCount = width >= metrics.px(210f)
+        // 월간은 타일이 곧 달성 일자라 `0/26일` 글자를 쓰지 않는다 (주간·연간만 주간 목표를 적는다).
+        val showCount = width >= metrics.px(210f) && period != "month"
         val countWidth = if (showCount) metrics.px(44f) else 0f
         val countGap = if (showCount) gap else 0f
         val vizRight = innerRight - countWidth - countGap
@@ -1027,7 +1143,12 @@ internal object WidgetRender {
         }
     }
 
-    /** 2열 달성률 한 칸: 위(이모지·이름·개수) + 아래(기간 시각화) */
+    /**
+     * 달성률 그리드 한 칸: 위(이모지·이름, 주간·연간은 개수까지) + 아래(기간 시각화).
+     *
+     * 월간은 달성 일자(`0/26일`) 글자를 빽빼고, 정사각 타일을 **이모지 아래에 왼쪽부터**
+     * 채운다 — 타일 자체가 달성 기록이라 숫자를 다시 적을 필요가 없다.
+     */
     private fun drawStatsCell(
         canvas: Canvas,
         item: JSONObject,
@@ -1053,6 +1174,8 @@ internal object WidgetRender {
         val titleSize = if (roomy) metrics.px(12f) else metrics.px(11.5f)
         val countSize = if (roomy) metrics.px(10f) else metrics.px(9.5f)
         val emojiWidth = if (roomy) metrics.px(18f) else metrics.px(16f)
+        // 월간은 타일이 곧 달성 기록이라 개수 글자를 쓰지 않는다.
+        val showCount = period != "month"
 
         val topY = top + paddingV
         drawTextCentered(
@@ -1069,10 +1192,10 @@ internal object WidgetRender {
             true,
         )
         val countText = "${item.optInt("count", 0)}/${item.optInt("denominator", 0)}$unit"
-        val countWidth = countPaint.measureText(countText)
+        val countWidth = if (showCount) countPaint.measureText(countText) else 0f
         val titlePaint = textPaint(titleSize, palette.label, true)
         val titleLeft = innerLeft + emojiWidth + metrics.px(2f)
-        val titleRight = left + width - paddingH - countWidth - metrics.px(3f)
+        val titleRight = left + width - paddingH - countWidth - if (showCount) metrics.px(3f) else 0f
         drawText(
             canvas,
             ellipsize(item.optString("title"), titlePaint, max(1f, titleRight - titleLeft)),
@@ -1081,14 +1204,16 @@ internal object WidgetRender {
             titlePaint,
             Paint.Align.LEFT,
         )
-        drawText(
-            canvas,
-            countText,
-            left + width - paddingH,
-            topY + (topRow - lineHeight(countPaint)) / 2f,
-            countPaint,
-            Paint.Align.RIGHT,
-        )
+        if (showCount) {
+            drawText(
+                canvas,
+                countText,
+                left + width - paddingH,
+                topY + (topRow - lineHeight(countPaint)) / 2f,
+                countPaint,
+                Paint.Align.RIGHT,
+            )
+        }
 
         val vizTop = topY + topRow + metrics.px(3f)
         val vizHeight = max(metrics.px(6f), height - paddingV * 2 - topRow - metrics.px(3f))
@@ -1115,6 +1240,7 @@ internal object WidgetRender {
                 color = color,
                 palette = palette,
                 maxCell = metrics.px(6f),
+                fromLeft = true,
             )
             "year" -> drawYearGrass(
                 canvas = canvas,
@@ -1230,6 +1356,8 @@ internal object WidgetRender {
         maxCell: Float,
         columns: Int = MONTH_COLUMNS,
         rows: Int = MONTH_ROWS,
+        /** 타일 줄을 왼쪽에 붙일지 — 그리드 칸에서는 이모지 아래(왼쪽)에 붙인다 */
+        fromLeft: Boolean = false,
     ) {
         val cells = item.optJSONArray("monthCells") ?: return
         val total = cells.length()
@@ -1248,7 +1376,7 @@ internal object WidgetRender {
         val cell = max(metrics.px(1.5f), min(min(maxCell, byWidth), byHeight))
         val gridWidth = cell * columns + gap * (columns - 1)
         val gridHeight = cell * rows + gap * (rows - 1)
-        val startX = right - gridWidth
+        val startX = if (fromLeft) left else right - gridWidth
         val startY = top + (height - gridHeight) / 2f
         val radius = max(0.8f, cell * 0.28f)
 
@@ -1401,6 +1529,21 @@ internal object WidgetRender {
         paint.textAlign = Paint.Align.CENTER
         val fm = paint.fontMetrics
         canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, paint)
+    }
+
+    /** text 를 주어진 baseline 에 그린다 — 크기가 다른 글자를 같은 줄에 나란히 놓을 때 */
+    private fun drawTextBaseline(
+        canvas: Canvas,
+        text: CharSequence,
+        x: Float,
+        baseline: Float,
+        paint: TextPaint,
+        align: Paint.Align,
+    ) {
+        paint.textAlign = align
+        if (text.isNotEmpty()) {
+            canvas.drawText(text, 0, text.length, x, baseline, paint)
+        }
     }
 
     private fun ellipsize(text: String, paint: TextPaint, maxWidth: Float): CharSequence {

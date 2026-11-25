@@ -63,12 +63,12 @@ export const WIDGET_PERIOD_OPTIONS: ReadonlyArray<{
 
 /**
  * ① 오늘 체크 위젯이 크기별로 보여주는 루틴 수.
- * 대형은 2열 × 8줄 = 16개까지 한눈에 보여 준다.
+ * 대형은 2열 × 9줄 = 18개까지 한눈에 보여 준다 (달성률 위젯의 18개와 같은 수).
  */
 export const WIDGET_TODAY_CAPACITY: Record<WidgetSize, number> = {
   small: 3,
   medium: 4,
-  large: 16,
+  large: 18,
 };
 
 /** ② 달성률 위젯이 크기별로 보여주는 루틴 수 (주간 기준, 대형은 2열 × 4줄) */
@@ -83,17 +83,29 @@ export const WIDGET_STATS_CAPACITY: Record<WidgetSize, number> = {
  *
  * - 주간: 7개 점 한 줄이라 소 2 · 중 3 · 대 8(2열 × 4줄)
  * - 월간: 1~말일을 **작은 정사각형 두 줄(16열 × 2줄)** 로 접어 보여 주므로
- *   한 줄 높이가 훨씬 낮다 — 소 3 · 중 4 · 대 12(2열 × 6줄)
+ *   한 줄 높이가 훨씬 낮다 — 소 3 · 중 4 · 대 18(3열 × 6줄)
  * - 연간: 52주 잔디라 주간과 같은 2 · 3 · 8
  */
 export function statsCapacity(size: WidgetSize, period: WidgetStatsPeriod): number {
   if (period === 'month') {
-    if (size === 'large') return 12;
+    if (size === 'large') return 18;
     return size === 'medium' ? 4 : 3;
   }
   if (period === 'week') return WIDGET_STATS_CAPACITY[size];
   if (size === 'large') return 8;
   return 2;
+}
+
+/**
+ * 달성률 위젯을 여러 칸 그리드로 그릴 때의 열 수.
+ *
+ * 월간은 하루를 작은 정사각 타일 하나로 접어 그리므로 한 칸이 낮아,
+ * 대형에서 3열 × 6줄 = 18개까지 넣을 수 있다. 주간·연간은 시각화가 한 줄이라 2열.
+ * 소형·중형은 한 줄씩 늘어놓는 목록이라 1열이다.
+ */
+export function statsGridColumns(size: WidgetSize, period: WidgetStatsPeriod): number {
+  if (size === 'large') return period === 'month' ? 3 : 2;
+  return 1;
 }
 
 /** 위젯 규격의 가로:세로 비율 (미리보기 카드 크기 계산용) */

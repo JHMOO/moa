@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ① 오늘 체크 위젯의 한 줄에 루틴 둘 (넓은 위젯의 2열 그리드).
-     ★ 높이는 **28dp 고정** — 가중치로 위젯 높이를 나누지 않는다 (위에서부터 차곡차곡).
+     ★ 기본 높이는 28dp — 가중치로 위젯 높이를 나누지 않는다 (위에서부터 차곡차곡).
+       한 화면에 18개(2열 9줄)를 다 넣기 모자란 높이일 때만 WidgetRender.kt 가
+       setViewLayoutHeight 로 줄 높이를 23dp 까지 줄여 다시 잡는다.
        두 칸의 폭만 weight 1 로 반씩 나눈다. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rw_pair_root"

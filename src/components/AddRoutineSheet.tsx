@@ -14,14 +14,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { routinePointColor } from '../constants/emojiPalette';
 import { EMOJI_CHOICES, WEEKLY_GOAL_OPTIONS } from '../constants/routines';
-import { routinePointColor, withAlpha } from '../constants/emojiPalette';
-import type { Routine } from '../models/types';
-import { RADIUS, useTheme } from '../theme';
 import type { RoutineDraft } from '../hooks/useRoutineStore';
+import type { Routine } from '../models/types';
+import { SCREEN_PADDING, useTheme } from '../theme';
 import { suggestEmojis } from '../utils/emoji';
-import { GlassBackdrop, GlassSurface } from './Glass';
-import { PrimaryButton, TintSurface } from './PrimaryButton';
+import { PrimaryButton } from './PrimaryButton';
 
 interface AddRoutineSheetProps {
   visible: boolean;
@@ -36,14 +35,12 @@ const DEFAULT_EMOJI = '💧';
 const DEFAULT_GOAL = 7;
 
 /**
- * 루틴 추가/수정 시트.
+ * 루틴 추가/수정 시트 — 심플한 전체 화면 모달.
  *
- * 저장 버튼이 안 눌리던 문제를 없애기 위해 구조를 바꿨다.
- *  - 저장은 **화면 아래 고정(footer) 큰 버튼**이 기본. 스크롤·키보드와 무관하게 항상 같은 자리.
- *  - 상단 헤더에도 저장을 두지만, footer가 있으므로 헤더 터치가 빗나가도 저장할 수 있다.
- *  - 스크롤뷰는 `keyboardShouldPersistTaps="always"` — 키보드가 올라온 상태의 첫 탭도 먹히지 않는다.
- *  - `pageSheet` 대신 전체 화면 Modal — iOS 시트 프레젠테이션의 터치 가로채기/그랩 영역을 피한다.
- *  - 연타로 루틴이 두 번 추가되지 않도록 제출 잠금.
+ * - 저장은 **화면 아래 고정 버튼**과 상단 '저장' 두 곳 (스크롤·키보드와 무관하게 같은 자리)
+ * - 스크롤뷰는 `keyboardShouldPersistTaps="always"` — 키보드가 올라온 상태의 첫 탭도 먹힌다
+ * - `pageSheet` 대신 전체 화면 Modal — iOS 시트의 터치 가로채기를 피한다
+ * - 연타로 루틴이 두 번 추가되지 않도록 제출 잠금
  */
 export function AddRoutineSheet({
   visible,
@@ -69,13 +66,11 @@ export function AddRoutineSheet({
     setEmoji(editing?.emoji ?? DEFAULT_EMOJI);
     setTitle(editing?.title ?? '');
     setWeeklyGoal(editing?.weeklyGoal ?? DEFAULT_GOAL);
-    // 수정할 때는 저장된 이모지를 그대로 존중한다.
     setEmojiPickedByUser(editing !== null);
   }, [visible, editing]);
 
   const trimmedTitle = title.trim();
   const canSubmit = trimmedTitle.length > 0;
-
   const suggestions = useMemo(() => suggestEmojis(title), [title]);
 
   // 이름을 입력하는 동안, 아직 직접 고르지 않았다면 1순위 추천을 자동 선택
@@ -140,23 +135,18 @@ export function AddRoutineSheet({
         style={[styles.root, { backgroundColor: colors.background }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <GlassBackdrop />
         {/* 헤더 */}
-        <View style={[styles.header, { paddingTop: insets.top + 4 }]}>
+        <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
           <Pressable
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel="취소"
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.headerButton,
-              {
-                backgroundColor: pressed ? colors.tintSoft : colors.glassFillStrong,
-                borderColor: colors.glassBorder,
-              },
-            ]}
+            hitSlop={12}
+            style={styles.headerButton}
           >
-            <Text style={[styles.headerButtonText, { color: colors.label }]}>취소</Text>
+            <Text style={[styles.headerButtonText, { color: colors.secondaryLabel }]}>
+              취소
+            </Text>
           </Pressable>
 
           <Text style={[styles.headerTitle, { color: colors.label }]}>
@@ -169,23 +159,16 @@ export function AddRoutineSheet({
             accessibilityRole="button"
             accessibilityLabel="저장"
             accessibilityState={{ disabled: !canSubmit }}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.headerButton,
-              {
-                opacity: pressed ? 0.88 : 1,
-                backgroundColor: canSubmit ? 'transparent' : colors.glassFill,
-                borderColor: canSubmit ? 'transparent' : colors.glassBorder,
-              },
-            ]}
+            hitSlop={12}
+            style={styles.headerButton}
           >
-            {canSubmit ? (
-              <TintSurface radius={999} style={StyleSheet.absoluteFill} />
-            ) : null}
             <Text
               style={[
                 styles.headerButtonText,
-                { color: canSubmit ? colors.onTint : colors.tertiaryLabel, fontWeight: '800' },
+                {
+                  color: canSubmit ? colors.tint : colors.tertiaryLabel,
+                  fontWeight: '700',
+                },
               ]}
             >
               저장
@@ -201,16 +184,7 @@ export function AddRoutineSheet({
           showsVerticalScrollIndicator={false}
         >
           {/* 이름 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>이름</Text>
-          <View
-            style={[
-              styles.inputWrap,
-              {
-                backgroundColor: colors.glassFillStrong,
-                borderColor: title.length > 0 ? withAlpha(emojiColor, 0.45) : colors.glassBorder,
-              },
-            ]}
-          >
+          <View style={[styles.inputRow, { borderBottomColor: colors.hairline }]}>
             <Text style={styles.inputEmoji}>{emoji}</Text>
             <TextInput
               value={title}
@@ -228,7 +202,7 @@ export function AddRoutineSheet({
                 onPress={() => setTitle('')}
                 accessibilityRole="button"
                 accessibilityLabel="이름 지우기"
-                hitSlop={8}
+                hitSlop={10}
               >
                 <Text style={[styles.clearButton, { color: colors.tertiaryLabel }]}>✕</Text>
               </Pressable>
@@ -266,7 +240,6 @@ export function AddRoutineSheet({
             ) : (
               suggestions.map((candidate, index) => {
                 const selected = candidate === emoji;
-                const candidateColor = routinePointColor({ id: 'suggestion', emoji: candidate });
                 return (
                   <Pressable
                     key={candidate}
@@ -277,17 +250,14 @@ export function AddRoutineSheet({
                     style={[
                       styles.suggestChip,
                       {
-                        backgroundColor: selected
-                          ? withAlpha(candidateColor, 0.20)
-                          : colors.glassFillStrong,
-                        borderColor: selected ? candidateColor : colors.glassBorder,
-                        borderWidth: selected ? 1.6 : 1,
+                        backgroundColor: selected ? colors.tintSoft : colors.fill,
+                        borderColor: selected ? colors.tint : 'transparent',
                       },
                     ]}
                   >
                     <Text style={styles.suggestEmoji}>{candidate}</Text>
-                    {index === 0 ? (
-                      <View style={[styles.rankDot, { backgroundColor: candidateColor }]} />
+                    {index === 0 && !selected ? (
+                      <View style={[styles.rankDot, { backgroundColor: colors.tint }]} />
                     ) : null}
                   </Pressable>
                 );
@@ -296,13 +266,12 @@ export function AddRoutineSheet({
           </View>
 
           {/* 전체 이모지 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 4 }]}>
+          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
             전체 이모지
           </Text>
           <View style={styles.emojiGrid}>
             {EMOJI_CHOICES.map((choice) => {
               const selected = choice === emoji;
-              const choiceColor = routinePointColor({ id: 'grid', emoji: choice });
               return (
                 <Pressable
                   key={choice}
@@ -313,9 +282,8 @@ export function AddRoutineSheet({
                   style={[
                     styles.emojiCell,
                     {
-                      backgroundColor: selected ? withAlpha(choiceColor, 0.20) : colors.glassFillStrong,
-                      borderColor: selected ? choiceColor : 'transparent',
-                      borderWidth: selected ? 1.6 : 1,
+                      backgroundColor: selected ? colors.tintSoft : colors.fill,
+                      borderColor: selected ? colors.tint : 'transparent',
                     },
                   ]}
                 >
@@ -326,7 +294,7 @@ export function AddRoutineSheet({
           </View>
 
           {/* 주간 목표 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 4 }]}>
+          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
             주간 목표 (월~일)
           </Text>
           <View style={styles.goalRow}>
@@ -340,17 +308,13 @@ export function AddRoutineSheet({
                   accessibilityState={{ selected }}
                   style={[
                     styles.goalChip,
-                    {
-                      backgroundColor: selected ? 'transparent' : colors.glassFillStrong,
-                      borderColor: selected ? 'transparent' : colors.glassBorder,
-                    },
+                    { backgroundColor: selected ? colors.label : colors.fill },
                   ]}
                 >
-                  {selected ? <TintSurface radius={10} style={StyleSheet.absoluteFill} /> : null}
                   <Text
                     style={[
                       styles.goalChipText,
-                      { color: selected ? colors.onTint : colors.label },
+                      { color: selected ? colors.background : colors.secondaryLabel },
                     ]}
                   >
                     {option === 7 ? '매일' : option}
@@ -360,35 +324,13 @@ export function AddRoutineSheet({
             })}
           </View>
 
-          {editing ? (
-            <Pressable onPress={handleDelete} style={styles.deleteButton} accessibilityRole="button">
-              <Text style={[styles.deleteText, { color: colors.danger }]}>루틴 삭제</Text>
-            </Pressable>
-          ) : null}
-
-          {/* 저장하면 오늘 화면에서 어떻게 보일지 미리 보여준다 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 4 }]}>
+          {/* 오늘 화면 미리보기 */}
+          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
             오늘 화면 미리보기
           </Text>
-          <View
-            style={[
-              styles.previewCard,
-              { backgroundColor: colors.glassFillStrong, borderColor: colors.glassBorder },
-            ]}
-          >
-            <View style={[styles.previewAccent, { backgroundColor: emojiColor }]} />
-            <View
-              style={[
-                styles.previewEmoji,
-                {
-                  backgroundColor: withAlpha(emojiColor, 0.16),
-                  borderColor: withAlpha(emojiColor, 0.34),
-                },
-              ]}
-            >
-              <Text style={styles.previewEmojiText}>{emoji}</Text>
-            </View>
-            <View style={styles.previewText}> 
+          <View style={[styles.previewRow, { borderBottomColor: colors.separator }]}>
+            <Text style={styles.previewEmoji}>{emoji}</Text>
+            <View style={styles.previewText}>
               <Text
                 numberOfLines={1}
                 style={[
@@ -398,38 +340,38 @@ export function AddRoutineSheet({
               >
                 {trimmedTitle || '이름을 입력해 주세요'}
               </Text>
-              <Text style={[styles.previewSub, { color: colors.secondaryLabel }]}>
-                <Text style={{ color: emojiColor, fontWeight: '700' }}>0 / {weeklyGoal}회</Text>
-                {' · '}
-                {weeklyGoal >= 7 ? '매일' : `주 ${weeklyGoal}회`}
+              <Text style={[styles.previewSub, { color: colors.tertiaryLabel }]}>
+                {weeklyGoal >= 7 ? '매일' : `주 ${weeklyGoal}회`} · 주간 목표
               </Text>
             </View>
             <View style={[styles.previewCheck, { borderColor: colors.hairline }]} />
           </View>
+
+          {editing ? (
+            <Pressable onPress={handleDelete} style={styles.deleteButton} accessibilityRole="button">
+              <Text style={[styles.deleteText, { color: colors.danger }]}>루틴 삭제</Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
 
         {/* 하단 고정 저장 — 스크롤·키보드와 상관없이 항상 같은 자리 */}
-        <GlassSurface
-          radius={0}
-          intensity={40}
-          strong
-          flat
-          contentStyle={[styles.footer, { paddingBottom: insets.bottom + 10 }]}
+        <View
+          style={[
+            styles.footer,
+            {
+              paddingBottom: insets.bottom + 10,
+              borderTopColor: colors.separator,
+              backgroundColor: colors.background,
+            },
+          ]}
         >
           <PrimaryButton
             label={editing ? '수정 저장' : '루틴 저장'}
             onPress={handleSubmit}
             disabled={!canSubmit}
-            height={50}
-            radius={16}
-            labelStyle={styles.saveButtonText}
+            height={52}
           />
-          {!canSubmit ? (
-            <Text style={[styles.footerHint, { color: colors.tertiaryLabel }]}>
-              이름을 입력하면 저장할 수 있어요
-            </Text>
-          ) : null}
-        </GlassSurface>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -443,68 +385,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingBottom: 6,
-    gap: 8,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingBottom: 8,
   },
   headerButton: {
-    minWidth: 56,
+    minWidth: 44,
     height: 32,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    alignItems: 'center',
     justifyContent: 'center',
   },
   headerButtonText: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 14.5,
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
   headerTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.3,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    paddingHorizontal: 14,
-    paddingTop: 8,
-    paddingBottom: 24,
-    gap: 7,
-  },
-  sectionLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    letterSpacing: -0.1,
-  },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 3,
-  },
-  sectionAction: {
-    fontSize: 10.5,
-    fontWeight: '600',
-  },
-  inputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: 4,
+    paddingBottom: 28,
     gap: 8,
-    height: 48,
-    paddingHorizontal: 12,
-    borderRadius: RADIUS.row,
-    borderWidth: 1.2,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 56,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
   },
   inputEmoji: {
-    fontSize: 20,
+    fontSize: 22,
   },
   input: {
     flex: 1,
-    fontSize: 16.5,
+    fontSize: 18,
     fontWeight: '600',
+    letterSpacing: -0.3,
     paddingVertical: 0,
   },
   clearButton: {
@@ -512,11 +434,27 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     paddingHorizontal: 2,
   },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+  },
+  sectionAction: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
   chipRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
     flexWrap: 'wrap',
+    minHeight: 42,
   },
   emptyHint: {
     fontSize: 11.5,
@@ -526,6 +464,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -534,7 +473,7 @@ const styles = StyleSheet.create({
   },
   rankDot: {
     position: 'absolute',
-    bottom: 3,
+    bottom: 4,
     width: 4,
     height: 4,
     borderRadius: 2,
@@ -545,14 +484,15 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   emojiCell: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emojiChoice: {
-    fontSize: 17,
+    fontSize: 18,
   },
   goalRow: {
     flexDirection: 'row',
@@ -560,9 +500,8 @@ const styles = StyleSheet.create({
   },
   goalChip: {
     flex: 1,
-    height: 34,
+    height: 36,
     borderRadius: 10,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -571,72 +510,49 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  deleteButton: {
-    marginTop: 12,
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  deleteText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  previewCard: {
+  previewRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: RADIUS.row,
-    borderWidth: 1,
-  },
-  previewAccent: {
-    width: 3,
-    height: 24,
-    borderRadius: 2,
+    gap: 12,
+    height: 56,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   previewEmoji: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewEmojiText: {
-    fontSize: 16,
+    width: 22,
+    fontSize: 17,
+    textAlign: 'center',
   },
   previewText: {
     flex: 1,
-    gap: 1,
+    gap: 2,
   },
   previewTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    letterSpacing: -0.25,
+    fontSize: 15.5,
+    fontWeight: '500',
+    letterSpacing: -0.3,
   },
   previewSub: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '500',
   },
   previewCheck: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.5,
+  },
+  deleteButton: {
+    marginTop: 20,
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  deleteText: {
+    fontSize: 13.5,
+    fontWeight: '600',
   },
   footer: {
-    paddingHorizontal: 14,
-    paddingTop: 8,
-    gap: 4,
-  },
-  saveButtonText: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  footerHint: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    textAlign: 'center',
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

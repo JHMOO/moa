@@ -1,8 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '../theme';
-import { GlassSurface } from './Glass';
-import { TintSurface } from './PrimaryButton';
+import { FAB_SIZE, SCREEN_PADDING, TAB_BAR_GAP, TAB_BAR_HEIGHT, useTheme } from '../theme';
 
 export type TabKey = 'today' | 'stats' | 'widget';
 
@@ -13,177 +11,152 @@ interface TabBarProps {
   onChange: (tab: TabKey) => void;
 }
 
-/** 탭 아이콘을 View로 그려 아이콘 폰트 의존성을 없앴다. */
-function TabIcon({ tab, active, color }: { tab: TabKey; active: boolean; color: string }) {
-  if (tab === 'today') {
-    return (
-      <View style={[styles.todayRing, { borderColor: color }]}>
-        {active ? <View style={[styles.todayDot, { backgroundColor: color }]} /> : null}
-      </View>
-    );
-  }
+const ITEMS: ReadonlyArray<{ key: TabKey; label: string }> = [
+  { key: 'today', label: '오늘' },
+  { key: 'stats', label: '달성률' },
+  { key: 'widget', label: '위젯' },
+];
 
-  if (tab === 'stats') {
-    return (
-      <View style={styles.bars}>
-        <View style={[styles.bar, { height: 8, backgroundColor: color }]} />
-        <View style={[styles.bar, { height: 15, backgroundColor: color }]} />
-        <View style={[styles.bar, { height: 11, backgroundColor: color }]} />
-      </View>
-    );
-  }
+/**
+ * 화면 아래 왼쪽에 떠 있는 알약 탭바.
+ * 흰(다크: 짙은 회색) 알약 하나에 텍스트만 — 고른 항목만 검게 채운다.
+ */
+export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
+  const { colors, isDark } = useTheme();
+  const bottom = Math.max(bottomInset, 10) + TAB_BAR_GAP;
 
   return (
-    <View style={[styles.widgetBox, { borderColor: color }]}>
-      {[0, 1, 2, 3].map((index) => (
-        <View
-          key={index}
-          style={[
-            styles.widgetDot,
-            { backgroundColor: active ? color : 'transparent', borderColor: color },
-          ]}
-        />
-      ))}
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.wrap,
+        { bottom, left: SCREEN_PADDING, right: SCREEN_PADDING + FAB_SIZE + 10 },
+      ]}
+    >
+      <View
+        style={[
+          styles.pill,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.separator,
+            shadowOpacity: isDark ? 0 : 0.06,
+          },
+        ]}
+      >
+        {ITEMS.map((item) => {
+          const isActive = item.key === active;
+          return (
+            <Pressable
+              key={item.key}
+              onPress={() => onChange(item.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+              style={({ pressed }) => [
+                styles.item,
+                {
+                  backgroundColor: isActive ? colors.label : 'transparent',
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.label,
+                  { color: isActive ? colors.background : colors.secondaryLabel },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
-/**
- * 화면 위에 떠 있는 유리 알약 탭바.
- *
- * 스크롤되는 카드가 이 알약 **뒤로 지나가며 블러**되어 Apple 의 플로팅 글래스 필처럼 보인다.
- * (BlurView 50 + 반투명 채움 0.62 + 상단·좌측 specular rim)
- */
-export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
+interface AddFabProps {
+  bottomInset: number;
+  onPress: () => void;
+}
+
+/** 오른쪽 아래 동그란 + 버튼 — 루틴 추가 */
+export function AddFab({ bottomInset, onPress }: AddFabProps) {
   const { colors } = useTheme();
-  const items: Array<{ key: TabKey; label: string }> = [
-    { key: 'today', label: '오늘' },
-    { key: 'stats', label: '달성률' },
-    { key: 'widget', label: '위젯' },
-  ];
+  const bottom = Math.max(bottomInset, 10) + TAB_BAR_GAP;
 
   return (
-    <View
-      style={[styles.wrap, { bottom: Math.max(bottomInset, 8) + 6, left: 14, right: 14 }]}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="루틴 추가"
+      style={({ pressed }) => [
+        styles.fab,
+        {
+          bottom,
+          backgroundColor: colors.tint,
+          shadowColor: colors.tint,
+          transform: [{ scale: pressed ? 0.94 : 1 }],
+        },
+      ]}
     >
-      <GlassSurface radius={999} intensity={50} strong contentStyle={styles.pill}>
-        <View style={styles.row}>
-          {items.map((item) => {
-            const isActive = item.key === active;
-            const iconColor = isActive ? colors.onTint : colors.secondaryLabel;
-            const label = (
-              <View style={styles.itemInner}>
-                <TabIcon tab={item.key} active={isActive} color={iconColor} />
-                <Text
-                  style={[
-                    styles.label,
-                    { color: isActive ? colors.onTint : colors.secondaryLabel },
-                  ]}
-                >
-                  {item.label}
-                </Text>
-              </View>
-            );
-
-            return (
-              <Pressable
-                key={item.key}
-                onPress={() => onChange(item.key)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isActive }}
-                style={({ pressed }) => [styles.item, { opacity: pressed ? 0.85 : 1 }]}
-                hitSlop={4}
-              >
-                {isActive ? (
-                  <TintSurface radius={999} style={styles.activePill}>
-                    {label}
-                  </TintSurface>
-                ) : (
-                  label
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-      </GlassSurface>
-    </View>
+      <View style={[styles.plusBar, { backgroundColor: colors.onTint }]} />
+      <View
+        style={[styles.plusBar, styles.plusBarVertical, { backgroundColor: colors.onTint }]}
+      />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
+    height: TAB_BAR_HEIGHT,
   },
   pill: {
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  row: {
+    flex: 1,
     flexDirection: 'row',
-    padding: 5,
-    gap: 4,
+    padding: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    shadowColor: '#000000',
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 3,
   },
   item: {
     flex: 1,
-  },
-  activePill: {
-    borderRadius: 999,
-  },
-  itemInner: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 40,
-    paddingHorizontal: 6,
     borderRadius: 999,
   },
   label: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
-  todayRing: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.8,
+  fab: {
+    position: 'absolute',
+    right: SCREEN_PADDING,
+    width: FAB_SIZE,
+    height: FAB_SIZE,
+    borderRadius: FAB_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
-  todayDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  bars: {
+  plusBar: {
     width: 20,
-    height: 20,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 2.5,
-    paddingBottom: 2,
+    height: 2,
+    borderRadius: 1,
   },
-  bar: {
-    width: 3.5,
-    borderRadius: 1.5,
-  },
-  widgetBox: {
-    width: 19,
-    height: 19,
-    borderRadius: 6,
-    borderWidth: 1.8,
-    padding: 2.6,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignContent: 'space-between',
-  },
-  widgetDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 1.6,
-    borderWidth: 1,
+  plusBarVertical: {
+    position: 'absolute',
+    top: (FAB_SIZE - 2) / 2,
+    left: (FAB_SIZE - 20) / 2,
+    transform: [{ rotate: '90deg' }],
   },
 });

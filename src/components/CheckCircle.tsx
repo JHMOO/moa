@@ -5,32 +5,32 @@ import { useTheme } from '../theme';
 
 interface CheckCircleProps {
   completed: boolean;
-  /** 채워지는 원의 색 (기본: 완료 초록, 루틴 포인트 컬러를 넘길 수도 있다) */
+  /** 채워지는 원의 색 (기본: 완료 초록, 보통은 루틴 포인트 컬러를 넘긴다) */
   color?: string;
   size?: number;
 }
 
 /**
- * 완료 체크 원. 누를 때 살짝 튀어오르는 스프링 애니메이션만 담당한다.
- * (터치 영역과 햅틱은 감싸는 RoutineRow가 맡는다.)
+ * 동그란 체크 원 — 비어 있으면 얇은 회색 링, 완료하면 루틴 색으로 채우고 ✓.
+ * 누를 때 살짝 튀어오르는 스프링만 담당한다 (터치·햅틱은 감싸는 행이 맡는다).
  */
 export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
   const { colors } = useTheme();
-  const fill = color ?? colors.success;
+  const fill = color ?? colors.label;
   const progress = useRef(new Animated.Value(completed ? 1 : 0)).current;
 
   useEffect(() => {
     Animated.spring(progress, {
       toValue: completed ? 1 : 0,
       useNativeDriver: true,
-      speed: 22,
-      bounciness: 14,
+      speed: 24,
+      bounciness: 12,
     }).start();
   }, [completed, progress]);
 
   const scale = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.4, 1],
+    outputRange: [0.55, 1],
   });
 
   return (
@@ -41,7 +41,7 @@ export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
           width: size,
           height: size,
           borderRadius: size / 2,
-          borderColor: completed ? fill : colors.hairline,
+          borderColor: completed ? 'transparent' : colors.hairline,
         },
       ]}
     >
@@ -57,13 +57,7 @@ export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
         ]}
       />
       <Animated.Text
-        style={[
-          styles.check,
-          {
-            fontSize: size * 0.6,
-            opacity: progress,
-          },
-        ]}
+        style={[styles.check, { fontSize: size * 0.54, opacity: progress }]}
       >
         ✓
       </Animated.Text>
@@ -75,7 +69,7 @@ const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.8,
+    borderWidth: 1.5,
   },
   fill: {
     position: 'absolute',

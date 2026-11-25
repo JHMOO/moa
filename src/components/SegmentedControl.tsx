@@ -9,13 +9,11 @@ import {
 } from 'react-native';
 
 import { useTheme } from '../theme';
-import { GlassSurface } from './Glass';
-import { TintSurface } from './PrimaryButton';
 
-interface Segment<T extends string> {
+export interface Segment<T extends string> {
   key: T;
   label: string;
-  /** 라벨 옆에 작게 붙는 개수/보조 표시 */
+  /** 라벨 옆에 작게 붙는 보조 표시 */
   badge?: string;
   /** 고를 수 없는 항목 (예: 소형 위젯의 '연간') */
   disabled?: boolean;
@@ -30,17 +28,15 @@ interface SegmentedControlProps<T extends string> {
 const PADDING = 3;
 
 /**
- * 유리 트랙 안에서 활성 썸이 블루 그라디언트로 미끄러지는 세그먼트 컨트롤.
- * (레퍼런스의 활성 토글처럼 "지금 고른 것"만 파랗게 채운다)
- *
- * 트랙도 반투명 유리라, 뒤로 지나가는 카드가 은은하게 비치며 블러된다.
+ * 회색 트랙 위에서 흰 썸이 미끄러지는 세그먼트.
+ * 테두리·그림자·그라디언트 없이 면 대비만으로 "지금 고른 것"을 보여 준다.
  */
 export function SegmentedControl<T extends string>({
   segments,
   value,
   onChange,
 }: SegmentedControlProps<T>) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [width, setWidth] = useState(0);
   const translateX = useRef(new Animated.Value(0)).current;
 
@@ -54,8 +50,8 @@ export function SegmentedControl<T extends string>({
     Animated.spring(translateX, {
       toValue: index * itemWidth,
       useNativeDriver: true,
-      speed: 18,
-      bounciness: 6,
+      speed: 20,
+      bounciness: 4,
     }).start();
   }, [index, itemWidth, translateX]);
 
@@ -64,7 +60,7 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <GlassSurface radius={999} intensity={48} flat contentStyle={styles.inner}>
+    <View style={[styles.track, { backgroundColor: colors.fill }]}>
       <View style={styles.row} onLayout={handleLayout}>
         {itemWidth > 0 ? (
           <Animated.View
@@ -74,12 +70,11 @@ export function SegmentedControl<T extends string>({
               {
                 width: itemWidth,
                 transform: [{ translateX }],
-                shadowColor: colors.tintShadow,
+                backgroundColor: colors.surface,
+                shadowOpacity: isDark ? 0 : 0.06,
               },
             ]}
-          >
-            <TintSurface radius={999} style={StyleSheet.absoluteFill} />
-          </Animated.View>
+          />
         ) : null}
 
         {segments.map((segment) => {
@@ -92,7 +87,10 @@ export function SegmentedControl<T extends string>({
               disabled={disabled}
               accessibilityRole="tab"
               accessibilityState={{ selected: active, disabled }}
-              style={({ pressed }) => [styles.item, { opacity: pressed ? 0.85 : 1 }]}
+              style={({ pressed }) => [
+                styles.item,
+                { opacity: pressed ? 0.7 : disabled ? 0.35 : 1 },
+              ]}
               hitSlop={4}
             >
               <Text
@@ -100,58 +98,42 @@ export function SegmentedControl<T extends string>({
                 style={[
                   styles.label,
                   {
-                    color: active
-                      ? colors.onTint
-                      : disabled
-                        ? colors.tertiaryLabel
-                        : colors.secondaryLabel,
-                    fontWeight: active ? '800' : '600',
-                    opacity: disabled ? 0.6 : 1,
+                    color: active ? colors.label : colors.secondaryLabel,
+                    fontWeight: active ? '700' : '600',
                   },
                 ]}
               >
                 {segment.label}
                 {segment.badge ? (
-                  <Text
-                    style={{
-                      color: active ? 'rgba(255,255,255,0.72)' : colors.tertiaryLabel,
-                    }}
-                  >
-                    {' '}
-                    {segment.badge}
-                  </Text>
+                  <Text style={{ color: colors.tertiaryLabel }}> {segment.badge}</Text>
                 ) : null}
               </Text>
             </Pressable>
           );
         })}
       </View>
-    </GlassSurface>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  inner: {
+  track: {
     borderRadius: 999,
-    overflow: 'hidden',
+    padding: PADDING,
   },
   row: {
     flexDirection: 'row',
-    height: 34,
-    padding: PADDING,
-    alignItems: 'center',
+    height: 36,
   },
   thumb: {
     position: 'absolute',
-    top: PADDING,
-    left: PADDING,
-    bottom: PADDING,
+    top: 0,
+    left: 0,
+    bottom: 0,
     borderRadius: 999,
-    overflow: 'hidden',
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
+    shadowColor: '#000000',
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
   },
   item: {
     flex: 1,

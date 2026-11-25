@@ -10,7 +10,6 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { withAlpha } from '../constants/emojiPalette';
 import type {
   WidgetMonthCell,
   WidgetRoutineItem,
@@ -139,16 +138,11 @@ function widgetShellStyle(
     width: boxWidth,
     aspectRatio: aspect,
     borderRadius: metrics.radius,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth * 2,
     padding: metrics.padding,
     gap: metrics.gap,
     backgroundColor: colors.widget,
     borderColor: colors.widgetBorder,
-    shadowColor: colors.glassShadow,
-    shadowOpacity: 0.55,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
     overflow: 'hidden',
   };
 }
@@ -257,27 +251,15 @@ function TodayWidgetItem({
         {
           flex: 1,
           maxHeight: Math.round(metrics.rowHeight * 1.28),
-          gap: Math.max(4, metrics.rowTitle * 0.5),
-          paddingHorizontal: Math.max(5, metrics.padding * 0.55),
-          borderRadius: Math.max(7, metrics.rowHeight * 0.36),
-          backgroundColor: pressed ? withAlpha(item.color, 0.16) : colors.widgetFill,
-          borderColor: withAlpha(item.color, 0.26),
+          gap: Math.max(5, metrics.rowTitle * 0.55),
+          paddingHorizontal: 2,
+          opacity: pressed ? 0.55 : 1,
         },
       ]}
     >
-      <View
-        style={[
-          styles.itemEmoji,
-          {
-            width: metrics.emojiBox,
-            height: metrics.emojiBox,
-            borderRadius: Math.round(metrics.emojiBox * 0.32),
-            backgroundColor: withAlpha(item.color, 0.18),
-          },
-        ]}
-      >
-        <Text style={{ fontSize: metrics.emoji }}>{item.emoji}</Text>
-      </View>
+      <Text style={{ fontSize: metrics.emoji, width: metrics.emojiBox }}>
+        {item.emoji}
+      </Text>
       <Text
         numberOfLines={1}
         style={[
@@ -474,8 +456,6 @@ function StatsWidgetItem({
           {
             width: metrics.emojiBox,
             height: metrics.emojiBox,
-            borderRadius: Math.round(metrics.emojiBox * 0.32),
-            backgroundColor: withAlpha(item.color, 0.18),
           },
         ]}
       >
@@ -509,7 +489,12 @@ function StatsWidgetItem({
         />
       ) : null}
       {period === 'year' && item.yearWeeks ? (
-        <MiniGrass weeks={item.yearWeeks} width={yearWidth} maxHeight={rowHeight - 2} />
+        <MiniGrass
+          weeks={item.yearWeeks}
+          color={item.color}
+          width={yearWidth}
+          maxHeight={rowHeight - 2}
+        />
       ) : null}
 
       {showCount ? (
@@ -600,10 +585,12 @@ function MiniMonth({
 /** 연간 미니 잔디 — 열 = 한 주, 행 = 월~일 */
 function MiniGrass({
   weeks,
+  color,
   width,
   maxHeight,
 }: {
   weeks: WidgetYearWeek[];
+  color: string;
   width: number;
   maxHeight: number;
 }) {
@@ -624,7 +611,7 @@ function MiniGrass({
                 width: cell,
                 height: cell,
                 borderRadius: Math.max(0.5, cell / 4),
-                backgroundColor: day.done ? colors.tint : colors.track,
+                backgroundColor: day.done ? color : colors.track,
                 opacity: !day.inYear ? 0 : !day.done && day.isFuture ? 0.4 : 1,
               }}
             />
@@ -685,7 +672,6 @@ const styles = StyleSheet.create({
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth * 2,
   },
   itemEmoji: {
     alignItems: 'center',

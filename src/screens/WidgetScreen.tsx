@@ -1,7 +1,13 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { SegmentedControl } from '../components/SegmentedControl';
+import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
 import type { CompletionLog, Routine } from '../models/types';
+import {
+  buildStatsWidgetPayload,
+  buildTodayWidgetPayload,
+} from '../storage/widgetSnapshot';
 import {
   WIDGET_PERIOD_OPTIONS,
   WIDGET_SIZE_OPTIONS,
@@ -13,15 +19,8 @@ import {
   type WidgetSize,
   type WidgetStatsPeriod,
 } from '../storage/widgetSettings';
-import {
-  buildStatsWidgetPayload,
-  buildTodayWidgetPayload,
-} from '../storage/widgetSnapshot';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { formatKoreanDate, fromDateKey } from '../utils/date';
-import { GlassSurface } from '../components/Glass';
-import { SegmentedControl } from '../components/SegmentedControl';
-import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
 
 interface WidgetScreenProps {
   routines: Routine[];
@@ -45,13 +44,13 @@ const SIZE_SEGMENTS = WIDGET_SIZE_OPTIONS.map((option) => ({
 const PERIOD_SEGMENTS = WIDGET_PERIOD_OPTIONS.map((option) => ({
   key: option.key,
   label: option.label,
-  smallDisabled: option.smallDisabled,
+  disabled: option.smallDisabled,
 }));
 
 const SIZE_CAPTION: Record<WidgetSize, string> = {
-  small: '소 · 1:1 정사각형',
-  medium: '중 · 2:1 가로형',
-  large: '대 · 2:2 큰 정사각형',
+  small: '소 · 1:1',
+  medium: '중 · 2:1',
+  large: '대 · 2:2',
 };
 
 const PERIOD_LABEL: Record<WidgetStatsPeriod, string> = {
@@ -60,20 +59,12 @@ const PERIOD_LABEL: Record<WidgetStatsPeriod, string> = {
   year: '연간',
 };
 
-const PERIOD_CAPTION: Record<WidgetStatsPeriod, string> = {
-  week: '월~일 요일 도트',
-  month: '한 달 사각박스',
-  year: '1년 잔디',
-};
-
 /**
- * 위젯 설정 화면.
- *
- * 실제 홈 화면 위젯은 2단계(WidgetKit)에서 붙지만, 그때 쓸 스냅샷과 똑같은
- * 데이터로 만든 미리보기를 여기서 그대로 확인하고 설정할 수 있다.
+ * 위젯 설정 화면 — 홈 화면 위젯과 같은 데이터로 만든 미리보기 + 설정.
  *
  * ① 오늘 체크 위젯: 소 | 중 | 대 — 규격이 정하면 개수·배치가 자동으로 맞춰진다.
  * ② 달성률 위젯: 소 | 중 | 대 + 주간 | 월간 | 연간 (소형은 연간 불가).
+ * 카드 대신 헤어라인 구분선과 회색 면만 쓴다.
  */
 export function WidgetScreen({
   routines,
@@ -123,29 +114,22 @@ export function WidgetScreen({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
-        <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>
-          홈 화면 위젯 미리보기 · 설정
+        <Text style={[styles.title, { color: colors.label }]}>위젯</Text>
+        <Text style={[styles.sync, { color: colors.tertiaryLabel }]}>
+          {syncedAt ? `동기화 ${syncedAt}` : '동기화 준비 중'}
         </Text>
-        <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: colors.label }]}>위젯</Text>
-          <Text style={[styles.titleAside, { color: colors.secondaryLabel }]}>
-            {syncedAt ? `동기화 ${syncedAt}` : '동기화 준비 중'}
-          </Text>
-        </View>
       </View>
 
-      <GlassSurface contentStyle={styles.note}>
-        <Text style={[styles.noteText, { color: colors.secondaryLabel }]}>
-          Expo Go에서는 실제 홈 화면 위젯 대신 이 미리보기로 확인해요.
-          <Text style={{ color: colors.label, fontWeight: '700' }}>
-            {' '}체크를 누르면 실제 기록도 함께 바뀝니다.
-          </Text>
+      <Text style={[styles.note, { color: colors.secondaryLabel }]}>
+        Expo Go에서는 실제 홈 화면 위젯 대신 이 미리보기로 확인해요.{' '}
+        <Text style={{ color: colors.label, fontWeight: '600' }}>
+          체크를 누르면 실제 기록도 함께 바뀝니다.
         </Text>
-      </GlassSurface>
+      </Text>
 
-      <View style={styles.sectionRow}>
-        <Text style={[styles.sectionTitle, { color: colors.secondaryLabel }]}>
-          ① 오늘 루틴 체크 위젯
+      <View style={styles.sectionHead}>
+        <Text style={[styles.sectionTitle, { color: colors.label }]}>
+          ① 오늘 루틴 체크
         </Text>
         <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
           {SIZE_CAPTION[settings.todaySize]} · {WIDGET_TODAY_CAPACITY[settings.todaySize]}개
@@ -156,11 +140,9 @@ export function WidgetScreen({
         dateLabel={formatKoreanDate(today)}
         onToggle={onToggleCompletion}
       />
-      <View style={styles.sizeRow}>
-        <Text style={[styles.sizeCaption, { color: colors.secondaryLabel }]}>
-          위젯 크기
-        </Text>
-        <View style={styles.sizeControl}>
+      <View style={styles.controlRow}>
+        <Text style={[styles.controlLabel, { color: colors.secondaryLabel }]}>크기</Text>
+        <View style={styles.control}>
           <SegmentedControl
             segments={SIZE_SEGMENTS}
             value={settings.todaySize}
@@ -169,10 +151,10 @@ export function WidgetScreen({
         </View>
       </View>
 
-      <View style={[styles.sectionRow, { marginTop: 6 }]}>
-        <Text style={[styles.sectionTitle, { color: colors.secondaryLabel }]}>
-          ② 달성률 위젯
-        </Text>
+      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+
+      <View style={styles.sectionHead}>
+        <Text style={[styles.sectionTitle, { color: colors.label }]}>② 달성률</Text>
         <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
           {PERIOD_LABEL[statsPayload.period]} · {statsPayload.completedTotal}/
           {statsPayload.denominatorTotal}
@@ -181,130 +163,119 @@ export function WidgetScreen({
       </View>
       <StatsWidgetPreview payload={statsPayload} />
 
-      <GlassSurface contentStyle={styles.settingsCard}>
-        <View style={styles.settingBlock}>
-          <View style={styles.settingHead}>
-            <Text style={[styles.settingTitle, { color: colors.label }]}>위젯 크기</Text>
-            <Text style={[styles.settingValue, { color: colors.secondaryLabel }]}>
-              {SIZE_CAPTION[settings.statsSize]} · {WIDGET_STATS_CAPACITY[settings.statsSize]}개
-            </Text>
-          </View>
+      <View style={styles.controlRow}>
+        <Text style={[styles.controlLabel, { color: colors.secondaryLabel }]}>크기</Text>
+        <View style={styles.control}>
           <SegmentedControl
             segments={SIZE_SEGMENTS}
             value={settings.statsSize}
             onChange={changeStatsSize}
           />
         </View>
-
-        <View style={[styles.divider, { backgroundColor: colors.separator }]} />
-
-        <View style={styles.settingBlock}>
-          <View style={styles.settingHead}>
-            <Text style={[styles.settingTitle, { color: colors.label }]}>기간</Text>
-            <Text style={[styles.settingValue, { color: colors.secondaryLabel }]}>
-              {PERIOD_CAPTION[statsPayload.period]}
-            </Text>
-          </View>
+      </View>
+      <View style={styles.controlRow}>
+        <Text style={[styles.controlLabel, { color: colors.secondaryLabel }]}>기간</Text>
+        <View style={styles.control}>
           <SegmentedControl
             segments={PERIOD_SEGMENTS.map((segment) => ({
               ...segment,
-              disabled: segment.smallDisabled === true && yearDisabled,
+              disabled: segment.disabled === true && yearDisabled,
             }))}
             value={statsPayload.period}
             onChange={changeStatsPeriod}
           />
-          {yearDisabled ? (
-            <Text style={[styles.settingDescription, { color: colors.tertiaryLabel }]}>
-              소형 위젯은 연간 보기를 지원하지 않아요. 중·대형에서 고를 수 있어요.
-            </Text>
-          ) : null}
         </View>
-      </GlassSurface>
+      </View>
+      {yearDisabled ? (
+        <Text style={[styles.caption, { color: colors.tertiaryLabel }]}>
+          소형 위젯은 연간 보기를 지원하지 않아요. 중·대형에서 고를 수 있어요.
+        </Text>
+      ) : null}
 
-      <Text style={[styles.sectionTitle, { color: colors.secondaryLabel, marginTop: 8, marginLeft: 4 }]}>
-        위젯 설정
-      </Text>
+      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
 
-      <GlassSurface contentStyle={styles.settingsCard}>
-        <View style={styles.settingBlock}>
-          <View style={styles.settingHead}>
-            <Text style={[styles.settingTitle, { color: colors.label }]}>
-              위젯에 표시할 루틴
-            </Text>
-            <Text style={[styles.settingValue, { color: colors.secondaryLabel }]}>
-              {selectedCount} / {routines.length}개
-            </Text>
-          </View>
-          <View style={styles.chips}>
-            {routines.map((routine) => {
-              const active = selectedIds === null || selectedIds.includes(routine.id);
-              return (
-                <Pressable
-                  key={routine.id}
-                  onPress={() => onToggleRoutine(routine.id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: active }}
+      <View style={styles.block}>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.sectionTitle, { color: colors.label }]}>
+            위젯에 표시할 루틴
+          </Text>
+          <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
+            {selectedCount} / {routines.length}개
+          </Text>
+        </View>
+        <View style={styles.chips}>
+          {routines.map((routine) => {
+            const active = selectedIds === null || selectedIds.includes(routine.id);
+            return (
+              <Pressable
+                key={routine.id}
+                onPress={() => onToggleRoutine(routine.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: active }}
+                style={({ pressed }) => [
+                  styles.chip,
+                  {
+                    backgroundColor: active ? colors.label : colors.fill,
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <Text style={styles.chipEmoji}>{routine.emoji}</Text>
+                <Text
+                  numberOfLines={1}
                   style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? colors.tintSoft : colors.glassFill,
-                      borderColor: active ? colors.tint : colors.hairline,
-                    },
+                    styles.chipText,
+                    { color: active ? colors.background : colors.secondaryLabel },
                   ]}
                 >
-                  <Text style={styles.chipEmoji}>{routine.emoji}</Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.chipText,
-                      { color: active ? colors.label : colors.secondaryLabel },
-                    ]}
-                  >
-                    {routine.title}
-                  </Text>
-                </Pressable>
-              );
-            })}
-            {routines.length === 0 ? (
-              <Text style={[styles.settingValue, { color: colors.secondaryLabel }]}>
-                먼저 '오늘' 화면에서 루틴을 추가해 주세요.
-              </Text>
-            ) : (
-              <Pressable
-                onPress={onSelectAllRoutines}
-                accessibilityRole="button"
-                style={[styles.chip, { backgroundColor: colors.glassFill, borderColor: colors.hairline }]}
-              >
-                <Text style={[styles.chipText, { color: colors.tint }]}>전체 선택</Text>
+                  {routine.title}
+                </Text>
               </Pressable>
-            )}
-          </View>
-        </View>
-
-        <View style={[styles.divider, { backgroundColor: colors.separator }]} />
-
-        <View style={styles.settingHead}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.settingTitle, { color: colors.label }]}>
-              완료한 항목 표시
+            );
+          })}
+          {routines.length === 0 ? (
+            <Text style={[styles.caption, { color: colors.secondaryLabel }]}>
+              먼저 '오늘' 화면에서 루틴을 추가해 주세요.
             </Text>
-            <Text style={[styles.settingDescription, { color: colors.secondaryLabel }]}>
-              끄면 오늘 이미 끝낸 루틴은 위젯에서 숨겨요.
-            </Text>
-          </View>
-          <Switch
-            value={settings.showCompleted}
-            onValueChange={(value) => onUpdateSettings({ showCompleted: value })}
-            trackColor={{ false: colors.track, true: colors.tint }}
-            thumbColor="#FFFFFF"
-            ios_backgroundColor={colors.track}
-          />
+          ) : (
+            <Pressable
+              onPress={onSelectAllRoutines}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.chip,
+                { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Text style={[styles.chipText, { color: colors.secondaryLabel }]}>
+                전체 선택
+              </Text>
+            </Pressable>
+          )}
         </View>
-      </GlassSurface>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+
+      <View style={styles.rowBetween}>
+        <View style={styles.block}>
+          <Text style={[styles.sectionTitle, { color: colors.label }]}>
+            완료한 항목 표시
+          </Text>
+          <Text style={[styles.caption, { color: colors.tertiaryLabel }]}>
+            끄면 오늘 이미 끝낸 루틴은 위젯에서 숨겨요.
+          </Text>
+        </View>
+        <Switch
+          value={settings.showCompleted}
+          onValueChange={(value) => onUpdateSettings({ showCompleted: value })}
+          trackColor={{ false: colors.track, true: colors.tint }}
+          thumbColor="#FFFFFF"
+          ios_backgroundColor={colors.track}
+        />
+      </View>
 
       <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
         크기·기간을 고르면 미리보기와 위젯 스냅샷이 바로 함께 바뀌어요.
-        2단계에서 실제 홈 화면 위젯(소·중·대)이 이 스냅샷을 그대로 읽습니다.
       </Text>
     </ScrollView>
   );
@@ -313,101 +284,77 @@ export function WidgetScreen({
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: SCREEN_PADDING,
-    paddingTop: 2,
-    gap: 9,
+    paddingTop: 10,
+    gap: 12,
   },
   header: {
-    paddingHorizontal: 2,
-    paddingTop: 2,
-    gap: 0,
-  },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  titleRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
+    paddingTop: 8,
   },
   title: {
-    fontSize: 27,
+    fontSize: 30,
     fontWeight: '800',
-    letterSpacing: -1,
+    letterSpacing: -1.1,
   },
-  titleAside: {
-    fontSize: 11.5,
+  sync: {
+    fontSize: 11,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   note: {
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  noteText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
-    lineHeight: 16,
+    lineHeight: 17,
   },
-  sectionRow: {
+  sectionHead: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    marginTop: 2,
     gap: 8,
+    marginTop: 6,
   },
   sectionTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
   sectionHint: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '600',
-    flexShrink: 1,
-    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
   },
-  sizeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    paddingHorizontal: 4,
-    marginTop: 1,
-  },
-  sizeCaption: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  sizeControl: {
-    width: 156,
-  },
-  settingsCard: {
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    gap: 9,
-  },
-  settingBlock: {
-    gap: 7,
-  },
-  settingHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  settingTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  settingValue: {
-    fontSize: 11.5,
-    fontWeight: '600',
-  },
-  settingDescription: {
+  caption: {
     fontSize: 11,
     fontWeight: '500',
-    marginTop: 1,
     lineHeight: 15,
+  },
+  controlRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  controlLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  control: {
+    width: 168,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 4,
+  },
+  block: {
+    gap: 8,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
   },
   chips: {
     flexDirection: 'row',
@@ -418,27 +365,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    height: 27,
-    paddingHorizontal: 8,
+    height: 30,
+    paddingHorizontal: 10,
     borderRadius: 999,
-    borderWidth: 1,
-    maxWidth: 160,
+    maxWidth: 170,
   },
   chipEmoji: {
     fontSize: 12,
   },
   chipText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  divider: {
-    height: 1,
-    marginVertical: 1,
+    fontSize: 12,
+    fontWeight: '600',
   },
   hint: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '500',
     textAlign: 'center',
     lineHeight: 16,
+    marginTop: 4,
   },
 });

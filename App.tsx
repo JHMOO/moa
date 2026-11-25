@@ -4,8 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddRoutineSheet } from './src/components/AddRoutineSheet';
-import { GlassBackdrop } from './src/components/Glass';
-import { TabBar, type TabKey } from './src/components/TabBar';
+import { AddFab, TabBar, type TabKey } from './src/components/TabBar';
 import { useRoutineStore, type RoutineDraft } from './src/hooks/useRoutineStore';
 import { useTodayKey } from './src/hooks/useTodayKey';
 import { useWidgetSettings } from './src/hooks/useWidgetSettings';
@@ -17,13 +16,14 @@ import { buildWidgetSnapshot, writeWidgetSnapshot } from './src/storage/widgetSn
 import { TAB_BAR_GAP, TAB_BAR_HEIGHT, useTheme } from './src/theme';
 
 /**
- * 매일 루틴 체크 앱 — 1단계 (Apple HIG 리퀴드 글래스 디자인)
+ * 매일 루틴 체크 앱 — 미니멀 리스트 디자인
  *
  * 화면은 세 개다.
- *  - 오늘: 오늘의 루틴을 체크 (햅틱 + 스프링 애니메이션)
- *  - 달성률: 주간 / 월간 / 연간 — 루틴별 달성률과 사각박스(잔디)
- *  - 위젯: 홈 화면 위젯 미리보기 2종 + 위젯 설정
+ *  - 오늘: 오늘의 루틴을 체크 (헤어라인 목록 + 동그란 체크)
+ *  - 달성률: 주간 표 / 월간 타일 / 연간 도트 매트릭스
+ *  - 위젯: 홈 화면 위젯 미리보기 + 위젯 설정
  *
+ * 아래에는 왼쪽 알약 탭바, 오른쪽 동그란 + 버튼이 떠 있다.
  * 상태·저장은 useRoutineStore, 위젯 설정은 useWidgetSettings,
  * 2단계 위젯이 읽을 JSON은 src/storage/widgetSnapshot.ts 가 만든다.
  */
@@ -53,9 +53,9 @@ function RoutineApp() {
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
 
-  /** 플로팅 탭바 + 홈 인디케이터에 가리지 않도록 주는 아래 여백 */
+  /** 플로팅 탭바·+ 버튼에 가리지 않도록 주는 아래 여백 */
   const bottomPadding = useMemo(
-    () => TAB_BAR_HEIGHT + TAB_BAR_GAP + insets.bottom + 26,
+    () => TAB_BAR_HEIGHT + TAB_BAR_GAP + Math.max(insets.bottom, 8) + 28,
     [insets.bottom],
   );
 
@@ -98,7 +98,6 @@ function RoutineApp() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <GlassBackdrop />
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       {store.isReady ? (
@@ -110,7 +109,6 @@ function RoutineApp() {
               todayDateKey={todayDateKey}
               bottomPadding={bottomPadding}
               onToggle={store.toggleCompletion}
-              onAdd={openCreateSheet}
               onEdit={openEditSheet}
             />
           ) : tab === 'stats' ? (
@@ -148,6 +146,7 @@ function RoutineApp() {
       )}
 
       <TabBar active={tab} bottomInset={insets.bottom} onChange={setTab} />
+      <AddFab bottomInset={insets.bottom} onPress={openCreateSheet} />
 
       <AddRoutineSheet
         visible={isSheetVisible}

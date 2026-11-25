@@ -503,6 +503,19 @@ AsyncStorage 를 읽을 수 없어서, 앱이 이미 만들어 두는 위젯 스
 > 달성률 위젯은 체크 입력이 없어서, ① 위젯에서 체크한 결과가 ②에 반영되는 시점은 **앱이 기록을 합친 뒤**(앱을 한 번 열면)입니다.
 > Expo Go(아이폰·안드로이드)에는 이 네이티브 코드가 없으므로, 위 기능은 전부 조용히 꺼지고 앱은 예전 그대로 동작합니다.
 
+**빈 화면 · 투명 화면 방지 (2026-11-25 수정)**
+위젯 XML 은 **카드 배경**과 `불러오는 중…`(①) / 안내 문구(②)를 기본으로 들고 있고,
+그리는 도중 예외가 나면 `updateAppWidget` 을 건너뛰지 않고 **카드 + 안내 문구로 폴백**합니다.
+
+- 원인: `OPTION_APPWIDGET_SIZES` 의 원소는 `Rect` 가 아니라 **`List<Size>`(Android 12~15)·`List<SizeF>`(16+)** 입니다.
+  예전 코드는 `ArrayList<Rect>` 로 받아 `rect.width()` 를 불렀고, Android 12+ 에서는 원소를 꺼내는 순간
+  `ClassCastException(Size → Rect)` 이 나 `resolveBox` → `buildToday`/`buildStats` 가 통째로 죽었습니다.
+  그 예외를 `catch (Exception)` 으로 삼켜 `updateAppWidget` 이 아예 불리지 않아, 두 위젯이 모두
+  **초기 레이아웃**(① 제목만 있는 흰 카드 / ② 배경 없는 투명 프레임)에 머물렀습니다.
+- 수정: `Size`·`SizeF`·`Rect` 를 모두 처리하고, 크기 보정은 실패해도 min/max 값으로 계속 진행합니다.
+  취소선은 `setPaintFlags` 대신 `SpannableString` + `StrikethroughSpan` 으로 넣습니다.
+  달성률 Bitmap 은 밀도 2.0배 · 긴 변 1000px · 40만 픽셀 상한으로 줄여 런처 Binder/메모리 한도 안에서 넘깁니다.
+
 ### 10.3 expo.dev 에서 무료 APK 만들기 (윈도우에서도 가능, Android Studio 없이)
 
 `eas.json` 의 `preview` 프로파일에 `android.buildType = "apk"` 를 넣어 두었습니다(EAS 무료 플랜의 Android 빌드 사용).

@@ -64,7 +64,19 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical" />
+        android:orientation="vertical">
+
+        <!-- 첫 화면용 안내 문구 — 위젯을 그리면 removeAllViews 로 지워진다.
+             (그리는 도중 문제가 생겨도 백지 대신 이 문구가 남는다) -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="@string/routine_widget_loading"
+            android:textColor="#7A756C"
+            android:textSize="10sp" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/rw_today_footer"

@@ -15,8 +15,14 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Parcelable
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextPaint
 import android.text.TextUtils
+import android.text.style.StrikethroughSpan
+import android.util.Size
+import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -152,19 +158,24 @@ private data class TodayRow(
 internal object WidgetRender {
 
     private const val TWO_COLUMN_MIN_WIDTH_DP = 240f
-    private const val FALLBACK_WIDTH_DP = 300f
+    private const val FALLBACK_WIDTH_DP = 320f
     private const val FALLBACK_HEIGHT_DP = 260f
     private const val MIN_WIDTH_DP = 60f
     private const val MAX_WIDTH_DP = 1600f
     private const val MIN_HEIGHT_DP = 50f
     private const val MAX_HEIGHT_DP = 2400f
 
-    /** 통째로 그리는 달성률 위젯 Bitmap 의 최대 픽셀 수 (약 3.2MB ARGB — RemoteViews 한도 안) */
-    private const val MAX_BITMAP_PIXELS = 800_000.0
-
-    /** TextView 에 그대로 넣는 paint 플래그 — 완료한 항목은 취소선 */
-    private val TEXT_FLAGS: Int = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG
-    private val DONE_FLAGS: Int = TEXT_FLAGS or Paint.STRIKE_THRU_TEXT_FLAG
+    /**
+     * 통째로 그리는 달성률 위젯 Bitmap 의 상한.
+     *
+     * Bitmap 은 RemoteViews 와 함께 Binder 로 런처에 넘어간다(프로세스당 1MB 트랜잭션 한도,
+     * 런처 메모리 한도). 그래서 밀도 2.0배 · 긴 변 1000px · 전체 40만 픽셀
+     * (ARGB_8888 기준 약 1.6MB)을 넘지 않게 줄여서 그린다. 상한에 걸리면 가로·세로를
+     * 같은 비율로 줄이므로 ImageView(fitXY)가 다시 늘려도 비례는 그대로다.
+     */
+    private const val MAX_BITMAP_PIXELS = 400_000.0
+    private const val MAX_BITMAP_SIDE_PX = 1000f
+    private const val MAX_BITMAP_DENSITY = 2.0f
 
     // ---------------------------------------------------------------- 갱신 진입점
 
@@ -178,22 +189,96 @@ internal object WidgetRender {
         }
     }
 
+    /**
+     * 오늘 체크 위젯 하나를 다시 그린다.
+     *
+     * ★ 예전에는 `catch (error: Exception)` 으로 조용히 넘겨서, 그리는 도중 예외가 나면
+     *   `updateAppWidget` 이 아예 불리지 않고 위젯이 **초기 레이아웃(제목만 있는 흰 카드)**
+     *   그대로 남았다. 지금은 어떤 예외(Throwable)가 나도 카드 + 안내 문구로 폴백해
+     *   '빈 화면'이 남지 않게 한다.
+     */
     fun renderTodayWidget(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
+        val views = try {
+            buildToday(context, manager, appWidgetId)
+        } catch (error: Throwable) {
+            try {
+                todayFallback(context)
+            } catch (fallbackError: Throwable) {
+                RemoteViews(context.packageName, R.layout.routine_widget_today)
+            }
+        }
         try {
-            val views = buildToday(context, manager, appWidgetId)
             manager.updateAppWidget(appWidgetId, views)
-        } catch (error: Exception) {
-            // 위젯 하나가 깨져도 나머지는 그대로 둔다.
+        } catch (error: Throwable) {
+            // 런처가 갱신을 받지 못해도(예: 너무 큰 Bitmap) 앱 동작에는 영향이 없다.
         }
     }
 
+    /**
+     * 달성률 위젯 하나를 다시 그린다.
+     *
+     * Bitmap·Binder 한도로 갱신이 거부되면(Binder 트랜잭션 초과 등) 카드 + 안내 문구만
+     * 담은 가벼운 화면으로 한 번 더 시도해, 투명 화면 대신 항상 카드가 보이게 한다.
+     */
     fun renderStatsWidget(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
-        try {
-            val views = buildStats(context, manager, appWidgetId)
-            manager.updateAppWidget(appWidgetId, views)
-        } catch (error: Exception) {
-            // 위젯 하나가 깨져도 나머지는 그대로 둔다.
+        val views = try {
+            buildStats(context, manager, appWidgetId)
+        } catch (error: Throwable) {
+            try {
+                statsFallback(context, WidgetPalette.of(readSnapshotQuietly(context)))
+            } catch (fallbackError: Throwable) {
+                RemoteViews(context.packageName, R.layout.routine_widget_stats)
+            }
         }
+        try {
+            manager.updateAppWidget(appWidgetId, views)
+        } catch (error: Throwable) {
+            try {
+                manager.updateAppWidget(
+                    appWidgetId,
+                    statsFallback(context, WidgetPalette.of(readSnapshotQuietly(context))),
+                )
+            } catch (fallbackError: Throwable) {
+                // 위젯 하나가 갱신되지 않아도 나머지 위젯과 앱은 그대로 동작한다.
+            }
+        }
+    }
+
+    private fun readSnapshotQuietly(context: Context): JSONObject? = try {
+        WidgetStore.readSnapshot(context)
+    } catch (error: Throwable) {
+        null
+    }
+
+    /** 어떤 이유로 그리지 못해도 '흰 카드 + 안내 문구'는 남기는 최소 화면 */
+    private fun todayFallback(context: Context): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.routine_widget_today)
+        views.setInt(R.id.rw_today_root, "setBackgroundResource", R.drawable.routine_widget_bg)
+        views.setTextViewText(R.id.rw_today_title, context.getString(R.string.routine_widget_today_title))
+        views.setTextViewText(R.id.rw_today_date, "")
+        views.setViewVisibility(R.id.rw_today_counter, View.GONE)
+        views.setViewVisibility(R.id.rw_today_footer, View.GONE)
+        views.removeAllViews(R.id.rw_today_list)
+        val message = RemoteViews(context.packageName, R.layout.routine_widget_message)
+        message.setTextViewText(R.id.rw_message, context.getString(R.string.routine_widget_error))
+        message.setTextColor(R.id.rw_message, WidgetPalette.of(null).secondary)
+        views.addView(R.id.rw_today_list, message)
+        return views
+    }
+
+    /** 어떤 이유로 그리지 못해도 투명 화면 대신 '카드 + 안내 문구'를 보여 주는 화면 */
+    private fun statsFallback(context: Context, palette: WidgetPalette): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.routine_widget_stats)
+        views.setInt(
+            R.id.rw_stats_root,
+            "setBackgroundResource",
+            if (palette.isDark) R.drawable.routine_widget_bg_dark else R.drawable.routine_widget_bg,
+        )
+        views.setViewVisibility(R.id.rw_stats_image, View.GONE)
+        views.setViewVisibility(R.id.rw_stats_text, View.VISIBLE)
+        views.setTextViewText(R.id.rw_stats_text, context.getString(R.string.routine_widget_error))
+        views.setTextColor(R.id.rw_stats_text, palette.secondary)
+        return views
     }
 
     // ---------------------------------------------------------------- ① 오늘 루틴 체크
@@ -426,12 +511,21 @@ internal object WidgetRender {
         views.setTextViewTextSize(emojiId, TypedValue.COMPLEX_UNIT_PX, metrics.emoji)
         views.setInt(emojiId, "setWidth", metrics.emojiBox)
 
-        views.setTextViewText(titleId, row.title)
+        // 완료한 항목의 취소선은 `setPaintFlags` 대신 SpannableString 으로 넣는다
+        // (Spannable 은 모든 안드로이드 버전의 RemoteViews 가 그대로 지원한다).
+        views.setTextViewText(titleId, if (row.done) strikethrough(row.title) else row.title)
         views.setTextViewTextSize(titleId, TypedValue.COMPLEX_UNIT_PX, metrics.rowTitle)
         views.setTextColor(titleId, if (row.done) metrics.palette.tertiary else metrics.palette.label)
-        views.setInt(titleId, "setPaintFlags", if (row.done) DONE_FLAGS else TEXT_FLAGS)
 
         views.setImageViewBitmap(checkId, checkBitmap(metrics, row.done, row.color))
+    }
+
+    /** 취소선이 그어진 이름 — RemoteViews 는 SpannableString 을 그대로 넘길 수 있다 */
+    private fun strikethrough(text: String): CharSequence {
+        if (text.isEmpty()) return text
+        val spanned = SpannableString(text)
+        spanned.setSpan(StrikethroughSpan(), 0, spanned.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return spanned
     }
 
     /** 동그란 체크 — 앱의 CheckCircle 과 같은 모양(빈 링 / 루틴 색 + 흰 ✓) */
@@ -477,7 +571,16 @@ internal object WidgetRender {
         val palette = WidgetPalette.of(snapshot)
         val box = resolveBox(context, manager, appWidgetId)
 
+        // 카드 배경은 Bitmap 이 그리지만, Bitmap 을 못 넘기는 경우에도 카드가 보이게 XML 배경도 맞춘다.
+        views.setInt(
+            R.id.rw_stats_root,
+            "setBackgroundResource",
+            if (palette.isDark) R.drawable.routine_widget_bg_dark else R.drawable.routine_widget_bg,
+        )
         views.setImageViewBitmap(R.id.rw_stats_image, drawStatsCard(context, box, payload, palette))
+        views.setViewVisibility(R.id.rw_stats_image, View.VISIBLE)
+        // 폴백 문구는 Bitmap 위에 겹쳐 그려지므로 성공했을 때는 반드시 숨긴다.
+        views.setViewVisibility(R.id.rw_stats_text, View.GONE)
         openAppPendingIntent(context)?.let {
             views.setOnClickPendingIntent(R.id.rw_stats_root, it)
         }
@@ -500,9 +603,17 @@ internal object WidgetRender {
         payload: JSONObject?,
         palette: WidgetPalette,
     ): Bitmap {
-        var density = box.density
+        // 밀도 상한 → 긴 변 상한 → 전체 픽셀 상한 순서로 줄인다 (비율은 유지).
+        var density = min(box.density.coerceAtLeast(0.5f), MAX_BITMAP_DENSITY)
         var widthPx = box.widthDp * density
         var heightPx = box.heightDp * density
+        val longestSide = max(widthPx, heightPx)
+        if (longestSide > MAX_BITMAP_SIDE_PX) {
+            val shrink = MAX_BITMAP_SIDE_PX / longestSide
+            density *= shrink
+            widthPx *= shrink
+            heightPx *= shrink
+        }
         val pixels = widthPx * heightPx
         if (pixels > MAX_BITMAP_PIXELS) {
             val shrink = sqrt(MAX_BITMAP_PIXELS / pixels).toFloat()
@@ -1253,7 +1364,7 @@ internal object WidgetRender {
         val density = context.resources.displayMetrics.density.let { if (it <= 0f) 1f else it }
         val options: Bundle? = try {
             manager.getAppWidgetOptions(appWidgetId)
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             null
         }
 
@@ -1265,9 +1376,15 @@ internal object WidgetRender {
         var widthDp = max(minWidth, maxWidth).toFloat()
         var heightDp = max(minHeight, maxHeight).toFloat()
 
-        snapToAvailableSizes(options, widthDp, heightDp)?.let { snapped ->
-            widthDp = snapped.first
-            heightDp = snapped.second
+        // 크기 보정은 '있으면 좋은' 단계다. 여기서 나는 예외 때문에 위젯 전체가
+        // 그려지지 않으면 안 되므로 실패하면 min/max 값 그대로 쓴다.
+        try {
+            snapToAvailableSizes(options, widthDp, heightDp)?.let { snapped ->
+                widthDp = snapped.first
+                heightDp = snapped.second
+            }
+        } catch (error: Throwable) {
+            // 위에서 계산한 min/max 크기를 그대로 쓴다.
         }
 
         if (widthDp <= 0f) widthDp = FALLBACK_WIDTH_DP
@@ -1291,27 +1408,54 @@ internal object WidgetRender {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         if (widthDp <= 0f || heightDp <= 0f) return null
 
-        val sizes: ArrayList<Rect>? = try {
-            options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES)
-        } catch (error: Exception) {
-            null
-        }
-        if (sizes.isNullOrEmpty()) return null
+        var snapped: Pair<Float, Float>? = null
+        try {
+            // ★ 이 목록의 원소는 Rect 가 아니다!
+            //   AppWidgetManager 문서: OPTION_APPWIDGET_SIZES = "A bundle extra (List<SizeF>)"
+            //   (API 31~35 기기·런처는 `android.util.Size`, 36+ AOSP 는 `SizeF`) 
+            //   예전 코드는 `ArrayList<Rect>` 로 받아 `rect.width()` 를 불렀기 때문에
+            //   원소를 꺼내는 순간 `ClassCastException(Size → Rect)` 이 났고, 그 예외가
+            //   resolveBox → buildToday/buildStats 를 통째로 죽여서 두 위젯이 모두
+            //   초기 레이아웃(제목만 있는 흰 카드 / 투명 프레임)에 머물렀다.
+            //   그래서 원소 타입을 확인해 Size·SizeF·Rect 를 모두 받고, 목록 형태가
+            //   예상과 달라도(어떤 예외가 나도) 크기 계산은 min/max 값으로 계속 간다.
+            val entries: List<*>? = options.getParcelableArrayList<Parcelable>(
+                AppWidgetManager.OPTION_APPWIDGET_SIZES,
+            )
 
-        var best: Rect? = null
-        var bestDistance = Float.MAX_VALUE
-        for (rect in sizes) {
-            if (rect == null || rect.width() <= 0 || rect.height() <= 0) continue
-            val distance = abs(rect.width() - widthDp) + abs(rect.height() - heightDp)
-            if (distance < bestDistance) {
-                bestDistance = distance
-                best = rect
+            if (!entries.isNullOrEmpty()) {
+                var bestWidth = 0
+                var bestHeight = 0
+                var bestDistance = Float.MAX_VALUE
+                for (entry in entries) {
+                    val candidate: Pair<Float, Float>? = when (entry) {
+                        is Size -> Pair(entry.width.toFloat(), entry.height.toFloat())
+                        is SizeF -> Pair(entry.width, entry.height)
+                        is Rect -> Pair(entry.width().toFloat(), entry.height().toFloat())
+                        else -> null
+                    }
+                    if (candidate == null) continue
+                    val candidateWidth = candidate.first
+                    val candidateHeight = candidate.second
+                    if (candidateWidth <= 0f || candidateHeight <= 0f) continue
+                    val distance = abs(candidateWidth - widthDp) + abs(candidateHeight - heightDp)
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        bestWidth = candidateWidth.roundToInt()
+                        bestHeight = candidateHeight.roundToInt()
+                    }
+                }
+                // 너무 멀면(런처가 엉뚱한 목록을 준 경우) 그대로 둔다.
+                if (bestWidth > 0 && bestHeight > 0 &&
+                    bestDistance <= (widthDp + heightDp) * 0.35f
+                ) {
+                    snapped = Pair(bestWidth.toFloat(), bestHeight.toFloat())
+                }
             }
+        } catch (error: Throwable) {
+            snapped = null
         }
-        val found = best ?: return null
-        // 너무 멀면(런처가 엉뚱한 목록을 준 경우) 그대로 둔다.
-        if (bestDistance > (widthDp + heightDp) * 0.35f) return null
-        return Pair(found.width().toFloat(), found.height().toFloat())
+        return snapped
     }
 
     // ---------------------------------------------------------------- 공통

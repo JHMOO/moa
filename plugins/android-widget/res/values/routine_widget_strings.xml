@@ -10,4 +10,8 @@
     <string name="routine_widget_open_app">앱을 열면 루틴이 표시돼요</string>
     <string name="routine_widget_no_routines">루틴을 추가해 보세요</string>
     <string name="routine_widget_more">+%1$d개 더 있어요</string>
+
+    <!-- 위젯을 처음 놓았거나 / 그리는 도중 문제가 생겼을 때 (빈 화면 대신 보이는 문구) -->
+    <string name="routine_widget_loading">불러오는 중…</string>
+    <string name="routine_widget_error">위젯을 표시하지 못했어요. 앱을 열면 다시 그려져요</string>
 </resources>

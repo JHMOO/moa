@@ -1,0 +1,237 @@
+import Foundation
+import WidgetKit
+
+// MARK: - 앱이 써 둔 위젯 스냅샷 (src/storage/widgetSnapshot.ts 의 v3 중 위젯이 쓰는 부분)
+
+struct MoaSnapshot: Decodable {
+  let todayKey: String
+  let weekStart: String?
+  let themeMode: String?
+  let theme: String?
+  let accentLight: String?
+  let accentDark: String?
+  let today: MoaToday
+  let stats: MoaStats
+}
+
+struct MoaToday: Decodable {
+  let title: String?
+  let totalCount: Int?
+  let completedToday: Int?
+  let items: [MoaItem]
+  let allItems: [MoaItem]?
+
+  var list: [MoaItem] { allItems ?? items }
+}
+
+struct MoaItem: Decodable, Identifiable {
+  let id: String
+  let title: String
+  let emoji: String
+  let color: String
+  let weeklyGoal: Int?
+  let completedCount: Int?
+  let isGoalReached: Bool?
+  let completedDays: [Bool]?
+  let isCompletedToday: Bool
+  let currentStreak: Int?
+}
+
+struct MoaStats: Decodable {
+  let title: String?
+  let period: String
+  let rangeLabel: String?
+  let unit: String?
+  let ratio: Double
+  let completedTotal: Int?
+  let denominatorTotal: Int?
+  let items: [MoaStatsItem]
+  let allItems: [MoaStatsItem]?
+
+  var list: [MoaStatsItem] { allItems ?? items }
+}
+
+struct MoaStatsItem: Decodable, Identifiable {
+  let id: String
+  let title: String
+  let emoji: String
+  let color: String
+  let count: Int
+  let denominator: Int
+  let ratio: Double
+  let isGoalReached: Bool?
+  let completedDays: [Bool]?
+  let monthCells: [MoaMonthCell?]?
+  let yearWeeks: [MoaYearWeek]?
+}
+
+struct MoaMonthCell: Decodable {
+  let day: Int
+  let done: Bool
+  let isToday: Bool
+  let isFuture: Bool
+}
+
+struct MoaYearWeek: Decodable {
+  let days: [MoaYearDay]
+}
+
+struct MoaYearDay: Decodable {
+  let inYear: Bool
+  let done: Bool
+  let isToday: Bool
+  let isFuture: Bool
+}
+
+// MARK: - 날짜
+
+enum MoaDate {
+  static let calendar: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    calendar.firstWeekday = 2
+    return calendar
+  }()
+
+  static func key(for date: Date) -> String {
+    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+  }
+
+  /// 월요일 = 0 … 일요일 = 6
+  static func mondayIndex(_ date: Date) -> Int {
+    (calendar.component(.weekday, from: date) + 5) % 7
+  }
+
+  static func weekStartKey(_ date: Date) -> String {
+    let start = calendar.date(byAdding: .day, value: -mondayIndex(date), to: date) ?? date
+    return key(for: start)
+  }
+
+  static func nextMidnight(after date: Date) -> Date {
+    let start = calendar.startOfDay(for: date)
+    let next = calendar.date(byAdding: .day, value: 1, to: start) ?? date.addingTimeInterval(86_400)
+    return next.addingTimeInterval(2)
+  }
+}
+
+// MARK: - App Group 저장소
+
+enum MoaStore {
+  static let fallbackGroup = "group.com.jhmo.dailyroutine"
+  static let snapshotKey = "widget_snapshot"
+  static let pendingPrefix = "widget_pending."
+
+  /// AltStore·SideStore 는 계정에 맞게 바꾼 App Group id 를 Info.plist `ALTAppGroups` 에 적는다.
+  /// 위젯 확장의 Info.plist 에 없으면 본 앱(…/모아.app)의 Info.plist 를 본다.
+  static var groupIdentifier: String {
+    let appBundleURL = Bundle.main.bundleURL
+      .deletingLastPathComponent()  // PlugIns
+      .deletingLastPathComponent()  // 모아.app
+    let bundles = [Bundle.main, Bundle(url: appBundleURL)].compactMap { $0 }
+    for bundle in bundles {
+      if let groups = bundle.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
+        let first = groups.first(where: { $0.contains("dailyroutine") }) ?? groups.first
+      {
+        return first
+      }
+    }
+    return fallbackGroup
+  }
+
+  static var defaults: UserDefaults? {
+    let id = groupIdentifier
+    guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) != nil
+    else { return nil }
+    return UserDefaults(suiteName: id)
+  }
+
+  static func load() -> MoaSnapshot? {
+    guard let raw = defaults?.string(forKey: snapshotKey), let data = raw.data(using: .utf8)
+    else { return nil }
+    return try? JSONDecoder().decode(MoaSnapshot.self, from: data)
+  }
+
+  private static func loadRaw() -> [String: Any]? {
+    guard let raw = defaults?.string(forKey: snapshotKey), let data = raw.data(using: .utf8)
+    else { return nil }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+  }
+
+  private static func save(raw: [String: Any]) {
+    guard let data = try? JSONSerialization.data(withJSONObject: raw),
+      let text = String(data: data, encoding: .utf8)
+    else { return }
+    defaults?.set(text, forKey: snapshotKey)
+  }
+
+  /// 위젯에서 체크를 누르면: 스냅샷을 바로 고쳐 위젯에 반영하고, 앱이 합칠 기록을 한 건 남긴다.
+  static func toggle(routineId: String) {
+    guard let defaults else { return }
+    let now = Date()
+    let dateKey = MoaDate.key(for: now)
+    let weekday = MoaDate.mondayIndex(now)
+    let weekStart = MoaDate.weekStartKey(now)
+
+    var root = loadRaw() ?? [:]
+    let staleDay = (root["todayKey"] as? String) != dateKey
+    let staleWeek = (root["weekStart"] as? String) != weekStart
+    var newDone = true
+
+    if var today = root["today"] as? [String: Any] {
+      let names = ["items", "allItems"]
+      for name in names {
+        if let list = today[name] as? [[String: Any]],
+          let item = list.first(where: { ($0["id"] as? String) == routineId })
+        {
+          let current = staleDay ? false : ((item["isCompletedToday"] as? Bool) ?? false)
+          newDone = !current
+          break
+        }
+      }
+
+      for name in names {
+        guard var list = today[name] as? [[String: Any]] else { continue }
+        for index in list.indices {
+          if staleDay { list[index]["isCompletedToday"] = false }
+          if staleWeek {
+            list[index]["completedDays"] = Array(repeating: false, count: 7)
+            list[index]["completedCount"] = 0
+            list[index]["isGoalReached"] = false
+          }
+          guard (list[index]["id"] as? String) == routineId else { continue }
+          list[index]["isCompletedToday"] = newDone
+          var days = (list[index]["completedDays"] as? [Bool]) ?? Array(repeating: false, count: 7)
+          if weekday < days.count, days[weekday] != newDone {
+            days[weekday] = newDone
+            let count = max(0, ((list[index]["completedCount"] as? Int) ?? 0) + (newDone ? 1 : -1))
+            list[index]["completedCount"] = count
+            let goal = (list[index]["weeklyGoal"] as? Int) ?? 7
+            list[index]["isGoalReached"] = count >= goal
+          }
+          list[index]["completedDays"] = days
+        }
+        today[name] = list
+      }
+
+      let counted = (today["allItems"] as? [[String: Any]]) ?? (today["items"] as? [[String: Any]]) ?? []
+      today["completedToday"] = counted.filter { ($0["isCompletedToday"] as? Bool) == true }.count
+      root["today"] = today
+      root["todayKey"] = dateKey
+      root["weekStart"] = weekStart
+      save(raw: root)
+    }
+
+    let toggle: [String: Any] = [
+      "routineId": routineId,
+      "dateKey": dateKey,
+      "done": newDone,
+      "at": Int(now.timeIntervalSince1970 * 1000),
+    ]
+    if let data = try? JSONSerialization.data(withJSONObject: toggle),
+      let text = String(data: data, encoding: .utf8)
+    {
+      defaults.set(text, forKey: pendingPrefix + UUID().uuidString)
+    }
+  }
+}

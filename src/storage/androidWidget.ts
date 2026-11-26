@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { NativeModules, Platform } from 'react-native';
 
+import { MoaWidget } from '../../modules/moa-widget';
 import type { WidgetSnapshot } from './widgetSnapshot';
 
 /**
@@ -48,6 +49,22 @@ const nativeModule = resolveNativeModule();
 /** 이 기기에 안드로이드 위젯이 실제로 들어 있는지 (Expo Go·iOS 에서는 false) */
 export const isAndroidWidgetAvailable = nativeModule !== null;
 
+/**
+ * iOS 홈 화면 위젯(WidgetKit) 브리지. App Group 을 쓸 수 있을 때만 잡는다.
+ * 앱 → 위젯은 App Group 의 `widget_snapshot`, 위젯 → 앱은 `widget_pending.*` 키다.
+ */
+const iosWidget = (() => {
+  if (Platform.OS !== 'ios' || !MoaWidget) return null;
+  try {
+    return MoaWidget.isAvailable() ? MoaWidget : null;
+  } catch (error) {
+    return null;
+  }
+})();
+
+/** 이 기기에 iOS 위젯이 들어 있는지 */
+export const isIOSWidgetAvailable = iosWidget !== null;
+
 /** 위젯에서 누른 체크 한 건 */
 export interface WidgetToggle {
   routineId: string;
@@ -92,6 +109,14 @@ function requestWidgetRefresh(): void {
  * 위젯이 없는 환경에서는 아무 일도 하지 않는다.
  */
 export async function pushWidgetSnapshot(snapshot: WidgetSnapshot): Promise<void> {
+  if (iosWidget) {
+    try {
+      iosWidget.setSnapshot(JSON.stringify(snapshot));
+    } catch (error) {
+      console.warn('[widget] iOS 위젯 스냅샷을 쓰지 못했습니다.', error);
+    }
+    return;
+  }
   if (!nativeModule) return;
   const folder = await ensureFolder();
   if (!folder) return;
@@ -155,6 +180,14 @@ export function drainWidgetToggles(): Promise<WidgetToggle[]> {
 }
 
 async function drainImpl(): Promise<WidgetToggle[]> {
+  if (iosWidget) {
+    try {
+      return parseToggles(iosWidget.drainPending()).sort((a, b) => a.at - b.at);
+    } catch (error) {
+      console.warn('[widget] iOS 위젯 체크를 읽지 못했습니다.', error);
+      return [];
+    }
+  }
   if (!nativeModule) return [];
   const folder = await ensureFolder();
   if (!folder) return [];

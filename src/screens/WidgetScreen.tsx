@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
 import type { CompletionLog, Routine } from '../models/types';
-import { isAndroidWidgetAvailable } from '../storage/androidWidget';
+import { isAndroidWidgetAvailable, isIOSWidgetAvailable } from '../storage/androidWidget';
 import {
   buildStatsWidgetPayload,
   buildTodayWidgetPayload,
@@ -132,6 +132,14 @@ export function WidgetScreen({
           안드로이드 빌드에서는 홈 화면에 위젯을 두 개까지 올릴 수 있어요{': '}
           ① 오늘 루틴 체크 ② 달성률. 위젯을 누르면 앱을 열지 않아도 체크가 바뀌고,
           앱으로 돌아오면 기록이 자동으로 합쳐집니다.
+        </Text>
+      ) : null}
+
+      {isIOSWidgetAvailable ? (
+        <Text style={[styles.note, { color: colors.secondaryLabel }]}>
+          홈 화면을 길게 누르고 + 에서 '모아'를 찾으면 위젯 두 개를 올릴 수 있어요{': '}
+          ① 오늘 루틴 체크 ② 달성률. 위젯에서 바로 체크할 수 있고, 앱으로 돌아오면
+          기록이 자동으로 합쳐집니다.
         </Text>
       ) : null}
 

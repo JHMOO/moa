@@ -16,7 +16,8 @@
           "icon": "./assets/android-icon-monochrome.png",
           "color": "#2C7FF9"
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "ios": {
       "supportsTablet": true,
@@ -25,6 +26,11 @@
         "light": "./assets/icon.png",
         "dark": "./assets/icon-dark.png",
         "tinted": "./assets/icon-tinted.png"
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.jhmo.dailyroutine"
+        ]
       }
     },
     "android": {

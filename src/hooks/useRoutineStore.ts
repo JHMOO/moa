@@ -239,23 +239,21 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     [commit, haptic],
   );
 
-  /** 루틴과 그 루틴의 완료 기록을 함께 지운다. */
+  /** 루틴과 그 루틴의 완료·메모 기록을 함께 지운다. */
   const deleteRoutine = useCallback(
     (routineId: string) => {
       const prev = stateRef.current;
       if (!prev) return;
 
-      const suffix = `#${routineId}`;
-      const completions = Object.fromEntries(
-        Object.entries(prev.completions).filter(
-          ([key]) => !key.endsWith(suffix),
-        ),
-      );
+      const ids = new Set([routineId]);
+      const completions = splitByRoutine(prev.completions, ids).kept;
+      const entries = splitByRoutine(prev.entries ?? {}, ids).kept;
 
       commit({
         ...prev,
         routines: prev.routines.filter((routine) => routine.id !== routineId),
         completions,
+        entries,
         updatedAt: Date.now(),
       });
       haptic(() =>
@@ -379,8 +377,13 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
       const routineId = key.slice(key.indexOf('#') + 1);
       if (ids.has(routineId)) completions[key] = value;
     }
+    const entries: EntryLog = {};
+    for (const [key, value] of Object.entries(prev.entries ?? {})) {
+      const routineId = key.slice(key.indexOf('#') + 1);
+      if (ids.has(routineId)) entries[key] = value;
+    }
 
-    commit({ ...prev, routines, completions, updatedAt: Date.now() });
+    commit({ ...prev, routines, completions, entries, updatedAt: Date.now() });
     haptic(() =>
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
     );

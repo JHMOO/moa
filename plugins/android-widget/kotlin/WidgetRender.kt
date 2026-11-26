@@ -1153,7 +1153,7 @@ internal object WidgetRender {
 
         val roomy = height >= metrics.px(46f)
         val topRow = if (roomy) metrics.px(17f) else metrics.px(15f)
-        // 오늘 위젯 줄과 같은 글자 크기·굵기 (볼드 없음)
+        // 오늘 위젯 줄과 같은 글자 크기·굵기 (Typeface.BOLD, 가짜 볼드 없음)
         val emojiSize = metrics.todayEmoji
         val titleSize = metrics.todayRowTitle
         val countSize = if (roomy) metrics.px(10f) else metrics.px(9.5f)
@@ -1177,7 +1177,7 @@ internal object WidgetRender {
         )
         val countText = "${item.optInt("count", 0)}/${item.optInt("denominator", 0)}$unit"
         val countWidth = if (showCount) countPaint.measureText(countText) else 0f
-        val titlePaint = textPaint(titleSize, palette.label, false)
+        val titlePaint = textPaint(titleSize, palette.label, true)
         val titleLeft = innerLeft + emojiWidth + metrics.px(2f)
         val titleRight = left + width - paddingH - countWidth - if (showCount) metrics.px(3f) else 0f
         drawText(
@@ -1483,7 +1483,7 @@ internal object WidgetRender {
         } else {
             Typeface.DEFAULT
         }
-        if (bold) paint.isFakeBoldText = true
+        // 가짜 볼드(isFakeBoldText)는 쓰지 않는다 — 오늘 위젯의 textStyle="bold" 와 같은 굵기로 맞춘다.
         return paint
     }
 

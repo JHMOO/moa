@@ -924,11 +924,11 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   widgetTitle: {
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.4,
   },
   widgetSubtitle: {
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 1,
   },
   badge: {
@@ -937,11 +937,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    fontWeight: '800',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   percentText: {
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
   },
@@ -967,12 +967,12 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     flex: 1,
-    // 홈 화면 위젯처럼 볼드 없이 (두 위젯 모두 같은 글꼴 설정)
-    fontWeight: '400',
+    // 홈 화면 오늘의 루틴 위젯 항목과 같은 굵기
+    fontWeight: '700',
     letterSpacing: -0.2,
   },
   itemCount: {
-    fontWeight: '800',
+    fontWeight: '700',
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
   },
@@ -982,7 +982,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   cellCount: {
-    fontWeight: '800',
+    fontWeight: '700',
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
   },

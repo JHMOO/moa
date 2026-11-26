@@ -28,16 +28,16 @@ struct MoaProvider: TimelineProvider {
   }
 }
 
-// MARK: - 색
+// MARK: - 색 (src/theme.tsx 의 위젯 색과 같은 값)
 
 struct MoaPalette {
   let isDark: Bool
   let accent: Color
 
-  var background: Color { isDark ? Color(hex: "#1C1C1E") : Color(hex: "#FFFFFF") }
+  var background: Color { isDark ? Color(hex: "#1F2126") : Color(hex: "#FFFFFF") }
+  var fill: Color { isDark ? Color(hex: "#2A2D33") : Color(hex: "#F4F2ED") }
   var label: Color { isDark ? Color(hex: "#F2F4F8") : Color(hex: "#111111") }
   var secondary: Color { isDark ? Color(hex: "#A6AAB3") : Color(hex: "#7A756C") }
-  var tertiary: Color { isDark ? Color(hex: "#858A94") : Color(hex: "#ACA69C") }
   var track: Color { isDark ? Color(hex: "#2C2E33") : Color(hex: "#EFECE6") }
   var hairline: Color { isDark ? Color(hex: "#43474F") : Color(hex: "#D8D2C7") }
 
@@ -72,6 +72,69 @@ extension Color {
   }
 }
 
+// MARK: - 규격 (src/components/WidgetPreview.tsx 의 METRICS · src/storage/widgetSettings.ts 와 같은 값)
+
+struct MoaMetrics {
+  let padding: CGFloat
+  let title: CGFloat
+  let subtitle: CGFloat
+  let badge: CGFloat
+  let emoji: CGFloat
+  let rowTitle: CGFloat
+  let check: CGFloat
+  let percent: CGFloat
+  let count: CGFloat
+  let barHeight: CGFloat
+  let titleColumn: CGFloat
+  let rowGap: CGFloat
+
+  static func of(_ family: WidgetFamily) -> MoaMetrics {
+    switch family {
+    case .systemSmall:
+      return MoaMetrics(padding: 12, title: 11.5, subtitle: 8.5, badge: 9.5, emoji: 11, rowTitle: 10.5,
+                        check: 15, percent: 19, count: 8.5, barHeight: 3.5, titleColumn: 60, rowGap: 3)
+    case .systemMedium:
+      return MoaMetrics(padding: 14, title: 14, subtitle: 9.5, badge: 10.5, emoji: 13, rowTitle: 12,
+                        check: 17, percent: 22, count: 10, barHeight: 4, titleColumn: 78, rowGap: 4)
+    default:
+      return MoaMetrics(padding: 15, title: 15, subtitle: 10, badge: 11.5, emoji: 15, rowTitle: 13,
+                        check: 18, percent: 26, count: 11, barHeight: 4.5, titleColumn: 88, rowGap: 5)
+    }
+  }
+}
+
+enum MoaCapacity {
+  /** WIDGET_TODAY_CAPACITY */
+  static func today(_ family: WidgetFamily) -> Int {
+    switch family {
+    case .systemSmall: return 3
+    case .systemMedium: return 4
+    default: return 18
+    }
+  }
+
+  /** statsCapacity(size, period) */
+  static func stats(_ family: WidgetFamily, period: String) -> Int {
+    let large = family == .systemLarge
+    let medium = family == .systemMedium
+    switch period {
+    case "month": return large ? 18 : (medium ? 4 : 3)
+    case "week": return large ? 8 : (medium ? 3 : 2)
+    default: return large ? 8 : 2
+    }
+  }
+
+  /** statsGridColumns(size, period) */
+  static func statsColumns(_ family: WidgetFamily, period: String) -> Int {
+    guard family == .systemLarge else { return 1 }
+    return period == "month" ? 3 : 2
+  }
+}
+
+func chunked<T>(_ list: [T], _ size: Int) -> [[T]] {
+  stride(from: 0, to: list.count, by: max(1, size)).map { Array(list[$0..<min($0 + size, list.count)]) }
+}
+
 // MARK: - 공통 조각
 
 struct MoaMessage: View {
@@ -89,6 +152,7 @@ struct MoaMessage: View {
         .foregroundStyle(palette.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
+    .padding(16)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }
@@ -112,22 +176,62 @@ struct MoaProgressBar: View {
   }
 }
 
-// MARK: - ① 오늘 루틴 체크
+struct MoaFooter: View {
+  let hidden: Int
+  let metrics: MoaMetrics
+  let palette: MoaPalette
+
+  var body: some View {
+    if hidden > 0 {
+      Text("+\(hidden)개 더 있어요")
+        .font(.system(size: metrics.subtitle, weight: .semibold))
+        .foregroundStyle(palette.secondary)
+        .lineLimit(1)
+        .padding(.horizontal, 3)
+    }
+  }
+}
+
+struct MoaHeader<Trailing: View>: View {
+  let title: String
+  let subtitle: String
+  let metrics: MoaMetrics
+  let palette: MoaPalette
+  @ViewBuilder let trailing: () -> Trailing
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 8) {
+      VStack(alignment: .leading, spacing: 1) {
+        Text(title)
+          .font(.system(size: metrics.title, weight: .bold))
+          .tracking(-0.4)
+          .foregroundStyle(palette.label)
+          .lineLimit(1)
+        Text(subtitle)
+          .font(.system(size: metrics.subtitle))
+          .foregroundStyle(palette.secondary)
+          .lineLimit(1)
+      }
+      Spacer(minLength: 0)
+      trailing()
+    }
+    .padding(.horizontal, 2)
+  }
+}
+
+// MARK: - ① 오늘의 루틴
 
 struct TodayWidgetView: View {
   let entry: MoaEntry
   @Environment(\.widgetFamily) private var family
   @Environment(\.colorScheme) private var scheme
 
-  private var capacity: Int {
-    switch family {
-    case .systemSmall: return 3
-    case .systemMedium: return 6
-    default: return 16
-    }
-  }
-
-  private var columns: Int { family == .systemSmall ? 1 : 2 }
+  private static let dateFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "ko_KR")
+    formatter.dateFormat = "M월 d일 EEEE"
+    return formatter
+  }()
 
   var body: some View {
     let palette = MoaPalette(snapshot: entry.snapshot, scheme: scheme)
@@ -138,81 +242,115 @@ struct TodayWidgetView: View {
   @ViewBuilder
   private func content(palette: MoaPalette) -> some View {
     if let snapshot = entry.snapshot {
+      let metrics = MoaMetrics.of(family)
       let stale = snapshot.todayKey != MoaDate.key(for: entry.date)
       let all = snapshot.today.list
-      if all.isEmpty {
-        MoaMessage(text: "앱에서 루틴을 추가하면 여기서 바로 체크할 수 있어요.", palette: palette)
-      } else {
-        let done = stale ? 0 : all.filter(\.isCompletedToday).count
-        let shown = Array(all.prefix(capacity))
-        VStack(alignment: .leading, spacing: family == .systemLarge ? 10 : 8) {
-          HStack(alignment: .firstTextBaseline) {
-            Text("오늘")
-              .font(.system(size: 15, weight: .bold))
-              .foregroundStyle(palette.label)
-            Spacer(minLength: 4)
-            Text("\(done) / \(all.count)")
-              .font(.system(size: 13, weight: .semibold).monospacedDigit())
-              .foregroundStyle(done == all.count ? palette.accent : palette.secondary)
-          }
-          MoaProgressBar(
-            ratio: all.isEmpty ? 0 : Double(done) / Double(all.count),
-            color: palette.accent,
-            track: palette.track,
-            height: 3
-          )
-          LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: columns),
-            alignment: .leading,
-            spacing: family == .systemLarge ? 9 : 7
-          ) {
-            ForEach(shown) { item in
-              TodayRow(item: item, isDone: !stale && item.isCompletedToday, palette: palette)
+      let shown = Array(all.prefix(MoaCapacity.today(family)))
+      let total = max(snapshot.today.totalCount ?? all.count, all.count)
+      let done = stale ? 0 : (snapshot.today.completedToday ?? all.filter(\.isCompletedToday).count)
+      let isGrid = family == .systemLarge
+
+      VStack(alignment: .leading, spacing: 7) {
+        MoaHeader(
+          title: "오늘의 루틴",
+          subtitle: Self.dateFormatter.string(from: entry.date),
+          metrics: metrics,
+          palette: palette
+        ) {
+          Text("\(done)/\(total)")
+            .font(.system(size: metrics.badge, weight: .bold).monospacedDigit())
+            .foregroundStyle(palette.label)
+            .padding(.horizontal, family == .systemSmall ? 6 : 8)
+            .frame(height: metrics.badge + 9.5)
+            .background(Capsule().fill(palette.fill))
+        }
+        .padding(.bottom, family == .systemSmall ? 2 : 4)
+
+        if shown.isEmpty {
+          Text("표시할 루틴이 없어요.")
+            .font(.system(size: metrics.rowTitle, weight: .medium))
+            .foregroundStyle(palette.secondary)
+            .padding(.horizontal, 2)
+          Spacer(minLength: 0)
+        } else {
+          Spacer(minLength: 0)
+          VStack(alignment: .leading, spacing: isGrid ? 3 : metrics.rowGap) {
+            ForEach(Array(chunked(shown, isGrid ? 2 : 1).enumerated()), id: \.offset) { _, row in
+              HStack(spacing: 8) {
+                ForEach(row) { item in
+                  TodayRow(
+                    item: item,
+                    isDone: !stale && item.isCompletedToday,
+                    compact: isGrid,
+                    metrics: metrics,
+                    palette: palette
+                  )
+                  .frame(maxWidth: .infinity)
+                }
+                if isGrid && row.count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+              }
+              .frame(maxHeight: isGrid ? 28 : 34)
             }
           }
           Spacer(minLength: 0)
-          if all.count > shown.count {
-            Text("+\(all.count - shown.count)개 더")
-              .font(.system(size: 11, weight: .medium))
-              .foregroundStyle(palette.tertiary)
-          }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        MoaFooter(hidden: max(0, total - shown.count), metrics: metrics, palette: palette)
       }
+      .padding(metrics.padding)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     } else {
       MoaMessage(text: "앱을 한 번 열면 오늘 루틴이 나타나요.", palette: palette)
     }
   }
 }
 
+struct MoaCheck: View {
+  let done: Bool
+  let color: Color
+  let size: CGFloat
+  let palette: MoaPalette
+
+  var body: some View {
+    ZStack {
+      Circle()
+        .strokeBorder(done ? Color.clear : palette.hairline, lineWidth: 1.5)
+        .background(Circle().fill(done ? color : Color.clear))
+      if done {
+        Image(systemName: "checkmark")
+          .font(.system(size: size * 0.5, weight: .heavy))
+          .foregroundStyle(.white)
+      }
+    }
+    .frame(width: size, height: size)
+  }
+}
+
 struct TodayRow: View {
   let item: MoaItem
   let isDone: Bool
+  let compact: Bool
+  let metrics: MoaMetrics
   let palette: MoaPalette
 
   var body: some View {
     let color = Color(hex: item.color)
+    let titleSize = compact ? 11.5 : metrics.rowTitle
     Button(intent: ToggleRoutineIntent(routineId: item.id)) {
-      HStack(spacing: 7) {
-        ZStack {
-          Circle()
-            .strokeBorder(isDone ? color : palette.hairline, lineWidth: 1.5)
-            .background(Circle().fill(isDone ? color : Color.clear))
-          if isDone {
-            Image(systemName: "checkmark")
-              .font(.system(size: 9, weight: .heavy))
-              .foregroundStyle(.white)
-          }
-        }
-        .frame(width: 18, height: 18)
+      HStack(spacing: compact ? 4 : max(5, metrics.rowTitle * 0.55)) {
         Text(item.emoji)
-          .font(.system(size: 13))
+          .font(.system(size: compact ? 12 : metrics.emoji))
+          .frame(width: compact ? 18 : metrics.emoji + 9)
         Text(item.title)
-          .font(.system(size: 13, weight: .medium))
+          .font(.system(size: titleSize, weight: .bold))
+          .tracking(-0.2)
+          .strikethrough(isDone, color: palette.secondary)
           .foregroundStyle(isDone ? palette.secondary : palette.label)
           .lineLimit(1)
-        Spacer(minLength: 0)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        MoaCheck(done: isDone, color: color, size: compact ? 15 : metrics.check, palette: palette)
       }
+      .padding(.horizontal, 2)
+      .frame(maxHeight: .infinity)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -226,9 +364,10 @@ struct MoaTodayWidget: Widget {
     StaticConfiguration(kind: kind, provider: MoaProvider()) { entry in
       TodayWidgetView(entry: entry)
     }
-    .configurationDisplayName("오늘 루틴")
+    .configurationDisplayName("오늘의 루틴")
     .description("앱을 열지 않고 오늘 루틴을 체크해요.")
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    .contentMarginsDisabled()
   }
 }
 
@@ -239,18 +378,7 @@ struct StatsWidgetView: View {
   @Environment(\.widgetFamily) private var family
   @Environment(\.colorScheme) private var scheme
 
-  private func capacity(for period: String) -> Int {
-    switch (period, family) {
-    case ("year", .systemLarge): return 4
-    case ("year", _): return 2
-    case (_, .systemSmall): return 2
-    case ("month", .systemLarge): return 6
-    case (_, .systemLarge): return 8
-    default: return 3
-    }
-  }
-
-  private var periodTitle: [String: String] { ["week": "이번 주", "month": "이번 달", "year": "올해"] }
+  private let periodTitle = ["week": "이번 주 달성", "month": "이번 달 달성", "year": "올해 달성"]
 
   var body: some View {
     let palette = MoaPalette(snapshot: entry.snapshot, scheme: scheme)
@@ -261,105 +389,224 @@ struct StatsWidgetView: View {
   @ViewBuilder
   private func content(palette: MoaPalette) -> some View {
     if let stats = entry.snapshot?.stats {
+      let metrics = MoaMetrics.of(family)
+      // 작은 위젯은 연간 대신 주간 (앱 설정과 같은 규칙). 주간 데이터가 없으면 막대로 그린다.
+      let period = stats.period
       let all = stats.list
-      if all.isEmpty {
-        MoaMessage(text: "루틴을 추가하면 달성률이 여기 쌓여요.", palette: palette)
-      } else {
-        let shown = Array(all.prefix(capacity(for: stats.period)))
-        VStack(alignment: .leading, spacing: family == .systemLarge ? 11 : 8) {
-          HStack(alignment: .firstTextBaseline) {
-            Text(periodTitle[stats.period] ?? "달성률")
-              .font(.system(size: 15, weight: .bold))
-              .foregroundStyle(palette.label)
-            if family != .systemSmall, let range = stats.rangeLabel {
-              Text(range)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(palette.tertiary)
+      let shown = Array(all.prefix(MoaCapacity.stats(family, period: period)))
+      let total = max(stats.items.count + (stats.hiddenCount ?? 0), all.count)
+      let percent = Int((stats.ratio * 100).rounded())
+      let columns = MoaCapacity.statsColumns(family, period: period)
+
+      VStack(alignment: .leading, spacing: 7) {
+        MoaHeader(
+          title: stats.title ?? periodTitle[period] ?? "달성률",
+          subtitle: stats.rangeLabel ?? "",
+          metrics: metrics,
+          palette: palette
+        ) {
+          HStack(alignment: .firstTextBaseline, spacing: 5) {
+            if family != .systemSmall, let done = stats.completedTotal, let den = stats.denominatorTotal {
+              Text("\(done)/\(den)")
+                .font(.system(size: metrics.count, weight: .bold).monospacedDigit())
+                .foregroundStyle(palette.secondary)
                 .lineLimit(1)
             }
-            Spacer(minLength: 4)
-            Text("\(Int((stats.ratio * 100).rounded()))%")
-              .font(.system(size: 15, weight: .bold).monospacedDigit())
-              .foregroundStyle(palette.accent)
+            Text("\(percent)%")
+              .font(.system(size: metrics.percent, weight: .bold).monospacedDigit())
+              .tracking(-0.8)
+              .foregroundStyle(palette.label)
           }
-          ForEach(shown) { item in
-            StatsRow(item: item, period: stats.period, unit: stats.unit ?? "", palette: palette, family: family)
-          }
-          Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        MoaProgressBar(ratio: stats.ratio, color: palette.accent, track: palette.track, height: metrics.barHeight)
+
+        if shown.isEmpty {
+          Text("표시할 루틴이 없어요.")
+            .font(.system(size: metrics.rowTitle, weight: .medium))
+            .foregroundStyle(palette.secondary)
+            .padding(.horizontal, 2)
+          Spacer(minLength: 0)
+        } else if columns > 1 {
+          VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(chunked(shown, columns).enumerated()), id: \.offset) { _, row in
+              HStack(alignment: .top, spacing: 8) {
+                ForEach(row) { item in
+                  StatsCell(item: item, period: period, unit: stats.unit ?? "", palette: palette)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+                ForEach(0..<(columns - row.count), id: \.self) { _ in
+                  Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                }
+              }
+            }
+          }
+          .frame(maxHeight: .infinity, alignment: .top)
+        } else {
+          VStack(alignment: .leading, spacing: metrics.rowGap) {
+            ForEach(shown) { item in
+              StatsRow(item: item, period: period, unit: stats.unit ?? "", metrics: metrics,
+                       family: family, palette: palette)
+                .frame(maxHeight: .infinity)
+            }
+          }
+          .frame(maxHeight: .infinity)
+        }
+        MoaFooter(hidden: max(0, total - shown.count), metrics: metrics, palette: palette)
       }
+      .padding(metrics.padding)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     } else {
       MoaMessage(text: "앱을 한 번 열면 달성률이 나타나요.", palette: palette)
     }
   }
 }
 
+/// 소·중형 한 줄: 이모지 · 이름 · 기간 시각화 · (주간·연간) 개수
 struct StatsRow: View {
   let item: MoaStatsItem
   let period: String
   let unit: String
-  let palette: MoaPalette
+  let metrics: MoaMetrics
   let family: WidgetFamily
+  let palette: MoaPalette
 
   var body: some View {
     let color = Color(hex: item.color)
-    VStack(alignment: .leading, spacing: 5) {
-      HStack(spacing: 5) {
-        Text(item.emoji).font(.system(size: 12))
-        Text(item.title)
-          .font(.system(size: 12, weight: .medium))
-          .foregroundStyle(palette.label)
-          .lineLimit(1)
-        Spacer(minLength: 2)
-        Text("\(item.count)/\(item.denominator)\(unit)")
-          .font(.system(size: 11, weight: .semibold).monospacedDigit())
-          .foregroundStyle(item.isGoalReached == true ? color : palette.secondary)
-      }
+    let showCount = family != .systemSmall && period != "month"
+    HStack(spacing: max(3, metrics.rowTitle * 0.4)) {
+      Text(item.emoji)
+        .font(.system(size: metrics.emoji))
+        .frame(width: metrics.emoji + 9)
+      Text(item.title)
+        .font(.system(size: metrics.rowTitle, weight: .bold))
+        .tracking(-0.2)
+        .foregroundStyle(palette.label)
+        .lineLimit(1)
+        .frame(maxWidth: period == "year" ? metrics.titleColumn : .infinity, alignment: .leading)
       visual(color: color)
+      if showCount {
+        Text("\(item.count)/\(item.denominator)\(unit)")
+          .font(.system(size: metrics.count, weight: .bold).monospacedDigit())
+          .foregroundStyle(item.isGoalReached == true ? color : palette.secondary)
+          .lineLimit(1)
+          .frame(minWidth: 44, alignment: .trailing)
+      }
     }
+    .padding(.horizontal, 4)
   }
 
   @ViewBuilder
   private func visual(color: Color) -> some View {
+    let small = family == .systemSmall
     if period == "week", let days = item.completedDays {
-      HStack(spacing: 4) {
-        ForEach(Array(days.enumerated()), id: \.offset) { _, done in
-          Capsule()
-            .fill(done ? color : palette.track)
-            .frame(height: 6)
-        }
-      }
+      WeekDots(days: days, color: color, dot: small ? 6.5 : (family == .systemMedium ? 8.5 : 10), palette: palette)
     } else if period == "month", let cells = item.monthCells {
-      MonthStrip(cells: cells.compactMap { $0 }, color: color, palette: palette)
-    } else if period == "year", family == .systemLarge, let weeks = item.yearWeeks {
+      MonthTiles(cells: cells.compactMap { $0 }, color: color, columns: small ? 11 : 16, rows: small ? 3 : 2,
+                 cell: small ? 3.4 : 5.5, palette: palette)
+    } else if period == "year", let weeks = item.yearWeeks {
       YearGrass(weeks: weeks, color: color, palette: palette)
+        .frame(maxWidth: .infinity)
     } else {
       MoaProgressBar(ratio: item.ratio, color: color, track: palette.track, height: 5)
     }
   }
 }
 
-/// 이번 달 1일~말일을 16칸 × 2줄로 접어 그린다.
-struct MonthStrip: View {
-  let cells: [MoaMonthCell]
-  let color: Color
+/// 대형 그리드 한 칸: 위에 이모지 · 이름 (· 개수), 아래에 기간 시각화
+struct StatsCell: View {
+  let item: MoaStatsItem
+  let period: String
+  let unit: String
   let palette: MoaPalette
 
   var body: some View {
-    let rows = stride(from: 0, to: cells.count, by: 16).map { Array(cells[$0..<min($0 + 16, cells.count)]) }
-    VStack(alignment: .leading, spacing: 2) {
-      ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-        HStack(spacing: 2) {
-          ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-            RoundedRectangle(cornerRadius: 1.5)
-              .fill(cell.done ? color : palette.track)
-              .opacity(cell.isFuture ? 0.45 : 1)
-              .aspectRatio(1, contentMode: .fit)
-          }
-          if row.count < 16 {
-            ForEach(0..<(16 - row.count), id: \.self) { _ in
-              Color.clear.aspectRatio(1, contentMode: .fit)
+    let color = Color(hex: item.color)
+    VStack(alignment: .leading, spacing: 3) {
+      HStack(spacing: 4) {
+        Text(item.emoji).font(.system(size: 13)).frame(width: 18)
+        Text(item.title)
+          .font(.system(size: 12, weight: .bold))
+          .tracking(-0.2)
+          .foregroundStyle(palette.label)
+          .lineLimit(1)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        if period != "month" {
+          Text("\(item.count)/\(item.denominator)\(unit)")
+            .font(.system(size: 10, weight: .bold).monospacedDigit())
+            .foregroundStyle(item.isGoalReached == true ? color : palette.secondary)
+            .lineLimit(1)
+        }
+      }
+      if period == "week", let days = item.completedDays {
+        WeekDots(days: days, color: color, dot: 10, palette: palette)
+          .frame(maxWidth: .infinity)
+      } else if period == "month", let cells = item.monthCells {
+        MonthTiles(cells: cells.compactMap { $0 }, color: color, columns: 16, rows: 2, cell: 6, palette: palette)
+      } else if period == "year", let weeks = item.yearWeeks {
+        YearGrass(weeks: weeks, color: color, palette: palette)
+      }
+    }
+    .padding(.horizontal, 4)
+    .padding(.vertical, 2)
+  }
+}
+
+struct WeekDots: View {
+  let days: [Bool]
+  let color: Color
+  let dot: CGFloat
+  let palette: MoaPalette
+
+  var body: some View {
+    HStack(spacing: max(1.5, dot * 0.28)) {
+      ForEach(Array(days.enumerated()), id: \.offset) { _, done in
+        RoundedRectangle(cornerRadius: dot * 0.35)
+          .strokeBorder(done ? color : palette.hairline, lineWidth: 1)
+          .background(RoundedRectangle(cornerRadius: dot * 0.35).fill(done ? color : Color.clear))
+          .frame(width: dot, height: dot)
+      }
+    }
+  }
+}
+
+/// 이번 달 1일~말일을 작은 정사각형 (기본 16열 × 2줄, 소형 11열 × 3줄) 으로 접어 그린다.
+/// 칸 폭은 주어진 너비에 맞춰 줄어든다. 오늘은 루틴 색 테두리.
+struct MonthTiles: View {
+  let cells: [MoaMonthCell]
+  let color: Color
+  let columns: Int
+  let rows: Int
+  let cell: CGFloat
+  let palette: MoaPalette
+
+  var body: some View {
+    let gap: CGFloat = 1
+    ViewThatFits(in: .horizontal) {
+      grid(side: cell, gap: gap)
+      grid(side: max(2, cell - 1), gap: gap)
+      grid(side: max(2, cell - 2), gap: gap)
+      grid(side: 2, gap: gap)
+    }
+  }
+
+  private func grid(side: CGFloat, gap: CGFloat) -> some View {
+    VStack(alignment: .leading, spacing: gap) {
+      ForEach(0..<rows, id: \.self) { r in
+        HStack(spacing: gap) {
+          ForEach(0..<columns, id: \.self) { c in
+            let index = r * columns + c
+            if index < cells.count {
+              let day = cells[index]
+              RoundedRectangle(cornerRadius: max(0.8, side * 0.28))
+                .fill(day.done ? color : palette.track)
+                .opacity(!day.done && day.isFuture ? 0.45 : 1)
+                .overlay(
+                  RoundedRectangle(cornerRadius: max(0.8, side * 0.28))
+                    .strokeBorder(day.isToday ? color : Color.clear, lineWidth: 1)
+                )
+                .frame(width: side, height: side)
+            } else {
+              Color.clear.frame(width: side, height: side)
             }
           }
         }
@@ -377,22 +624,23 @@ struct YearGrass: View {
   var body: some View {
     GeometryReader { proxy in
       let count = max(weeks.count, 1)
-      let gap: CGFloat = 1
-      let side = max(1, (proxy.size.width - gap * CGFloat(count - 1)) / CGFloat(count))
+      let ratio: CGFloat = 0.22
+      let side = max(1, min(5, proxy.size.width / (CGFloat(count) + CGFloat(count - 1) * ratio)))
+      let gap = max(0.5, side * ratio)
       HStack(alignment: .top, spacing: gap) {
         ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
           VStack(spacing: gap) {
             ForEach(Array(week.days.enumerated()), id: \.offset) { _, day in
-              Rectangle()
-                .fill(day.inYear ? (day.done ? color : palette.track) : Color.clear)
-                .opacity(day.isFuture ? 0.45 : 1)
+              RoundedRectangle(cornerRadius: max(0.5, side / 4))
+                .fill(day.done ? color : palette.track)
+                .opacity(!day.inYear ? 0 : (!day.done && day.isFuture ? 0.4 : 1))
                 .frame(width: side, height: side)
             }
           }
         }
       }
     }
-    .frame(height: 40)
+    .frame(height: 7 * 5 + 6 * 1.1)
   }
 }
 
@@ -406,6 +654,7 @@ struct MoaStatsWidget: Widget {
     .configurationDisplayName("달성률")
     .description("앱의 위젯 탭에서 고른 기간(주·월·연)의 달성률을 보여 줘요.")
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    .contentMarginsDisabled()
   }
 }
 

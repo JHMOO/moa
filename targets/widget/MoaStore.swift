@@ -18,6 +18,7 @@ struct MoaToday: Decodable {
   let title: String?
   let totalCount: Int?
   let completedToday: Int?
+  let hiddenCount: Int?
   let items: [MoaItem]
   let allItems: [MoaItem]?
 
@@ -45,6 +46,7 @@ struct MoaStats: Decodable {
   let ratio: Double
   let completedTotal: Int?
   let denominatorTotal: Int?
+  let hiddenCount: Int?
   let items: [MoaStatsItem]
   let allItems: [MoaStatsItem]?
 
@@ -177,6 +179,7 @@ enum MoaStore {
     let staleDay = (root["todayKey"] as? String) != dateKey
     let staleWeek = (root["weekStart"] as? String) != weekStart
     var newDone = true
+    var changed = false
 
     if var today = root["today"] as? [String: Any] {
       let names = ["items", "allItems"]
@@ -186,6 +189,7 @@ enum MoaStore {
         {
           let current = staleDay ? false : ((item["isCompletedToday"] as? Bool) ?? false)
           newDone = !current
+          changed = true
           break
         }
       }
@@ -214,8 +218,9 @@ enum MoaStore {
         today[name] = list
       }
 
-      let counted = (today["allItems"] as? [[String: Any]]) ?? (today["items"] as? [[String: Any]]) ?? []
-      today["completedToday"] = counted.filter { ($0["isCompletedToday"] as? Bool) == true }.count
+      // allItems 는 24개까지만 실리므로 다시 세지 않고 앱이 센 값에서 하나 더하거나 뺀다.
+      let base = staleDay ? 0 : ((today["completedToday"] as? Int) ?? 0)
+      if changed { today["completedToday"] = max(0, base + (newDone ? 1 : -1)) } else { today["completedToday"] = base }
       root["today"] = today
       root["todayKey"] = dateKey
       root["weekStart"] = weekStart

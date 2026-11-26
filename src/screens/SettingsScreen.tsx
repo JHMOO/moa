@@ -3,7 +3,10 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 
 import appConfig from '../../app.json';
 import { DEFAULT_ROUTINE_SEEDS } from '../constants/routines';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import type { PersistedState } from '../models/types';
 import { THEME_MODE_OPTIONS, type AppSettings } from '../storage/appSettings';
+import { exportBackup, pickBackup } from '../storage/backup';
 import { SCREEN_PADDING, useTheme } from '../theme';
 
 interface SettingsScreenProps {
@@ -13,6 +16,10 @@ interface SettingsScreenProps {
   onUpdate: (patch: Partial<AppSettings>) => void;
   /** 테스트용 루틴 30개로 갈아 끼우기 — 확인 창 없이 바로 (brief 요청) */
   onFillTestRoutines: () => void;
+  /** 내보낼 지금 상태 (루틴 + 체크 기록) */
+  backupState: PersistedState | null;
+  /** 불러온 백업으로 통째로 바꾸기 */
+  onRestoreBackup: (state: PersistedState) => void;
 }
 
 const APP_VERSION = appConfig.expo.version;
@@ -31,8 +38,39 @@ export function SettingsScreen({
   bottomPadding,
   onUpdate,
   onFillTestRoutines,
+  backupState,
+  onRestoreBackup,
 }: SettingsScreenProps) {
   const { colors } = useTheme();
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<PersistedState | null>(null);
+
+  useEffect(() => {
+    if (!backupMessage) return;
+    const timer = setTimeout(() => setBackupMessage(null), 2600);
+    return () => clearTimeout(timer);
+  }, [backupMessage]);
+
+  const handleExport = async () => {
+    if (!backupState) return;
+    try {
+      await exportBackup(backupState);
+    } catch (error) {
+      console.warn('[backup] 내보내기 실패', error);
+      setBackupMessage('백업 파일을 만들지 못했어요');
+    }
+  };
+
+  const handleImport = async () => {
+    try {
+      const result = await pickBackup();
+      if (result.ok) setPendingRestore(result.state);
+      else if (result.reason === 'invalid') setBackupMessage('모아 백업 파일이 아니에요');
+    } catch (error) {
+      console.warn('[backup] 불러오기 실패', error);
+      setBackupMessage('파일을 열지 못했어요');
+    }
+  };
   const [filledMessage, setFilledMessage] = useState(false);
 
   // 버튼을 누른 뒤 잠깐만 안내를 보여 준다.
@@ -110,6 +148,42 @@ export function SettingsScreen({
 
       <View style={[styles.divider, { backgroundColor: colors.separator }]} />
 
+      {/* 백업 */}
+      <View style={styles.section}>
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>백업</Text>
+        <Text style={[styles.sectionCaption, { color: colors.tertiaryLabel }]}>
+          루틴과 체크 기록은 이 기기에만 저장돼요. 앱을 지우거나 폰을 바꾸기 전에 백업 파일을
+          드라이브나 메일로 저장해 두세요.
+        </Text>
+        <View style={styles.backupRow}>
+          <Pressable
+            onPress={handleExport}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.backupButton,
+              { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Text style={[styles.testButtonText, { color: colors.label }]}>내보내기</Text>
+          </Pressable>
+          <Pressable
+            onPress={handleImport}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.backupButton,
+              { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Text style={[styles.testButtonText, { color: colors.label }]}>불러오기</Text>
+          </Pressable>
+        </View>
+        {backupMessage ? (
+          <Text style={[styles.filledMessage, { color: colors.tint }]}>{backupMessage}</Text>
+        ) : null}
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+
       {/* 테스트용 루틴 채우기 */}
       <View style={styles.section}>
         <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>테스트</Text>
@@ -151,6 +225,23 @@ export function SettingsScreen({
       <Text style={[styles.footer, { color: colors.tertiaryLabel }]}>
         테마 설정은 이 기기에 저장돼요.
       </Text>
+
+      <ConfirmDialog
+        visible={pendingRestore !== null}
+        title="백업으로 바꿀까요?"
+        message={
+          pendingRestore
+            ? `백업의 루틴 ${pendingRestore.routines.length}개와 기록으로 지금 데이터를 바꿔요. 지금 데이터는 사라져요.`
+            : undefined
+        }
+        confirmLabel="불러오기"
+        onConfirm={() => {
+          if (pendingRestore) onRestoreBackup(pendingRestore);
+          setPendingRestore(null);
+          setBackupMessage('백업을 불러왔어요');
+        }}
+        onCancel={() => setPendingRestore(null)}
+      />
     </ScrollView>
   );
 }
@@ -194,6 +285,17 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
     lineHeight: 19,
     textAlign: 'center',
+  },
+  backupRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  backupButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   divider: {
     height: StyleSheet.hairlineWidth,

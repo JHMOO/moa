@@ -8,7 +8,8 @@
     "scheme": "dailyroutine",
     "userInterfaceStyle": "automatic",
     "plugins": [
-      "./plugins/withAndroidWidgets"
+      "./plugins/withAndroidWidgets",
+      "expo-sharing"
     ],
     "ios": {
       "supportsTablet": true,

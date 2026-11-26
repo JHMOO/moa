@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -17,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { routinePointColor } from '../constants/emojiPalette';
 import { EMOJI_CHOICES, WEEKLY_GOAL_OPTIONS } from '../constants/routines';
 import type { RoutineDraft } from '../hooks/useRoutineStore';
+import { ConfirmDialog } from './ConfirmDialog';
 import type { Routine } from '../models/types';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { suggestEmojis } from '../utils/emoji';
@@ -136,24 +136,18 @@ export function AddRoutineSheet({
     }
   };
 
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const handleDelete = () => {
     if (!editing) return;
-    Alert.alert(
-      '루틴을 삭제할까요?',
-      `'${editing.title}'과 지금까지의 완료 기록이 함께 사라져요.`,
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '삭제',
-          style: 'destructive',
-          onPress: () => {
-            onDelete(editing.id);
-            onClose();
-          },
-        },
-      ],
-    );
+    setConfirmVisible(true);
   };
+  const confirmDelete = () => {
+    if (!editing) return;
+    setConfirmVisible(false);
+    onDelete(editing.id);
+    onClose();
+  };
+
 
   const emojiColor = routinePointColor({ id: 'sheet', emoji });
 
@@ -411,6 +405,15 @@ export function AddRoutineSheet({
           />
         </View>
       </KeyboardAvoidingView>
+      <ConfirmDialog
+        visible={confirmVisible}
+        title="루틴을 삭제할까요?"
+        message={editing ? `'${editing.title}'과 지금까지의 완료 기록이 함께 사라져요.` : undefined}
+        confirmLabel="삭제"
+        destructive
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmVisible(false)}
+      />
     </Modal>
   );
 }

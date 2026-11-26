@@ -7,7 +7,12 @@ import { AddRoutineSheet } from './src/components/AddRoutineSheet';
 import { DatePickerSheet } from './src/components/DatePickerSheet';
 import { AddFab, TabBar, type TabKey } from './src/components/TabBar';
 import { useAppSettings, type AppSettingsStore } from './src/hooks/useAppSettings';
-import { useRoutineStore, type RoutineDraft } from './src/hooks/useRoutineStore';
+import { POINT_COLOR } from './src/storage/appSettings';
+import {
+  useRoutineStore,
+  type RemovedRoutines,
+  type RoutineDraft,
+} from './src/hooks/useRoutineStore';
 import { useTodayKey } from './src/hooks/useTodayKey';
 import { useWidgetSettings } from './src/hooks/useWidgetSettings';
 import type { Routine } from './src/models/types';
@@ -17,7 +22,8 @@ import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWidget';
 import { buildWidgetSnapshot, writeWidgetSnapshot } from './src/storage/widgetSnapshot';
-import { ThemeProvider, floatingBottomPadding, useTheme } from './src/theme';
+import { FAB_SIZE, ThemeProvider, fabBottom, floatingBottomPadding, useTheme } from './src/theme';
+import { UndoToast } from './src/components/UndoToast';
 import { addDays, fromDateKey, toDateKey } from './src/utils/date';
 
 /**
@@ -95,6 +101,9 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       const snapshot = buildWidgetSnapshot(persisted, widget.settings, new Date(), {
         theme: isDark ? 'dark' : 'light',
         accentColor: colors.tint,
+        themeMode: appSettings.settings.themeMode,
+        accentLight: POINT_COLOR.light,
+        accentDark: POINT_COLOR.dark,
       });
       writeWidgetSnapshot(snapshot)
         .then(() => setSyncedAt(clockLabel(new Date())))
@@ -107,7 +116,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       });
     }, 180);
     return () => clearTimeout(timer);
-  }, [store.state, widget.isReady, widget.settings, isDark, colors.tint]);
+  }, [store.state, widget.isReady, widget.settings, isDark, colors.tint, appSettings.settings.themeMode]);
 
   /**
    * 안드로이드 홈 화면 위젯에서 누른 체크를 앱 기록에 합친다.
@@ -157,6 +166,36 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     setSheetSession((session) => session + 1);
     setSheetVisible(true);
   }, []);
+
+  /** 방금 지운 루틴 — 몇 초 동안 '실행 취소' 띠를 띄운다 */
+  const [undo, setUndo] = useState<{ message: string; removed: RemovedRoutines } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deleteWithUndo = useCallback(
+    (routineIds: string[]) => {
+      const removed = store.deleteRoutines(routineIds);
+      if (!removed || removed.routines.length === 0) return;
+      const message =
+        removed.routines.length === 1
+          ? `'${removed.routines[0].title}' 삭제됨`
+          : `루틴 ${removed.routines.length}개 삭제됨`;
+      setUndo({ message, removed });
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = setTimeout(() => setUndo(null), 5000);
+    },
+    [store],
+  );
+  const handleUndo = useCallback(() => {
+    if (!undo) return;
+    store.restoreRoutines(undo.removed);
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    setUndo(null);
+  }, [store, undo]);
+  const addSuggested = useCallback(
+    (drafts: RoutineDraft[]) => {
+      for (const draft of drafts) store.addRoutine(draft);
+    },
+    [store],
+  );
 
   const openEditSheet = useCallback((routine: Routine) => {
     setEditingRoutine(routine);
@@ -246,7 +285,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               onOpenDatePicker={() => setDatePickerVisible(true)}
               onJumpToToday={jumpToToday}
               onShiftDate={shiftDate}
-              onDeleteRoutines={store.deleteRoutines}
+              onDeleteRoutines={deleteWithUndo}
+              onAddSuggested={addSuggested}
             />
           ) : tab === 'stats' ? (
             <StatsScreen
@@ -275,6 +315,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               bottomPadding={bottomPadding}
               onUpdate={appSettings.update}
               onFillTestRoutines={store.fillTestRoutines}
+              backupState={store.state}
+              onRestoreBackup={store.replaceState}
             />
           )}
         </View>
@@ -307,7 +349,13 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         editing={editingRoutine}
         onClose={closeSheet}
         onSave={handleSave}
-        onDelete={store.deleteRoutine}
+        onDelete={(routineId) => deleteWithUndo([routineId])}
+      />
+
+      <UndoToast
+        message={undo?.message ?? null}
+        bottom={fabBottom(insets.bottom) + (tab === 'today' ? FAB_SIZE + 10 : 0)}
+        onUndo={handleUndo}
       />
     </View>
   );

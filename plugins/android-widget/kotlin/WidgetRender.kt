@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -82,7 +83,36 @@ internal class WidgetPalette private constructor(val isDark: Boolean, accent: In
             val dark = snapshot.optString("theme", "light") == "dark"
             return WidgetPalette(dark, WidgetStyle.parseOrNull(snapshot.optString("accentColor")))
         }
+
+        /**
+         * 앱 테마가 '시스템'이면 기기 다크 모드를 직접 따른다.
+         *  · 안드로이드 12+ : 낮/밤 두 벌을 함께 넘겨 **런처가 테마 전환 즉시** 바꿔 그린다
+         *    (예전에는 앱이 정한 색 한 벌만 넘겨서 앱을 한 번 열어야 위젯이 바뀌었다).
+         *  · 그 아래 : 위젯을 그리는 시점의 기기 테마로 그린다.
+         * 라이트/다크를 직접 고른 경우는 그 한 벌만 쓴다.
+         */
+        fun themed(context: Context, snapshot: JSONObject?): ThemedPalette {
+            if (snapshot == null || snapshot.optString("themeMode", "") != "system") {
+                val fixed = of(snapshot)
+                return ThemedPalette(fixed, null, fixed)
+            }
+            val accent = WidgetStyle.parseOrNull(snapshot.optString("accentColor"))
+            val day = WidgetPalette(false, WidgetStyle.parseOrNull(snapshot.optString("accentLight")) ?: accent)
+            val night = WidgetPalette(true, WidgetStyle.parseOrNull(snapshot.optString("accentDark")) ?: accent)
+            val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val current = if (nightMode == Configuration.UI_MODE_NIGHT_YES) night else day
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ThemedPalette(day, night, current)
+            } else {
+                ThemedPalette(current, null, current)
+            }
+        }
     }
+}
+
+/** 낮/밤 팔레트 — night 가 있으면 (안드로이드 12+) 런처가 기기 테마에 맞춰 고른다. */
+internal class ThemedPalette(val day: WidgetPalette, val night: WidgetPalette?, val current: WidgetPalette) {
+    val dual: Boolean get() = night != null
 }
 
 /** 위젯 한 칸의 실제 크기 (런처가 알려 준 dp + 기기 밀도) */
@@ -98,7 +128,12 @@ private data class WidgetBox(val widthDp: Float, val heightDp: Float, val densit
  * 여백·글자·체크·막대를 함께 키운다. 다만 1.25배를 넘기지 않는다 —
  * 런처가 폭을 실제보다 크게 알려 줘도 글자가 갑자기 거대해지지 않게.
  */
-private class Metrics(val box: WidgetBox, val palette: WidgetPalette) {
+private class Metrics(
+    val box: WidgetBox,
+    val palette: WidgetPalette,
+    /** 낮/밤 두 벌로 그릴 때의 팔레트 (없으면 palette 한 벌) */
+    val themed: ThemedPalette = ThemedPalette(palette, null, palette),
+) {
     val scale: Float = (box.widthDp / REFERENCE_WIDTH_DP).coerceIn(0.72f, 1.25f)
     val density: Float = box.density
 
@@ -224,6 +259,7 @@ internal object WidgetRender {
     private const val MAX_BITMAP_SIDE_PX = 2200f
     private const val MAX_BITMAP_DENSITY = 4.0f
     private const val LITE_BITMAP_PIXELS = 400_000.0
+    private const val DUAL_BITMAP_PIXELS = 1_300_000.0
     private const val LITE_BITMAP_SIDE_PX = 1000f
     private const val LITE_BITMAP_DENSITY = 2.0f
 
@@ -354,15 +390,19 @@ internal object WidgetRender {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_today)
         val snapshot = WidgetStore.readSnapshot(context)
         val payload = snapshot?.optJSONObject("today")
-        val palette = WidgetPalette.of(snapshot)
+        val themed = WidgetPalette.themed(context, snapshot)
+        val palette = themed.current
         val box = resolveBox(context, manager, appWidgetId)
-        val metrics = Metrics(box, palette)
+        val metrics = Metrics(box, palette, themed)
         val dateKey = WidgetDates.todayKey()
 
-        views.setInt(
+        themedBackground(
+            views,
             R.id.rw_today_root,
-            "setBackgroundResource",
-            if (palette.isDark) R.drawable.routine_widget_bg_dark else R.drawable.routine_widget_bg,
+            themed,
+            R.drawable.routine_widget_bg_light,
+            R.drawable.routine_widget_bg_dark,
+            R.drawable.routine_widget_bg,
         )
         views.setViewPadding(
             R.id.rw_today_root,
@@ -374,18 +414,21 @@ internal object WidgetRender {
         views.setViewPadding(R.id.rw_today_header, 0, 0, 0, metrics.todayGap)
 
         views.setTextViewTextSize(R.id.rw_today_title, TypedValue.COMPLEX_UNIT_PX, metrics.todayTitle)
-        views.setTextColor(R.id.rw_today_title, palette.label)
+        themedTextColor(views, R.id.rw_today_title, themed) { it.label }
         views.setTextViewTextSize(R.id.rw_today_date, TypedValue.COMPLEX_UNIT_PX, metrics.todaySubtitle)
-        views.setTextColor(R.id.rw_today_date, palette.secondary)
+        themedTextColor(views, R.id.rw_today_date, themed) { it.secondary }
         views.setTextViewText(R.id.rw_today_date, WidgetDates.koreanDateLabel())
 
         views.setViewVisibility(R.id.rw_today_counter, View.VISIBLE)
         views.setTextViewTextSize(R.id.rw_today_counter, TypedValue.COMPLEX_UNIT_PX, metrics.todayBadge)
-        views.setTextColor(R.id.rw_today_counter, palette.label)
-        views.setInt(
+        themedTextColor(views, R.id.rw_today_counter, themed) { it.label }
+        themedBackground(
+            views,
             R.id.rw_today_counter,
-            "setBackgroundResource",
-            if (palette.isDark) R.drawable.routine_widget_badge_dark else R.drawable.routine_widget_badge,
+            themed,
+            R.drawable.routine_widget_badge_light,
+            R.drawable.routine_widget_badge_dark,
+            R.drawable.routine_widget_badge,
         )
         views.setViewPadding(
             R.id.rw_today_counter,
@@ -478,7 +521,7 @@ internal object WidgetRender {
                 R.id.rw_today_footer,
                 context.getString(R.string.routine_widget_more, hidden),
             )
-            views.setTextColor(R.id.rw_today_footer, palette.secondary)
+            themedTextColor(views, R.id.rw_today_footer, themed) { it.secondary }
             views.setTextViewTextSize(
                 R.id.rw_today_footer,
                 TypedValue.COMPLEX_UNIT_PX,
@@ -643,9 +686,11 @@ internal object WidgetRender {
         // (Spannable 은 모든 안드로이드 버전의 RemoteViews 가 그대로 지원한다).
         views.setTextViewText(titleId, if (row.done) strikethrough(row.title) else row.title)
         views.setTextViewTextSize(titleId, TypedValue.COMPLEX_UNIT_PX, metrics.todayRowTitle)
-        views.setTextColor(titleId, if (row.done) metrics.palette.tertiary else metrics.palette.label)
+        themedTextColor(views, titleId, metrics.themed) { if (row.done) it.tertiary else it.label }
 
-        views.setImageViewBitmap(checkId, checkBitmap(metrics, row.done, row.color, metrics.todayCheck))
+        themedBitmap(views, checkId, metrics.themed) { pal ->
+            checkBitmap(Metrics(metrics.box, pal), row.done, row.color, metrics.todayCheck)
+        }
     }
 
     /** 취소선이 그어진 이름 — RemoteViews 는 SpannableString 을 그대로 넘길 수 있다 */
@@ -702,16 +747,21 @@ internal object WidgetRender {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_stats)
         val snapshot = WidgetStore.readSnapshot(context)
         val payload = snapshot?.optJSONObject("stats")
-        val palette = WidgetPalette.of(snapshot)
+        val themed = WidgetPalette.themed(context, snapshot)
         val box = resolveBox(context, manager, appWidgetId)
 
-        // 카드 배경은 Bitmap 이 그리지만, Bitmap 을 못 넘기는 경우에도 카드가 보이게 XML 배경도 맞춘다.
-        views.setInt(
+        // 카드 배경은 XML drawable — 시스템 테마면 drawable-night 가 자동으로 골라진다.
+        themedBackground(
+            views,
             R.id.rw_stats_root,
-            "setBackgroundResource",
-            if (palette.isDark) R.drawable.routine_widget_bg_dark else R.drawable.routine_widget_bg,
+            themed,
+            R.drawable.routine_widget_bg_light,
+            R.drawable.routine_widget_bg_dark,
+            R.drawable.routine_widget_bg,
         )
-        views.setImageViewBitmap(R.id.rw_stats_image, drawStatsCard(context, box, payload, palette, lite))
+        themedBitmap(views, R.id.rw_stats_image, themed) { pal ->
+            drawStatsCard(context, box, payload, pal, lite, themed.dual)
+        }
         views.setViewVisibility(R.id.rw_stats_image, View.VISIBLE)
         // 폴백 문구는 Bitmap 위에 겹쳐 그려지므로 성공했을 때는 반드시 숨긴다.
         views.setViewVisibility(R.id.rw_stats_text, View.GONE)
@@ -737,10 +787,16 @@ internal object WidgetRender {
         payload: JSONObject?,
         palette: WidgetPalette,
         lite: Boolean = false,
+        dual: Boolean = false,
     ): Bitmap {
         val maxDensity = if (lite) LITE_BITMAP_DENSITY else MAX_BITMAP_DENSITY
         val maxSide = if (lite) LITE_BITMAP_SIDE_PX else MAX_BITMAP_SIDE_PX
-        val maxPixels = if (lite) LITE_BITMAP_PIXELS else MAX_BITMAP_PIXELS
+        // 낮/밤 두 장을 함께 넘길 때는 런처의 Bitmap 메모리 한도를 넘지 않게 한 장당 상한을 낮춘다.
+        val maxPixels = when {
+            lite -> LITE_BITMAP_PIXELS / (if (dual) 2 else 1)
+            dual -> DUAL_BITMAP_PIXELS
+            else -> MAX_BITMAP_PIXELS
+        }
         // 밀도 상한 → 긴 변 상한 → 전체 픽셀 상한 순서로 줄인다 (비율은 유지).
         var density = min(box.density.coerceAtLeast(0.5f), maxDensity)
         var widthPx = box.widthDp * density
@@ -1690,6 +1746,58 @@ internal object WidgetRender {
 
     // ---------------------------------------------------------------- 공통
 
+    /** 글자색 — 낮/밤 두 벌이면 런처가 기기 테마에 맞춰 고른다 (안드로이드 12+) */
+    private fun themedTextColor(
+        views: RemoteViews,
+        viewId: Int,
+        themed: ThemedPalette,
+        pick: (WidgetPalette) -> Int,
+    ) {
+        val night = themed.night
+        if (night != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorInt(viewId, "setTextColor", pick(themed.day), pick(night))
+        } else {
+            views.setTextColor(viewId, pick(themed.current))
+        }
+    }
+
+    /** Bitmap — 낮/밤 두 장이면 setIcon 의 night 버전으로 넘긴다 (안드로이드 12+) */
+    private fun themedBitmap(
+        views: RemoteViews,
+        viewId: Int,
+        themed: ThemedPalette,
+        draw: (WidgetPalette) -> Bitmap,
+    ) {
+        val night = themed.night
+        if (night != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setIcon(
+                viewId,
+                "setImageIcon",
+                Icon.createWithBitmap(draw(themed.day)),
+                Icon.createWithBitmap(draw(night)),
+            )
+        } else {
+            views.setImageViewBitmap(viewId, draw(themed.current))
+        }
+    }
+
+    /** 배경 drawable — 시스템 테마면 drawable-night 가 있는 자동 리소스, 고정이면 그 테마 리소스 */
+    private fun themedBackground(
+        views: RemoteViews,
+        viewId: Int,
+        themed: ThemedPalette,
+        lightRes: Int,
+        darkRes: Int,
+        autoRes: Int,
+    ) {
+        val res = when {
+            themed.dual -> autoRes
+            themed.current.isDark -> darkRes
+            else -> lightRes
+        }
+        views.setInt(viewId, "setBackgroundResource", res)
+    }
+
     private fun messageView(
         context: Context,
         message: String,
@@ -1698,7 +1806,11 @@ internal object WidgetRender {
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_message)
         views.setTextViewText(R.id.rw_message, message)
-        views.setTextColor(R.id.rw_message, palette.secondary)
+        if (metrics.themed.dual) {
+            themedTextColor(views, R.id.rw_message, metrics.themed) { it.secondary }
+        } else {
+            views.setTextColor(R.id.rw_message, palette.secondary)
+        }
         views.setTextViewTextSize(R.id.rw_message, TypedValue.COMPLEX_UNIT_PX, metrics.todaySubtitle)
         return views
     }

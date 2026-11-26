@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   Pressable,
   ScrollView,
@@ -17,7 +16,9 @@ import type { CompletionLog, Routine } from '../models/types';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { WEEKDAY_LABELS, addDays, fromDateKey, toDateKey, weekdayIndex } from '../utils/date';
 import { getDayProgress, isCompleted } from '../utils/week';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { RoutineRow } from '../components/RoutineRow';
+import type { RoutineDraft } from '../hooks/useRoutineStore';
 import { SortableRoutineList } from '../components/SortableRoutineList';
 import { usePagerSwipe } from '../hooks/usePageSwipe';
 
@@ -42,6 +43,8 @@ interface RoutineScreenProps {
   onShiftDate: (days: number) => void;
   /** 편집 모드에서 고른 루틴들을 한 번에 지운다 */
   onDeleteRoutines: (routineIds: string[]) => void;
+  /** 첫 화면(루틴 없음)에서 추천 루틴을 바로 추가 */
+  onAddSuggested: (drafts: RoutineDraft[]) => void;
 }
 
 /**
@@ -55,6 +58,14 @@ interface RoutineScreenProps {
  * - 우상단 '편집'을 누르면 순서 편집 모드 — 각 줄의 ≡ 핸들을 잡아 위아래로 끌어
  *   자리를 바꾸고 '완료'를 누르면 저장된다 (저장되면 위젯 스냅샷도 자동으로 새로 만들어진다).
  */
+/** 첫 화면에서 바로 넣을 수 있는 추천 루틴 */
+const SUGGESTED_ROUTINES: RoutineDraft[] = [
+  { emoji: '💧', title: '물 마시기', weeklyGoal: 7 },
+  { emoji: '🧘', title: '아침 스트레칭 10분', weeklyGoal: 5 },
+  { emoji: '📚', title: '책 20쪽 읽기', weeklyGoal: 5 },
+  { emoji: '🚶', title: '30분 걷기', weeklyGoal: 4 },
+];
+
 export function RoutineScreen({
   routines,
   completions,
@@ -68,6 +79,7 @@ export function RoutineScreen({
   onJumpToToday,
   onShiftDate,
   onDeleteRoutines,
+  onAddSuggested,
 }: RoutineScreenProps) {
   const { colors } = useTheme();
   const date = useMemo(() => fromDateKey(dateKey), [dateKey]);
@@ -133,25 +145,19 @@ export function RoutineScreen({
     });
   }, []);
 
-  /** 고른 루틴 일괄 삭제 — 기록도 함께 지워지므로 한 번 확인한다 */
+  /** 고른 루틴 일괄 삭제 — 기록도 함께 지워지므로 앱 안 확인 창을 한 번 띄운다 */
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const deleteSelected = () => {
+    if (selectedIds.size === 0) return;
+    setConfirmVisible(true);
+  };
+  const confirmDelete = () => {
     const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    Alert.alert(`루틴 ${ids.length}개를 삭제할까요?`, '지금까지의 체크 기록도 함께 지워져요.', [
-      { text: '취소', style: 'cancel' },
-      {
-        text: '삭제',
-        style: 'destructive',
-        onPress: () => {
-          onDeleteRoutines(ids);
-          const removed = new Set(ids);
-          setDraftOrder((current) =>
-            current ? current.filter((id) => !removed.has(id)) : current,
-          );
-          setSelectedIds(new Set());
-        },
-      },
-    ]);
+    setConfirmVisible(false);
+    onDeleteRoutines(ids);
+    const removed = new Set(ids);
+    setDraftOrder((current) => (current ? current.filter((id) => !removed.has(id)) : current));
+    setSelectedIds(new Set());
   };
 
   /** 화면에 그릴 순서 — 편집 중이면 임시 순서, 아니면 저장된 순서 */
@@ -352,11 +358,43 @@ export function RoutineScreen({
               {routines.length === 0 ? (
                 <View style={styles.empty}>
                   <Text style={[styles.emptyTitle, { color: colors.label }]}>
-                    아직 루틴이 없어요
+                    첫 루틴을 만들어 볼까요?
                   </Text>
                   <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
-                    오른쪽 아래 + 버튼으로 매일 지키고 싶은 일을 추가해 보세요.
+                    오른쪽 아래 + 버튼으로 직접 만들거나, 아래 추천을 눌러 바로 시작하세요.
                   </Text>
+                  <View style={styles.suggestions}>
+                    {SUGGESTED_ROUTINES.map((draft) => (
+                      <Pressable
+                        key={draft.title}
+                        onPress={() => onAddSuggested([draft])}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${draft.title} 추가`}
+                        style={({ pressed }) => [
+                          styles.suggestion,
+                          { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
+                        ]}
+                      >
+                        <Text style={styles.suggestionEmoji}>{draft.emoji}</Text>
+                        <Text style={[styles.suggestionTitle, { color: colors.label }]}>
+                          {draft.title}
+                        </Text>
+                        <Text style={[styles.suggestionPlus, { color: colors.tint }]}>+</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <Pressable
+                    onPress={() => onAddSuggested(SUGGESTED_ROUTINES)}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.suggestAll,
+                      { backgroundColor: colors.label, opacity: pressed ? 0.75 : 1 },
+                    ]}
+                  >
+                    <Text style={[styles.suggestAllText, { color: colors.background }]}>
+                      추천 {SUGGESTED_ROUTINES.length}개 한 번에 추가
+                    </Text>
+                  </Pressable>
                 </View>
               ) : isEditing ? (
                 <SortableRoutineList
@@ -411,6 +449,15 @@ export function RoutineScreen({
           {nextDateKey ? renderPreview(nextDateKey) : <View style={{ width: pageWidth }} />}
         </Animated.View>
       </View>
+      <ConfirmDialog
+        visible={confirmVisible}
+        title={`루틴 ${selectedIds.size}개를 삭제할까요?`}
+        message="지금까지의 체크 기록도 함께 지워져요. 삭제 직후에는 실행 취소할 수 있어요."
+        confirmLabel="삭제"
+        destructive
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmVisible(false)}
+      />
     </View>
   );
 }
@@ -529,6 +576,45 @@ const styles = StyleSheet.create({
   },
   list: {
     marginTop: 2,
+  },
+  suggestions: {
+    alignSelf: 'stretch',
+    gap: 8,
+    marginTop: 18,
+  },
+  suggestion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 52,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  suggestionEmoji: {
+    fontSize: 18,
+  },
+  suggestionTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: -0.3,
+  },
+  suggestionPlus: {
+    fontSize: 22,
+    fontWeight: '500',
+  },
+  suggestAll: {
+    alignSelf: 'stretch',
+    height: 50,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  suggestAllText: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   empty: {
     paddingVertical: 48,

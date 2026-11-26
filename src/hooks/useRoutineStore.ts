@@ -20,6 +20,12 @@ export interface RoutineDraft {
 }
 
 /** 상태를 아직 불러오기 전에 돌려줄 빈 값 (매 렌더마다 새 배열을 만들지 않도록 고정) */
+/** 지운 루틴과 그 기록 — 실행 취소용 */
+export interface RemovedRoutines {
+  routines: Routine[];
+  completions: CompletionLog;
+}
+
 const NO_ROUTINES: Routine[] = [];
 const NO_COMPLETIONS: CompletionLog = {};
 
@@ -211,18 +217,28 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     [commit, haptic],
   );
 
-  /** 여러 루틴과 그 완료 기록을 한 번에 지운다 (편집 모드의 일괄 삭제). */
+  /**
+   * 여러 루틴과 그 완료 기록을 한 번에 지운다 (편집 모드의 일괄 삭제).
+   * 지운 것을 돌려줘 '실행 취소'로 그대로 되살릴 수 있다.
+   */
   const deleteRoutines = useCallback(
-    (routineIds: string[]) => {
+    (routineIds: string[]): RemovedRoutines | null => {
       const prev = stateRef.current;
-      if (!prev || routineIds.length === 0) return;
+      if (!prev || routineIds.length === 0) return null;
       const ids = new Set(routineIds);
+      const removedCompletions: CompletionLog = {};
       const completions = Object.fromEntries(
-        Object.entries(prev.completions).filter(([key]) => {
+        Object.entries(prev.completions).filter(([key, value]) => {
           const hash = key.lastIndexOf('#');
-          return hash < 0 || !ids.has(key.slice(hash + 1));
+          const keep = hash < 0 || !ids.has(key.slice(hash + 1));
+          if (!keep) removedCompletions[key] = value;
+          return keep;
         }),
       );
+      const removed: RemovedRoutines = {
+        routines: prev.routines.filter((routine) => ids.has(routine.id)),
+        completions: removedCompletions,
+      };
       commit({
         ...prev,
         routines: prev.routines.filter((routine) => !ids.has(routine.id)),
@@ -232,6 +248,37 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
       haptic(() =>
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
       );
+      return removed;
+    },
+    [commit, haptic],
+  );
+
+  /** 실행 취소 — 지운 루틴을 원래 순서 자리로, 기록과 함께 되살린다 */
+  const restoreRoutines = useCallback(
+    (removed: RemovedRoutines) => {
+      const prev = stateRef.current;
+      if (!prev) return;
+      const existing = new Set(prev.routines.map((routine) => routine.id));
+      const back = removed.routines.filter((routine) => !existing.has(routine.id));
+      if (back.length === 0) return;
+      const routines = [...prev.routines, ...back]
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((routine, index) => ({ ...routine, sortOrder: index }));
+      commit({
+        ...prev,
+        routines,
+        completions: { ...prev.completions, ...removed.completions },
+        updatedAt: Date.now(),
+      });
+    },
+    [commit],
+  );
+
+  /** 백업에서 불러온 상태로 통째로 바꾼다 */
+  const replaceState = useCallback(
+    (next: PersistedState) => {
+      commit({ ...next, updatedAt: Date.now() });
+      haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
     },
     [commit, haptic],
   );
@@ -341,6 +388,8 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     updateRoutine,
     deleteRoutine,
     deleteRoutines,
+    restoreRoutines,
+    replaceState,
     reorderRoutines,
     fillTestRoutines,
   };

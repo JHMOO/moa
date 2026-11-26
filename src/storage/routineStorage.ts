@@ -89,6 +89,27 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
   }
 }
 
+/**
+ * 바깥에서 들어온 값(백업 파일)을 앱 상태로 바꾼다. 루틴 목록이 없으면 null.
+ */
+export function normalizeState(value: unknown, now: Date = new Date()): PersistedState | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const candidate = value as Partial<PersistedState>;
+  if (!Array.isArray(candidate.routines)) return null;
+  const routines = candidate.routines.filter(isRoutine).map((routine, index) => ({
+    ...routine,
+    weeklyGoal: Math.max(1, Math.min(7, Math.round(routine.weeklyGoal))),
+    createdAt: typeof routine.createdAt === 'number' ? routine.createdAt : 0,
+    sortOrder: typeof routine.sortOrder === 'number' ? routine.sortOrder : index,
+  }));
+  return {
+    version: SCHEMA_VERSION,
+    routines: routines.sort((a, b) => a.sortOrder - b.sortOrder),
+    completions: normalizeCompletions(candidate.completions),
+    updatedAt: now.getTime(),
+  };
+}
+
 /** 상태를 저장한다. 실패해도 화면 동작은 계속되도록 예외를 삼키지 않고 호출부에서 처리한다. */
 export async function saveState(state: PersistedState): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));

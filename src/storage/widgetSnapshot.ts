@@ -177,6 +177,11 @@ export interface WidgetAppearance {
   theme: 'light' | 'dark';
   /** 지금 테마에 맞는 포인트 컬러 (라이트 `#2C7FF9` / 다크 `#4C93FF`) */
   accentColor: string;
+  /** 앱 테마 설정 — 'system' 이면 위젯이 기기 테마를 직접 따라간다 */
+  themeMode?: 'system' | 'light' | 'dark';
+  /** 라이트·다크 각각의 포인트 컬러 (위젯이 낮/밤 버전을 함께 그릴 때) */
+  accentLight?: string;
+  accentDark?: string;
 }
 
 export const DEFAULT_WIDGET_APPEARANCE: WidgetAppearance = {
@@ -199,6 +204,10 @@ export interface WidgetSnapshot {
   theme: 'light' | 'dark';
   /** 앱 포인트 컬러 — 안드로이드 위젯 진행 막대·오늘 표시 */
   accentColor: string;
+  /** 앱 테마 설정 — 'system' 이면 위젯이 기기 다크 모드를 직접 따라간다 (안드로이드 12+) */
+  themeMode: 'system' | 'light' | 'dark';
+  accentLight: string;
+  accentDark: string;
   /** 이 스냅샷을 만든 설정 (2단계 위젯이 규격·기간을 맞출 때 사용) */
   config: WidgetSettings;
   today: WidgetTodayPayload;
@@ -394,6 +403,9 @@ export function buildWidgetSnapshot(
     weekStart: toDateKey(startOfWeek(reference)),
     theme: appearance.theme,
     accentColor: appearance.accentColor,
+    themeMode: appearance.themeMode ?? 'light',
+    accentLight: appearance.accentLight ?? appearance.accentColor,
+    accentDark: appearance.accentDark ?? appearance.accentColor,
     config: settings,
     today: buildTodayWidgetPayload(state.routines, state.completions, settings, reference),
     stats: buildStatsWidgetPayload(state.routines, state.completions, settings, reference),

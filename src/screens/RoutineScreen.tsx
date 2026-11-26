@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -14,11 +14,11 @@ import {
 import { routinePointColor } from '../constants/emojiPalette';
 import type { CompletionLog, Routine } from '../models/types';
 import { SCREEN_PADDING, useTheme } from '../theme';
-import { WEEKDAY_LABELS, fromDateKey, weekdayIndex } from '../utils/date';
+import { WEEKDAY_LABELS, addDays, fromDateKey, toDateKey, weekdayIndex } from '../utils/date';
 import { getDayProgress, isCompleted } from '../utils/week';
 import { RoutineRow } from '../components/RoutineRow';
 import { SortableRoutineList } from '../components/SortableRoutineList';
-import { usePageSwipe } from '../hooks/usePageSwipe';
+import { usePagerSwipe } from '../hooks/usePageSwipe';
 
 interface RoutineScreenProps {
   routines: Routine[];
@@ -83,9 +83,13 @@ export function RoutineScreen({
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollOffsetRef = useRef(0);
 
+  /** 양옆 미리보기 화면을 지금 화면과 같은 높이로 맞추기 위한 스크롤 위치 */
+  const [previewOffset, setPreviewOffset] = useState(0);
+
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
   };
+  const syncPreviewOffset = () => setPreviewOffset(Math.max(0, scrollOffsetRef.current));
 
   /** 드래그 중 가장자리 자동 스크롤 */
   const scrollBy = useCallback((dy: number) => {
@@ -137,19 +141,90 @@ export function RoutineScreen({
     [isToday, onShiftDate],
   );
 
-  const { translateX, panHandlers } = usePageSwipe({
+  const { translateX, panHandlers, settle, pageWidth } = usePagerSwipe({
     onSwipe: shiftDate,
     canGoNext: !isToday,
     enabled: !isEditing && !isDragging,
   });
 
+  // 날짜가 바뀌면(새 '지금' 화면이 가운데에 그려진 직후) 띠를 가운데로 되돌린다.
+  useLayoutEffect(() => {
+    settle();
+  }, [dateKey, settle]);
+
+  const prevDateKey = useMemo(() => toDateKey(addDays(date, -1)), [date]);
+  const nextDateKey = useMemo(
+    () => (isToday ? null : toDateKey(addDays(date, 1))),
+    [date, isToday],
+  );
+
+  /** 양옆에 미리 그려 두는 이전·다음 날짜 화면 (터치는 받지 않는다) */
+  const renderPreview = (previewKey: string) => {
+    const previewDate = fromDateKey(previewKey);
+    const progress = getDayProgress(routines, completions, previewKey);
+    return (
+      <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
+        <View style={[styles.content, { marginTop: -previewOffset }]}>
+          <View style={styles.header}>
+            <View style={styles.headerLeft}>
+              <Text style={[styles.year, { color: colors.secondaryLabel }]}>
+                {previewDate.getFullYear()}
+              </Text>
+              <View style={styles.dateRow}>
+                <View style={styles.dateButton}>
+                  <Text style={[styles.date, { color: colors.label }]}>
+                    {previewDate.getMonth() + 1}.{previewDate.getDate()}{' '}
+                    <Text style={[styles.weekday, { color: colors.secondaryLabel }]}>
+                      {WEEKDAY_LABELS[weekdayIndex(previewDate)]}
+                    </Text>
+                  </Text>
+                  <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
+                </View>
+              </View>
+            </View>
+            <View style={styles.headerRight}>
+              <View style={[styles.editButton, { backgroundColor: colors.fill }]}>
+                <Text style={[styles.editButtonText, { color: colors.secondaryLabel }]}>편집</Text>
+              </View>
+              <Text style={[styles.counter, { color: colors.tertiaryLabel }]}>
+                <Text style={{ color: colors.label, fontWeight: '700' }}>{progress.completed}</Text>
+                {' / '}
+                {progress.total}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.list}>
+            {routines.map((routine, index) => (
+              <RoutineRow
+                key={routine.id}
+                routine={routine}
+                completed={isCompleted(completions, previewKey, routine.id)}
+                color={routinePointColor(routine)}
+                isFirst={index === 0}
+                onToggle={noop}
+                onEdit={noop}
+              />
+            ))}
+          </View>
+        </View>
+      </View>
+    );
+  };
+
   return (
+    <View style={styles.pager} {...panHandlers}>
     <Animated.View
-      style={[styles.root, { transform: [{ translateX }] }]}
-      {...panHandlers}
+      style={[
+        styles.strip,
+        { width: pageWidth * 3, left: -pageWidth, transform: [{ translateX }] },
+      ]}
     >
+      {renderPreview(prevDateKey)}
+      <View style={{ width: pageWidth }}>
       <ScrollView
         ref={scrollRef}
+        onScrollEndDrag={syncPreviewOffset}
+        onMomentumScrollEnd={syncPreviewOffset}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         scrollEnabled={!isDragging}
@@ -279,13 +354,33 @@ export function RoutineScreen({
           </Pressable>
         ) : null}
       </ScrollView>
+      </View>
+      {nextDateKey ? renderPreview(nextDateKey) : <View style={{ width: pageWidth }} />}
     </Animated.View>
+    </View>
   );
+}
+
+function noop() {
+  /* 미리보기 화면은 누를 수 없다 */
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  pager: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  strip: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    flexDirection: 'row',
+  },
+  previewPage: {
+    overflow: 'hidden',
   },
   content: {
     paddingHorizontal: SCREEN_PADDING,

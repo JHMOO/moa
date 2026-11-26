@@ -855,7 +855,8 @@ const MonthDots = memo(function MonthDots({
                   backgroundColor: day.done ? color : colors.track,
                   opacity: !day.done && day.isFuture ? 0.45 : 1,
                   borderWidth: day.isToday ? 1 : 0,
-                  borderColor: colors.tint,
+                  // 오늘 칸 테두리는 그 루틴의 포인트 색 (홈 화면 위젯과 동일)
+                  borderColor: color,
                 }}
               />
             );
@@ -966,7 +967,8 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     flex: 1,
-    fontWeight: '700',
+    // 홈 화면 위젯처럼 볼드 없이 (두 위젯 모두 같은 글꼴 설정)
+    fontWeight: '400',
     letterSpacing: -0.2,
   },
   itemCount: {

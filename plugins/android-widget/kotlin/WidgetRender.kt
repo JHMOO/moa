@@ -137,7 +137,8 @@ private class Metrics(val box: WidgetBox, val palette: WidgetPalette) {
     val todayMinRowHeight: Int = dp(TODAY_MIN_ROW_HEIGHT_DP)
     /** 제목 + 날짜 두 줄짜리 헤더 높이 추정 */
     val todayHeaderHeight: Int = dp(30f)
-    val todayPadding: Int = dp(10f)
+    /** 달성률 위젯과 같은 상하좌우 여백 (padding 과 같은 값) */
+    val todayPadding: Int = pxInt(13f)
     val todayGap: Int = dp(4f)
     val todayTitle: Float = px(13f)
     val todaySubtitle: Float = px(8.5f)
@@ -746,26 +747,8 @@ internal object WidgetRender {
         val canvas = Canvas(bitmap)
         val metrics = Metrics(WidgetBox(box.widthDp, box.heightDp, density), palette)
 
-        // 카드 배경 + 1px 테두리 (미리보기의 둥근 위젯 카드)
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        bgPaint.color = palette.widget
-        canvas.drawRoundRect(
-            RectF(0f, 0f, w.toFloat(), h.toFloat()),
-            metrics.radius,
-            metrics.radius,
-            bgPaint,
-        )
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        borderPaint.style = Paint.Style.STROKE
-        borderPaint.strokeWidth = max(1f, metrics.px(1f))
-        borderPaint.color = palette.widgetBorder
-        val inset = borderPaint.strokeWidth / 2f
-        canvas.drawRoundRect(
-            RectF(inset, inset, w - inset, h - inset),
-            metrics.radius,
-            metrics.radius,
-            borderPaint,
-        )
+        // 카드 배경·테두리는 그리지 않는다 — 오늘 위젯과 똑같이 XML 배경(routine_widget_bg)이 카드를 그린다.
+        // (Bitmap 에도 둥근 카드를 그리면 XML 모서리와 반지름이 달라 모서리에 곡선이 겹쳐 보였다)
 
         val left = metrics.padding.toFloat()
         val right = (w - metrics.padding).toFloat()
@@ -803,7 +786,7 @@ internal object WidgetRender {
         val totalText = "$completed/$denominator$unit"
 
         val titlePaint = textPaint(metrics.todayTitle, palette.label, true)
-        val subtitlePaint = textPaint(metrics.subtitle, palette.secondary, false)
+        val subtitlePaint = textPaint(metrics.todaySubtitle, palette.secondary, false)
         // 작은 위젯에서는 퍼센트를 조금 줄이고 달성 일자 글자는 빼서 제목 자리를 지킨다.
         val narrow = innerWidth < metrics.px(200f)
         val percentPaint = textPaint(
@@ -1170,8 +1153,9 @@ internal object WidgetRender {
 
         val roomy = height >= metrics.px(46f)
         val topRow = if (roomy) metrics.px(17f) else metrics.px(15f)
-        val emojiSize = if (roomy) metrics.px(13f) else metrics.px(12f)
-        val titleSize = if (roomy) metrics.px(12f) else metrics.px(11.5f)
+        // 오늘 위젯 줄과 같은 글자 크기·굵기 (볼드 없음)
+        val emojiSize = metrics.todayEmoji
+        val titleSize = metrics.todayRowTitle
         val countSize = if (roomy) metrics.px(10f) else metrics.px(9.5f)
         val emojiWidth = if (roomy) metrics.px(18f) else metrics.px(16f)
         // 월간은 타일이 곧 달성 기록이라 개수 글자를 쓰지 않는다.
@@ -1193,7 +1177,7 @@ internal object WidgetRender {
         )
         val countText = "${item.optInt("count", 0)}/${item.optInt("denominator", 0)}$unit"
         val countWidth = if (showCount) countPaint.measureText(countText) else 0f
-        val titlePaint = textPaint(titleSize, palette.label, true)
+        val titlePaint = textPaint(titleSize, palette.label, false)
         val titleLeft = innerLeft + emojiWidth + metrics.px(2f)
         val titleRight = left + width - paddingH - countWidth - if (showCount) metrics.px(3f) else 0f
         drawText(
@@ -1385,7 +1369,8 @@ internal object WidgetRender {
         val ring = Paint(Paint.ANTI_ALIAS_FLAG)
         ring.style = Paint.Style.STROKE
         ring.strokeWidth = max(1f, metrics.px(1f))
-        ring.color = palette.tint
+        // 오늘 칸 테두리는 그 루틴의 포인트 색
+        ring.color = color
 
         for (index in days.indices) {
             val day = days[index]

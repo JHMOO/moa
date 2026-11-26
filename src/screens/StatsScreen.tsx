@@ -14,7 +14,9 @@ import { StatMonthTile } from '../components/StatMonthTile';
 import { YearRoutineRow } from '../components/StatRoutineRow';
 import { usePageSwipe } from '../hooks/usePageSwipe';
 import type { CompletionLog, Routine } from '../models/types';
-import { SCREEN_PADDING, useTheme } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { SCREEN_PADDING, fabBottom, useTheme } from '../theme';
 import { addDays, fromDateKey, startOfWeek, toDateKey } from '../utils/date';
 import {
   STATS_PERIODS,
@@ -74,6 +76,7 @@ export function StatsScreen({
   onEdit,
 }: StatsScreenProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const [period, setPeriod] = useState<StatsPeriod>('week');
 
@@ -131,16 +134,12 @@ export function StatsScreen({
   );
 
   return (
+    <View style={styles.root}>
     <Animated.View style={[styles.root, { transform: [{ translateX }] }]} {...panHandlers}>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
         showsVerticalScrollIndicator={false}
       >
-        <SegmentedControl
-          segments={STATS_PERIODS}
-          value={period}
-          onChange={changePeriod}
-        />
 
         {routines.length === 0 ? (
           <View style={styles.empty}>
@@ -184,6 +183,21 @@ export function StatsScreen({
         )}
       </ScrollView>
     </Animated.View>
+
+      {/* 주간 · 월간 · 연간 — 하단 탭바 바로 위에 고정 (좌우로 넘겨도 움직이지 않는다) */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.segmentDock, { bottom: fabBottom(insets.bottom) }]}
+      >
+        <View style={[styles.segmentCard, { backgroundColor: colors.background }]}>
+          <SegmentedControl
+            segments={STATS_PERIODS}
+            value={period}
+            onChange={changePeriod}
+          />
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -497,6 +511,19 @@ function month(day: WeekDay): number {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  segmentDock: {
+    position: 'absolute',
+    left: SCREEN_PADDING,
+    right: SCREEN_PADDING,
+  },
+  segmentCard: {
+    borderRadius: 999,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   content: {
     paddingHorizontal: SCREEN_PADDING,

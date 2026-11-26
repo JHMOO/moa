@@ -284,7 +284,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       )}
 
       <TabBar active={tab} bottomInset={insets.bottom} onChange={handleTabChange} />
-      {tab !== 'settings' ? (
+      {/* + 버튼은 루틴 탭에서만 */}
+      {tab === 'today' ? (
         <AddFab bottomInset={insets.bottom} onPress={openCreateSheet} />
       ) : null}
 

@@ -148,3 +148,128 @@ export function usePageSwipe({ onSwipe, canGoNext, enabled = true }: PageSwipeOp
 
   return { translateX, panHandlers: panResponder.panHandlers };
 }
+
+interface PagerSwipeOptions extends PageSwipeOptions {
+  /** 이전(과거)으로 넘어갈 수 있는지 */
+  canGoPrev?: boolean;
+}
+
+/**
+ * 좌우 **페이저** 제스처 — 루틴 화면(하루 단위)이 쓴다.
+ *
+ * `usePageSwipe` 와 달리 이전·다음 날짜 화면을 양옆에 미리 그려 두고
+ * (`[이전 | 지금 | 다음]` 세 장을 가로로 이어 붙인 띠), 손가락을 따라 띠 전체가 움직인다.
+ * 그래서 밀기 시작하면 옆 날짜의 목록이 바로 보이고, 손을 떼면 그 화면이 끝까지
+ * 미끄러져 들어온 뒤 날짜가 바뀐다 — 예전처럼 새 화면이 "뚝" 하고 나타나지 않는다.
+ *
+ * 화면은 날짜가 바뀐 직후 `settle()` 을 불러 띠를 가운데로 되돌린다
+ * (새 '지금' 화면이 이미 가운데에 그려진 뒤라 눈에 보이는 점프가 없다).
+ */
+export function usePagerSwipe({
+  onSwipe,
+  canGoNext,
+  canGoPrev = true,
+  enabled = true,
+}: PagerSwipeOptions) {
+  const { width } = useWindowDimensions();
+  /** 가운데 페이지 기준 이동량 (0 = 지금 화면이 정확히 가운데) */
+  const translateX = useRef(new Animated.Value(0)).current;
+
+  const widthRef = useRef(width);
+  widthRef.current = width;
+  const swipeRef = useRef(onSwipe);
+  swipeRef.current = onSwipe;
+  const canNextRef = useRef(canGoNext);
+  canNextRef.current = canGoNext;
+  const canPrevRef = useRef(canGoPrev);
+  canPrevRef.current = canGoPrev;
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+  const busyRef = useRef(false);
+
+  /** 날짜가 바뀐 뒤 — 띠를 가운데로 되돌리고 다음 제스처를 받는다 */
+  const settle = useMemo(
+    () => () => {
+      translateX.setValue(0);
+      busyRef.current = false;
+    },
+    [translateX],
+  );
+
+  const panResponder = useMemo(() => {
+    const springBack = () => {
+      Animated.spring(translateX, {
+        toValue: 0,
+        useNativeDriver: true,
+        speed: 22,
+        bounciness: 0,
+      }).start();
+    };
+
+    const shouldCapture = (dx: number, dy: number) =>
+      enabledRef.current && !busyRef.current && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4;
+
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponderCapture: (_event, gesture) => shouldCapture(gesture.dx, gesture.dy),
+      onMoveShouldSetPanResponder: (_event, gesture) => shouldCapture(gesture.dx, gesture.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        translateX.stopAnimation();
+      },
+      onPanResponderMove: (_event, gesture) => {
+        let dx = gesture.dx;
+        const pageWidth = widthRef.current;
+        // 넘어갈 수 없는 쪽(오늘 이후)은 고무줄처럼 조금만 따라온다.
+        if (dx < 0 && !canNextRef.current) dx = -Math.min(Math.abs(dx) * 0.24, 40);
+        if (dx > 0 && !canPrevRef.current) dx = Math.min(dx * 0.24, 40);
+        translateX.setValue(Math.max(-pageWidth, Math.min(pageWidth, dx)));
+      },
+      onPanResponderRelease: (_event, gesture) => {
+        const pageWidth = widthRef.current;
+        const threshold = Math.min(64, pageWidth * 0.16);
+        const farEnough = Math.abs(gesture.dx) > threshold || Math.abs(gesture.vx) > 0.45;
+        const toNext = gesture.dx < 0;
+        const allowed = toNext ? canNextRef.current : canPrevRef.current;
+
+        if (!farEnough || !allowed) {
+          springBack();
+          return;
+        }
+
+        const direction: -1 | 1 = toNext ? 1 : -1;
+        busyRef.current = true;
+        // 남은 거리에 맞춰 속도를 정해, 빠르게 튕기면 빠르게 · 천천히 밀면 부드럽게 들어온다.
+        const remaining = pageWidth - Math.abs(gesture.dx);
+        const speed = Math.max(Math.abs(gesture.vx), 1.1); // px/ms
+        Animated.timing(translateX, {
+          toValue: -direction * pageWidth,
+          duration: Math.max(140, Math.min(300, remaining / speed)),
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start(({ finished }) => {
+          if (!finished) {
+            busyRef.current = false;
+            springBack();
+            return;
+          }
+          // 옆 화면이 가운데에 다 들어온 상태 — 이제 날짜를 바꾼다. settle() 이 띠를 되돌린다.
+          swipeRef.current(direction);
+          // 안전장치: 날짜가 바뀌지 않아 settle() 이 오지 않으면 제자리로 되돌린다.
+          setTimeout(() => {
+            if (busyRef.current) {
+              busyRef.current = false;
+              springBack();
+            }
+          }, 600);
+        });
+      },
+      onPanResponderTerminate: () => {
+        busyRef.current = false;
+        springBack();
+      },
+    });
+  }, [translateX]);
+
+  return { translateX, panHandlers: panResponder.panHandlers, settle, pageWidth: width };
+}

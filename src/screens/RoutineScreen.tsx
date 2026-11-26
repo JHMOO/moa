@@ -479,7 +479,8 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: '800',
     letterSpacing: -1.2,
-    fontVariant: ['tabular-nums'],
+    // 큰 숫자는 글자 앞 여백(side bearing)이 커서 위 연도보다 안쪽으로 밀려 보인다 — 살짝 당겨 맞춘다
+    marginLeft: -1.5,
   },
   weekday: {
     fontSize: 20,

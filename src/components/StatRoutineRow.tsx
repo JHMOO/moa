@@ -87,10 +87,9 @@ export const YearRoutineRow = memo(function YearRoutineRow({
 
   return (
     <Pressable
-      onPress={() => onEdit(stat.routine)}
-      accessibilityRole="button"
+      // 달성률 탭에서는 수정하지 않는다 — 수정은 루틴 탭에서만
+      disabled
       accessibilityLabel={`${stat.routine.title}, ${stat.count} / ${stat.denominator}일, ${percent}%`}
-      accessibilityHint="두 번 탭하면 루틴을 수정합니다."
       style={({ pressed }) => [
         styles.wrap,
         !isFirst && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },

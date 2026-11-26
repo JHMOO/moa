@@ -248,7 +248,14 @@ export function StatsScreen({
         pointerEvents="box-none"
         style={[styles.segmentDock, { bottom: fabBottom(insets.bottom) }]}
       >
-        <View style={[styles.segmentCard, { backgroundColor: colors.background }]}>
+        <View
+          style={[
+            styles.segmentCard,
+            // 메인 탭바(4칸)의 3칸 폭만큼 — 가운데 정렬한 서브 바
+            { width: Math.round(((windowWidth - SCREEN_PADDING * 2) * 3) / 4) },
+            { backgroundColor: colors.background },
+          ]}
+        >
           <SegmentedControl
             segments={STATS_PERIODS}
             value={period}
@@ -391,10 +398,8 @@ function WeekSection({
       {stat.routines.map((routineStat, index) => (
         <Pressable
           key={routineStat.routine.id}
-          onPress={() => onEdit(routineStat.routine)}
-          accessibilityRole="button"
+          disabled
           accessibilityLabel={`${routineStat.routine.title} 주간`}
-          accessibilityHint="두 번 탭하면 루틴을 수정합니다."
           style={({ pressed }) => [
             styles.weekRow,
             index > 0 && {
@@ -606,6 +611,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: SCREEN_PADDING,
     right: SCREEN_PADDING,
+    alignItems: 'center',
   },
   segmentCard: {
     borderRadius: 999,

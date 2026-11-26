@@ -33,6 +33,20 @@ enum MoaAppGroup {
   static var defaults: UserDefaults? {
     isAvailable ? UserDefaults(suiteName: identifier) : nil
   }
+
+  /// UserDefaults 는 앱과 위젯 프로세스가 같은 키를 번갈아 쓰면 한쪽이 오래된 값을 볼 때가 있어,
+  /// 스냅샷과 위젯 체크는 App Group 폴더의 파일로 주고받는다.
+  static var container: URL? {
+    FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
+  }
+
+  static var snapshotURL: URL? { container?.appendingPathComponent("widget_snapshot.json") }
+
+  static var pendingFolder: URL? {
+    guard let url = container?.appendingPathComponent("widget_pending", isDirectory: true) else { return nil }
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+  }
 }
 
 public class MoaWidgetModule: Module {
@@ -44,8 +58,11 @@ public class MoaWidgetModule: Module {
     }
 
     Function("setSnapshot") { (json: String) in
-      guard let defaults = MoaAppGroup.defaults else { return }
-      defaults.set(json, forKey: MoaAppGroup.snapshotKey)
+      if let url = MoaAppGroup.snapshotURL, let data = json.data(using: .utf8) {
+        try? data.write(to: url, options: .atomic)
+      }
+      // 예전 위젯이 읽던 자리도 비워 둔다 (파일을 먼저 읽는다).
+      MoaAppGroup.defaults?.removeObject(forKey: MoaAppGroup.snapshotKey)
       WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -53,6 +70,19 @@ public class MoaWidgetModule: Module {
     Function("drainPending") { () -> String in
       guard let defaults = MoaAppGroup.defaults else { return "[]" }
       var items: [Any] = []
+      let manager = FileManager.default
+      if let folder = MoaAppGroup.pendingFolder,
+        let files = try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+      {
+        for file in files where file.pathExtension == "json" {
+          if let data = try? Data(contentsOf: file),
+            let object = try? JSONSerialization.jsonObject(with: data)
+          {
+            items.append(object)
+          }
+          try? manager.removeItem(at: file)
+        }
+      }
       for (key, value) in defaults.dictionaryRepresentation()
       where key.hasPrefix(MoaAppGroup.pendingPrefix) {
         if let raw = value as? String,

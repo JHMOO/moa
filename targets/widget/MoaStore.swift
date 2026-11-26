@@ -148,23 +148,38 @@ enum MoaStore {
     return UserDefaults(suiteName: id)
   }
 
+  /// 스냅샷·체크는 App Group 폴더의 파일로 주고받는다 (UserDefaults 는 프로세스 사이에서 늦게 보일 때가 있다).
+  static var container: URL? {
+    FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupIdentifier)
+  }
+
+  static var snapshotURL: URL? { container?.appendingPathComponent("widget_snapshot.json") }
+
+  static var pendingFolder: URL? {
+    guard let url = container?.appendingPathComponent("widget_pending", isDirectory: true) else { return nil }
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+  }
+
+  private static func loadData() -> Data? {
+    if let url = snapshotURL, let data = try? Data(contentsOf: url) { return data }
+    // 예전 앱이 UserDefaults 에 써 둔 스냅샷
+    return defaults?.string(forKey: snapshotKey)?.data(using: .utf8)
+  }
+
   static func load() -> MoaSnapshot? {
-    guard let raw = defaults?.string(forKey: snapshotKey), let data = raw.data(using: .utf8)
-    else { return nil }
+    guard let data = loadData() else { return nil }
     return try? JSONDecoder().decode(MoaSnapshot.self, from: data)
   }
 
   private static func loadRaw() -> [String: Any]? {
-    guard let raw = defaults?.string(forKey: snapshotKey), let data = raw.data(using: .utf8)
-    else { return nil }
+    guard let data = loadData() else { return nil }
     return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
   }
 
   private static func save(raw: [String: Any]) {
-    guard let data = try? JSONSerialization.data(withJSONObject: raw),
-      let text = String(data: data, encoding: .utf8)
-    else { return }
-    defaults?.set(text, forKey: snapshotKey)
+    guard let data = try? JSONSerialization.data(withJSONObject: raw), let url = snapshotURL else { return }
+    try? data.write(to: url, options: .atomic)
   }
 
   /// 위젯에서 체크를 누르면: 스냅샷을 바로 고쳐 위젯에 반영하고, 앱이 합칠 기록을 한 건 남긴다.
@@ -237,10 +252,12 @@ enum MoaStore {
       "done": newDone,
       "at": Int(now.timeIntervalSince1970 * 1000),
     ]
-    if let data = try? JSONSerialization.data(withJSONObject: toggle),
-      let text = String(data: data, encoding: .utf8)
-    {
-      defaults.set(text, forKey: pendingPrefix + UUID().uuidString)
+    if let data = try? JSONSerialization.data(withJSONObject: toggle) {
+      if let folder = pendingFolder {
+        try? data.write(to: folder.appendingPathComponent(UUID().uuidString + ".json"), options: .atomic)
+      } else if let text = String(data: data, encoding: .utf8) {
+        defaults.set(text, forKey: pendingPrefix + UUID().uuidString)
+      }
     }
   }
 

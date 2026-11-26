@@ -108,10 +108,28 @@ function requestWidgetRefresh(): void {
  * 위젯이 읽을 스냅샷을 파일로 쓴다. 쓴 직후 홈 화면 위젯을 바로 다시 그린다.
  * 위젯이 없는 환경에서는 아무 일도 하지 않는다.
  */
+/**
+ * iOS 위젯은 메모리가 빠듯해서(약 30MB) 아이폰 규격 상한만큼만 싣는다.
+ * 안드로이드용 여유분(allItems 24개)을 그대로 보내면 연간은 수백 KB 가 된다.
+ */
+const IOS_STATS_MAX: Record<string, number> = { week: 8, month: 18, year: 8 };
+
+function trimForIOS(snapshot: WidgetSnapshot): WidgetSnapshot {
+  const stats = snapshot.stats;
+  const max = IOS_STATS_MAX[stats.period] ?? 18;
+  if (!stats.allItems || stats.allItems.length <= max) return snapshot;
+  const total = stats.items.length + (stats.hiddenCount ?? 0);
+  const allItems = stats.allItems.slice(0, max);
+  return {
+    ...snapshot,
+    stats: { ...stats, allItems, hiddenCount: Math.max(0, total - stats.items.length) },
+  };
+}
+
 export async function pushWidgetSnapshot(snapshot: WidgetSnapshot): Promise<void> {
   if (iosWidget) {
     try {
-      iosWidget.setSnapshot(JSON.stringify(snapshot));
+      iosWidget.setSnapshot(JSON.stringify(trimForIOS(snapshot)));
     } catch (error) {
       console.warn('[widget] iOS 위젯 스냅샷을 쓰지 못했습니다.', error);
     }

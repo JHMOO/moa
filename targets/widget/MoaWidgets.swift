@@ -569,6 +569,43 @@ struct WeekDots: View {
   }
 }
 
+/// 칸 여러 개를 Path 하나로 그린다.
+/// 위젯은 뷰 개수가 많으면(월간 18개 × 31칸, 연간 8개 × 371칸) 그리기에 실패해 이전 화면에 머문다.
+/// 그래서 칸마다 뷰를 만들지 않고 색별로 모양 하나씩만 만든다.
+struct TileGridShape: Shape {
+  /// (열, 줄) 위치
+  let positions: [(Int, Int)]
+  let columns: Int
+  let rows: Int
+  let maxSide: CGFloat
+  let gapRatio: CGFloat
+  let minGap: CGFloat
+
+  static func layout(width: CGFloat, columns: Int, maxSide: CGFloat, gapRatio: CGFloat, minGap: CGFloat)
+    -> (side: CGFloat, gap: CGFloat)
+  {
+    let count = CGFloat(max(columns, 1))
+    if gapRatio > 0 {
+      let side = max(1, min(maxSide, width / (count + (count - 1) * gapRatio)))
+      return (side, max(minGap, side * gapRatio))
+    }
+    let side = max(1.5, min(maxSide, (width - (count - 1) * minGap) / count))
+    return (side, minGap)
+  }
+
+  func path(in rect: CGRect) -> Path {
+    let (side, gap) = Self.layout(width: rect.width, columns: columns, maxSide: maxSide, gapRatio: gapRatio, minGap: minGap)
+    let radius = max(0.5, side * 0.28)
+    var path = Path()
+    for (c, r) in positions where c < columns && r < rows {
+      let origin = CGPoint(x: rect.minX + CGFloat(c) * (side + gap), y: rect.minY + CGFloat(r) * (side + gap))
+      path.addRoundedRect(in: CGRect(origin: origin, size: CGSize(width: side, height: side)),
+                          cornerSize: CGSize(width: radius, height: radius))
+    }
+    return path
+  }
+}
+
 /// 이번 달 1일~말일을 작은 정사각형 (기본 16열 × 2줄, 소형 11열 × 3줄) 으로 접어 그린다.
 /// 칸 폭은 주어진 너비에 맞춰 줄어든다. 오늘은 루틴 색 테두리.
 struct MonthTiles: View {
@@ -579,39 +616,25 @@ struct MonthTiles: View {
   let cell: CGFloat
   let palette: MoaPalette
 
-  var body: some View {
-    let gap: CGFloat = 1
-    ViewThatFits(in: .horizontal) {
-      grid(side: cell, gap: gap)
-      grid(side: max(2, cell - 1), gap: gap)
-      grid(side: max(2, cell - 2), gap: gap)
-      grid(side: 2, gap: gap)
+  private func shape(_ include: (MoaMonthCell) -> Bool) -> TileGridShape {
+    var positions: [(Int, Int)] = []
+    for (index, day) in cells.enumerated() where include(day) {
+      positions.append((index % columns, index / columns))
     }
+    return TileGridShape(positions: positions, columns: columns, rows: rows, maxSide: cell, gapRatio: 0, minGap: 1)
   }
 
-  private func grid(side: CGFloat, gap: CGFloat) -> some View {
-    VStack(alignment: .leading, spacing: gap) {
-      ForEach(0..<rows, id: \.self) { r in
-        HStack(spacing: gap) {
-          ForEach(0..<columns, id: \.self) { c in
-            let index = r * columns + c
-            if index < cells.count {
-              let day = cells[index]
-              RoundedRectangle(cornerRadius: max(0.8, side * 0.28))
-                .fill(day.done ? color : palette.track)
-                .opacity(!day.done && day.isFuture ? 0.45 : 1)
-                .overlay(
-                  RoundedRectangle(cornerRadius: max(0.8, side * 0.28))
-                    .strokeBorder(day.isToday ? color : Color.clear, lineWidth: 1)
-                )
-                .frame(width: side, height: side)
-            } else {
-              Color.clear.frame(width: side, height: side)
-            }
-          }
-        }
-      }
+  var body: some View {
+    let gap: CGFloat = 1
+    ZStack(alignment: .topLeading) {
+      shape { !$0.done && !$0.isFuture }.fill(palette.track)
+      shape { !$0.done && $0.isFuture }.fill(palette.track.opacity(0.45))
+      shape { $0.done }.fill(color)
+      shape { $0.isToday }.stroke(color, lineWidth: 1)
     }
+    .frame(maxWidth: CGFloat(columns) * cell + CGFloat(columns - 1) * gap, alignment: .leading)
+    .frame(height: CGFloat(rows) * cell + CGFloat(rows - 1) * gap)
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -621,24 +644,21 @@ struct YearGrass: View {
   let color: Color
   let palette: MoaPalette
 
-  var body: some View {
-    GeometryReader { proxy in
-      let count = max(weeks.count, 1)
-      let ratio: CGFloat = 0.22
-      let side = max(1, min(5, proxy.size.width / (CGFloat(count) + CGFloat(count - 1) * ratio)))
-      let gap = max(0.5, side * ratio)
-      HStack(alignment: .top, spacing: gap) {
-        ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
-          VStack(spacing: gap) {
-            ForEach(Array(week.days.enumerated()), id: \.offset) { _, day in
-              RoundedRectangle(cornerRadius: max(0.5, side / 4))
-                .fill(day.done ? color : palette.track)
-                .opacity(!day.inYear ? 0 : (!day.done && day.isFuture ? 0.4 : 1))
-                .frame(width: side, height: side)
-            }
-          }
-        }
+  private func shape(_ include: (MoaYearDay) -> Bool) -> TileGridShape {
+    var positions: [(Int, Int)] = []
+    for (w, week) in weeks.enumerated() {
+      for (d, day) in week.days.enumerated() where day.inYear && include(day) {
+        positions.append((w, d))
       }
+    }
+    return TileGridShape(positions: positions, columns: max(weeks.count, 1), rows: 7, maxSide: 5, gapRatio: 0.22, minGap: 0.5)
+  }
+
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      shape { !$0.done && !$0.isFuture }.fill(palette.track)
+      shape { !$0.done && $0.isFuture }.fill(palette.track.opacity(0.4))
+      shape { $0.done }.fill(color)
     }
     .frame(height: 7 * 5 + 6 * 1.1)
   }

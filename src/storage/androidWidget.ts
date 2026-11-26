@@ -144,7 +144,17 @@ function parseToggles(raw: string): WidgetToggle[] {
  * `pending-*.json` 도 다음 실행 때 시간 순서대로 함께 처리한다.
  * (토글은 "완료/해제" 절대값이라 같은 기록이 두 번 들어와도 결과는 같다.)
  */
-export async function drainWidgetToggles(): Promise<WidgetToggle[]> {
+let drainInflight: Promise<WidgetToggle[]> | null = null;
+
+/** 동시에 두 번 불려도(앱 시작 + 포그라운드 복귀) 한 번만 읽는다 */
+export function drainWidgetToggles(): Promise<WidgetToggle[]> {
+  drainInflight ??= drainImpl().finally(() => {
+    drainInflight = null;
+  });
+  return drainInflight;
+}
+
+async function drainImpl(): Promise<WidgetToggle[]> {
   if (!nativeModule) return [];
   const folder = await ensureFolder();
   if (!folder) return [];

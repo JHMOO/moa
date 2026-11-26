@@ -27,6 +27,7 @@ import {
   type StatsPeriod,
 } from '../utils/periods';
 import { getWeekDays, type WeekDay } from '../utils/week';
+import { CountUp } from '../components/CountUp';
 
 interface StatsScreenProps {
   routines: Routine[];
@@ -82,8 +83,12 @@ export function StatsScreen({
   const [anchor, setAnchor] = useState<Date>(() => fromDateKey(todayDateKey));
 
   // 자정이 지나 '오늘'이 바뀌면, 현재 기간을 보고 있던 화면도 새 기간으로 따라간다.
+  // 비교는 '바뀌기 전 오늘' 기준이어야 한다 (새 오늘로 비교하면 지난주로 남는다).
+  const previousTodayRef = useRef(today);
   useEffect(() => {
-    setAnchor((current) => (isCurrentPeriod(period, current, today) ? today : current));
+    const previousToday = previousTodayRef.current;
+    previousTodayRef.current = today;
+    setAnchor((current) => (isCurrentPeriod(period, current, previousToday) ? today : current));
   }, [today, period]);
 
   const isCurrent = isCurrentPeriod(period, anchor, today);
@@ -490,7 +495,7 @@ function MonthSection({
             {scopeLabel} 습관 달성률
           </Text>
           <Text style={[styles.summaryNumber, { color: colors.label }]}>
-            {percent}
+            <CountUp value={percent} />
             <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>%</Text>
           </Text>
           <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
@@ -502,7 +507,7 @@ function MonthSection({
             {scopeLabel} 목표 달성
           </Text>
           <Text style={[styles.summaryNumber, { color: colors.label }]}>
-            {stat.routinesAchieved}
+            <CountUp value={stat.routinesAchieved} />
             <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>개</Text>
           </Text>
           <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>

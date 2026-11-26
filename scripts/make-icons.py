@@ -25,17 +25,20 @@ def make(path, size, bg, fg, k=1.0):
     if bg[3]==255: im=im.convert('RGB')
     im.save(path)
 BLUE=(44,127,249,255); WHITE=(255,255,255,255); CLEAR=(0,0,0,0)
-DBLUE=(76,147,255,255); DARK=(17,17,17,255)
-make('icon.png',1024,BLUE,WHITE)                      # iOS light / default
-make('icon-dark.png',1024,CLEAR,DBLUE)                # iOS 18 dark (transparent, system adds dark bg)
-make('icon-tinted.png',1024,CLEAR,WHITE)              # iOS 18 tinted (grayscale)
-make('android-icon-foreground.png',1024,CLEAR,WHITE,k=0.7)  # adaptive safe zone
+PAPER=(250,249,246,255); DARK=(17,17,17,255)
+make('icon.png',1024,PAPER,BLUE)                      # iOS light / default: 앱 라이트 배경 + 파란 로고
+make('icon-dark.png',1024,DARK,WHITE)                 # iOS 다크: 앱 다크 배경 + 흰 로고
+make('icon-tinted.png',1024,CLEAR,WHITE)              # iOS tinted (grayscale)
+make('android-icon-foreground.png',1024,CLEAR,BLUE,k=0.7)
 make('android-icon-monochrome.png',432,CLEAR,WHITE,k=0.7)
-make('android-icon-background.png',512,BLUE,BLUE)
+make('android-icon-background.png',512,PAPER,PAPER)
 make('splash-icon.png',1024,CLEAR,BLUE,k=0.8)
-make('favicon.png',64,BLUE,WHITE)
-make('preview-dark.png',1024,DARK,DBLUE)              # how dark icon looks on device
-# adaptive preview: circle mask
-fg=Image.open('android-icon-foreground.png'); bgim=Image.new('RGBA',(1024,1024),BLUE); bgim.alpha_composite(fg)
-m=Image.new('L',(1024,1024),0); ImageDraw.Draw(m).ellipse([0,0,1023,1023],fill=255)
-out=Image.new('RGBA',(1024,1024),(250,249,246,255)); out.paste(bgim,(0,0),m); out.save('preview-android.png')
+make('favicon.png',64,PAPER,BLUE)
+from PIL import ImageOps
+def preview(bg,fgcol,path):
+    fg=Image.new('RGBA',(1024,1024),CLEAR); glyph(ImageDraw.Draw(fg),1,fgcol,0.7)
+    b=Image.new('RGBA',(1024,1024),bg); b.alpha_composite(fg)
+    m=Image.new('L',(1024,1024),0); ImageDraw.Draw(m).rounded_rectangle([0,0,1023,1023],radius=230,fill=255)
+    out=Image.new('RGBA',(1024,1024),(128,128,128,255)); out.paste(b,(0,0),m); return out.resize((300,300))
+a=preview(PAPER,BLUE,None); d=preview(DARK,WHITE,None)
+sheet=Image.new('RGB',(640,320),(128,128,128)); sheet.paste(a,(10,10)); sheet.paste(d,(330,10)); sheet.save('sheet-new.png')

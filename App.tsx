@@ -21,7 +21,7 @@ import { StatsScreen } from './src/screens/StatsScreen';
 import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWidget';
-import { buildWidgetSnapshot, writeWidgetSnapshot } from './src/storage/widgetSnapshot';
+import { buildWidgetSnapshot } from './src/storage/widgetSnapshot';
 import { FAB_SIZE, ThemeProvider, fabBottom, floatingBottomPadding, useTheme } from './src/theme';
 import { UndoToast } from './src/components/UndoToast';
 import { addDays, fromDateKey, toDateKey } from './src/utils/date';
@@ -96,7 +96,16 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   useEffect(() => {
     if (!store.state || !widget.isReady) return;
     const persisted = store.state;
-    const timer = setTimeout(() => {
+    const applyToggles = store.applyWidgetToggles;
+    const timer = setTimeout(async () => {
+      // 위젯에서 누른 체크가 아직 앱에 안 들어왔다면 먼저 합친다.
+      // 합치면 상태가 바뀌어 이 효과가 다시 돌고, 그때 체크가 담긴 스냅샷을 보낸다.
+      // (먼저 보내면 위젯에 찍혀 있던 체크가 잠깐 풀려 보인다)
+      const pending = await drainWidgetToggles().catch(() => []);
+      if (pending.length > 0) {
+        applyToggles(pending);
+        return;
+      }
       // 앱의 테마·포인트 컬러도 함께 실어 안드로이드 위젯이 같은 색으로 그려지게 한다.
       const snapshot = buildWidgetSnapshot(persisted, widget.settings, new Date(), {
         theme: isDark ? 'dark' : 'light',
@@ -105,18 +114,16 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         accentLight: POINT_COLOR.light,
         accentDark: POINT_COLOR.dark,
       });
-      writeWidgetSnapshot(snapshot)
+      // 안드로이드 홈 화면 위젯에 스냅샷을 넘긴다 (위젯이 없는 빌드에서는 no-op).
+      pushWidgetSnapshot(snapshot)
         .then(() => setSyncedAt(clockLabel(new Date())))
-        .catch((error: unknown) => {
-          console.warn('[widget] 스냅샷을 저장하지 못했습니다.', error);
+        .catch(() => {
+          // 파일 쓰기 실패는 앱 동작에 영향을 주지 않는다.
         });
-      // 안드로이드 홈 화면 위젯에도 같은 스냅샷을 넘긴다 (위젯이 없는 빌드에서는 no-op).
-      pushWidgetSnapshot(snapshot).catch(() => {
-        // 파일 쓰기 실패는 앱 동작에 영향을 주지 않는다.
-      });
     }, 180);
     return () => clearTimeout(timer);
-  }, [store.state, widget.isReady, widget.settings, isDark, colors.tint, appSettings.settings.themeMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayDateKey, store.state, widget.isReady, widget.settings, isDark, colors.tint, appSettings.settings.themeMode]);
 
   /**
    * 안드로이드 홈 화면 위젯에서 누른 체크를 앱 기록에 합친다.
@@ -192,9 +199,26 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   }, [store, undo]);
   const addSuggested = useCallback(
     (drafts: RoutineDraft[]) => {
-      for (const draft of drafts) store.addRoutine(draft);
+      // 같은 이름은 다시 넣지 않는다 (버튼을 두 번 눌러도 한 번만)
+      const existing = new Set((store.state?.routines ?? []).map((routine) => routine.title));
+      for (const draft of drafts) {
+        if (existing.has(draft.title)) continue;
+        existing.add(draft.title);
+        store.addRoutine(draft);
+      }
     },
     [store],
+  );
+  const restoreBackup = useCallback(
+    (next: Parameters<typeof store.replaceState>[0]) => {
+      // 복원 전에 지운 루틴의 '실행 취소'가 복원된 데이터에 섞이지 않게 닫는다
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      setUndo(null);
+      store.replaceState(next);
+      // 위젯 선택은 예전 루틴 id 를 가리키므로 전체 선택으로 돌린다
+      widget.selectAll();
+    },
+    [store, widget],
   );
 
   const openEditSheet = useCallback((routine: Routine) => {
@@ -316,7 +340,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               onUpdate={appSettings.update}
               onFillTestRoutines={store.fillTestRoutines}
               backupState={store.state}
-              onRestoreBackup={store.replaceState}
+              onRestoreBackup={restoreBackup}
             />
           )}
         </View>

@@ -23,7 +23,7 @@
     "android": {
       "package": "com.jhmo.dailyroutine",
       "adaptiveIcon": {
-        "backgroundColor": "#2C7FF9",
+        "backgroundColor": "#FAF9F6",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png",
         "backgroundImage": "./assets/android-icon-background.png"

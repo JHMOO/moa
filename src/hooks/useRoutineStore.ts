@@ -46,6 +46,7 @@ export interface RoutineStoreOptions {
 export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
   const [state, setState] = useState<PersistedState | null>(null);
   const stateRef = useRef<PersistedState | null>(null);
+  const loadedRef = useRef<PersistedState | null>(null);
 
   // 설정이 바뀌어도 액션(useCallback)을 다시 만들지 않도록 ref 로 읽는다.
   const hapticsRef = useRef(hapticsEnabled);
@@ -68,6 +69,7 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     loadState().then((loaded) => {
       if (cancelled) return;
       stateRef.current = loaded;
+      loadedRef.current = loaded;
       setState(loaded);
     });
     return () => {
@@ -75,9 +77,10 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     };
   }, []);
 
-  // 상태가 바뀔 때마다 저장
+  // 상태가 바뀔 때마다 저장 — 방금 읽어 온 상태는 다시 쓰지 않는다.
+  // (읽기가 실패해 빈 상태가 왔을 때, 사용자가 아무것도 안 했는데 원본을 덮어쓰지 않도록)
   useEffect(() => {
-    if (!state) return;
+    if (!state || state === loadedRef.current) return;
     saveState(state).catch((error: unknown) => {
       console.warn('[storage] 저장에 실패했습니다.', error);
     });

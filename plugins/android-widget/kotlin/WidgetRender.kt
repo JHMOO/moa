@@ -1,5 +1,6 @@
 package __WIDGET_PACKAGE__
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -275,6 +276,37 @@ internal object WidgetRender {
         for (appWidgetId in manager.getAppWidgetIds(ComponentName(context, StatsWidgetProvider::class.java))) {
             renderStatsWidget(context, manager, appWidgetId)
         }
+        scheduleMidnight(context)
+    }
+
+    /**
+     * 다음 자정 직후(00:00:05 ~ 00:10)에 위젯을 다시 그리도록 알람을 건다.
+     * Android 8+ 는 DATE_CHANGED 를 매니페스트 리시버에 보내 주지 않아서,
+     * 이게 없으면 30분 주기 갱신이 올 때까지 어제 화면이 남는다.
+     * 정확한 알람이 아니라 창(window) 알람이라 별도 권한이 필요 없다.
+     */
+    private fun scheduleMidnight(context: Context) {
+        try {
+            val next = java.util.Calendar.getInstance().apply {
+                add(java.util.Calendar.DAY_OF_YEAR, 1)
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 5)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            val intent = Intent(context, TodayWidgetProvider::class.java)
+                .setAction(TodayWidgetProvider.ACTION_MIDNIGHT)
+            val pending = PendingIntent.getBroadcast(
+                context,
+                9001,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            alarms.setWindow(AlarmManager.RTC, next.timeInMillis, 10 * 60_000L, pending)
+        } catch (error: Throwable) {
+            Log.w(TAG, "자정 갱신 알람을 걸지 못했습니다", error)
+        }
     }
 
     /**
@@ -453,6 +485,7 @@ internal object WidgetRender {
         val generation = snapshot.optLong("generatedAt", 0L)
         val isToday = snapshot.optString("todayKey") == dateKey
         val items = WidgetStore.itemsOf(payload, "allItems")
+        val showCompleted = snapshot.optJSONObject("config")?.optBoolean("showCompleted", true) ?: true
 
         val rows = mutableListOf<TodayRow>()
         var plannedDone = 0
@@ -465,6 +498,8 @@ internal object WidgetRender {
             if (fromSnapshot) plannedDone += 1
             val done = WidgetStore.overlayDone(context, generation, dateKey, id) ?: fromSnapshot
             if (done) shownDone += 1
+            // '완료 숨기기' — 앱에서 이미 완료한 오늘 루틴만 뺀다 (위젯에서 방금 누른 건 체크된 채로 보인다)
+            if (!showCompleted && fromSnapshot && done) continue
             rows.add(
                 TodayRow(
                     id = id,
@@ -477,7 +512,12 @@ internal object WidgetRender {
         }
 
         val total = max(payload.optInt("totalCount", rows.size), rows.size)
-        val doneCount = payload.optInt("completedToday", plannedDone) + (shownDone - plannedDone)
+        // 스냅샷이 어제 것이면 어제 완료 수를 더하지 않는다 (자정 직후 '5/8' 인데 칸은 모두 빈 문제)
+        val doneCount = if (isToday) {
+            payload.optInt("completedToday", plannedDone) + (shownDone - plannedDone)
+        } else {
+            shownDone
+        }
 
         views.setTextViewText(
             R.id.rw_today_title,
@@ -498,7 +538,9 @@ internal object WidgetRender {
         val columns = if (box.widthDp >= TWO_COLUMN_MIN_WIDTH_DP) 2 else 1
         val layout = planToday(metrics, box, columns, rows.size)
         val visible = rows.take(layout.capacity)
-        val hidden = max(0, total - visible.size)
+        // 완료를 숨기면 total(전체 루틴 수)과 그릴 줄 수가 다르다 — 실제로 못 그린 줄만 센다
+        val orderedCount = WidgetStore.itemsOf(payload, "items").length() + payload.optInt("hiddenCount", 0)
+        val hidden = max(0, max(if (isToday) orderedCount else 0, rows.size) - visible.size)
 
         if (columns == 2) {
             for (pair in visible.chunked(2)) {

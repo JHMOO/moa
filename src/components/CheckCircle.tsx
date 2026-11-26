@@ -18,6 +18,9 @@ export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
   const { colors } = useTheme();
   const fill = color ?? colors.label;
   const progress = useRef(new Animated.Value(completed ? 1 : 0)).current;
+  /** 체크할 때만 원 전체가 한 번 톡 튀는 크기 (1 → 1.12 → 1) */
+  const pop = useRef(new Animated.Value(1)).current;
+  const firstRender = useRef(true);
 
   useEffect(() => {
     Animated.spring(progress, {
@@ -26,7 +29,19 @@ export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
       speed: 24,
       bounciness: 12,
     }).start();
-  }, [completed, progress]);
+    // 첫 화면·날짜 넘김으로 그려질 때는 튀지 않는다 — 눌러서 바뀐 순간에만
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (completed) {
+      pop.setValue(1);
+      Animated.sequence([
+        Animated.timing(pop, { toValue: 1.12, duration: 90, useNativeDriver: true }),
+        Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 8 }),
+      ]).start();
+    }
+  }, [completed, progress, pop]);
 
   const scale = progress.interpolate({
     inputRange: [0, 1],
@@ -34,9 +49,10 @@ export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
   });
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.base,
+        { transform: [{ scale: pop }] },
         {
           width: size,
           height: size,
@@ -63,12 +79,13 @@ export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
             fontSize: size * 0.54,
             lineHeight: Math.round(size * 0.64),
             opacity: progress,
+            transform: [{ scale: progress.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0.3, 0.7, 1] }) }],
           },
         ]}
       >
         ✓
       </Animated.Text>
-    </View>
+    </Animated.View>
   );
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { todayKey } from '../utils/date';
 
@@ -10,11 +11,19 @@ export function useTodayKey(): string {
   const [key, setKey] = useState<string>(() => todayKey());
 
   useEffect(() => {
-    const timer = setInterval(() => {
+    const refresh = () => {
       const next = todayKey();
       setKey((previous) => (previous === next ? previous : next));
-    }, 30_000);
-    return () => clearInterval(timer);
+    };
+    const timer = setInterval(refresh, 30_000);
+    // 백그라운드에서는 타이머가 멈추므로, 앱으로 돌아오는 순간에도 바로 확인한다
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
   }, []);
 
   return key;

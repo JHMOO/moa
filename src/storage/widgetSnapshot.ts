@@ -212,8 +212,6 @@ export interface WidgetSnapshot {
   config: WidgetSettings;
   today: WidgetTodayPayload;
   stats: WidgetStatsPayload;
-  /** 완료 로그 원본 (위젯이 직접 토글할 때 사용) */
-  completions: Record<string, number>;
 }
 
 function toItem(
@@ -258,8 +256,11 @@ export function buildTodayWidgetPayload(
 
   const capacity = WIDGET_TODAY_CAPACITY[settings.todaySize];
   // 안드로이드 위젯은 홈 화면에서 늘린 크기만큼 더 보여 줄 수 있게 넉넉한 상한(24개)까지 싣는다.
-  const allItems = ordered.slice(0, Math.max(capacity, ANDROID_TODAY_MAX_ITEMS));
-  const items = allItems.slice(0, capacity);
+  // allItems 는 완료 여부와 관계없이 모두 싣는다. '완료 숨기기'는 안드로이드 위젯이
+  // 그리는 날이 스냅샷의 날과 같을 때만 직접 거른다 — 그래야 자정이 지나 앱을 열기 전에도
+  // 어제 완료한 루틴이 오늘 위젯에서 사라지지 않는다.
+  const allItems = all.slice(0, Math.max(capacity, ANDROID_TODAY_MAX_ITEMS));
+  const items = ordered.slice(0, capacity);
 
   return {
     kind: 'today',
@@ -409,7 +410,6 @@ export function buildWidgetSnapshot(
     config: settings,
     today: buildTodayWidgetPayload(state.routines, state.completions, settings, reference),
     stats: buildStatsWidgetPayload(state.routines, state.completions, settings, reference),
-    completions: { ...state.completions },
   };
 }
 

@@ -198,6 +198,19 @@ export function SortableRoutineList({
     // 남은 줄들은 자기 자리로 스프링처럼 정렬된다 (아래 useEffect).
   }, [onDragActiveChange, stopAutoScroll]);
 
+  // 끄는 도중 목록이 사라지면(다른 손가락으로 '완료') 화면이 '드래그 중'에 갇히지 않게 풀어 준다
+  const dragActiveChangeRef = useRef(onDragActiveChange);
+  dragActiveChangeRef.current = onDragActiveChange;
+  useEffect(
+    () => () => {
+      if (dragRef.current) {
+        dragRef.current = null;
+        dragActiveChangeRef.current?.(false);
+      }
+    },
+    [],
+  );
+
   // 드래그가 끝나면 모든 줄을 제자리로 — 드래그 중이 아닌 줄은 순서가 바뀔 때마다 부드럽게 이동.
   useEffect(() => {
     routines.forEach((routine, index) => {

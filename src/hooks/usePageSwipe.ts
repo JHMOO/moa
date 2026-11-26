@@ -186,6 +186,8 @@ export function usePagerSwipe({
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
   const busyRef = useRef(false);
+  /** 넘김마다 번호를 매겨, 앞선 넘김의 안전장치가 다음 넘김을 취소하지 않게 한다 */
+  const seqRef = useRef(0);
 
   /** 날짜가 바뀐 뒤 — 띠를 가운데로 되돌리고 다음 제스처를 받는다 */
   const settle = useMemo(
@@ -238,6 +240,7 @@ export function usePagerSwipe({
         }
 
         const direction: -1 | 1 = toNext ? 1 : -1;
+        const seq = ++seqRef.current;
         busyRef.current = true;
         // 남은 거리에 맞춰 속도를 정해, 빠르게 튕기면 빠르게 · 천천히 밀면 부드럽게 들어온다.
         const remaining = pageWidth - Math.abs(gesture.dx);
@@ -257,7 +260,7 @@ export function usePagerSwipe({
           swipeRef.current(direction);
           // 안전장치: 날짜가 바뀌지 않아 settle() 이 오지 않으면 제자리로 되돌린다.
           setTimeout(() => {
-            if (busyRef.current) {
+            if (busyRef.current && seqRef.current === seq) {
               busyRef.current = false;
               springBack();
             }

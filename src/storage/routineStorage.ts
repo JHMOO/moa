@@ -59,6 +59,7 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
 
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) {
+      await keepCorruptCopy(raw);
       return createInitialState(now);
     }
 
@@ -85,7 +86,22 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
     };
   } catch (error) {
     console.warn('[storage] 상태를 읽지 못했습니다. 새로 시작합니다.', error);
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      if (raw) await keepCorruptCopy(raw);
+    } catch {
+      // 다시 읽기도 실패하면 남길 수 있는 게 없다
+    }
     return createInitialState(now);
+  }
+}
+
+/** 읽지 못한 원본을 지우지 않고 옆 키에 보관한다 (나중에 복구할 수 있게) */
+async function keepCorruptCopy(raw: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(`${STORAGE_KEY}:corrupt-${Date.now()}`, raw);
+  } catch {
+    // 보관 실패는 무시한다
   }
 }
 

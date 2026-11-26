@@ -45,6 +45,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 return
             }
 
+            ACTION_MIDNIGHT,
             Intent.ACTION_DATE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED -> {
@@ -58,6 +59,8 @@ class TodayWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_TOGGLE = "__APP_PACKAGE__.widget.action.TOGGLE_TODAY"
+        /** 다음 자정에 스스로 다시 그리기 위한 알람 (DATE_CHANGED 는 Android 8+ 에서 오지 않는다) */
+        const val ACTION_MIDNIGHT = "__APP_PACKAGE__.widget.action.MIDNIGHT"
         const val EXTRA_ROUTINE_ID = "routine_id"
     }
 }

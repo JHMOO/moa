@@ -9,7 +9,14 @@
     "userInterfaceStyle": "automatic",
     "plugins": [
       "./plugins/withAndroidWidgets",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#2C7FF9"
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,

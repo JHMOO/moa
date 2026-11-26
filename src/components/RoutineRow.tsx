@@ -22,6 +22,10 @@ interface RoutineRowProps {
   selected?: boolean;
   /** 편집 모드에서 체크박스(또는 이름)를 눌렀을 때 */
   onSelect?: () => void;
+  /** 이름 아래 작은 줄 — 그날 남긴 수치·메모 */
+  subtitle?: string | null;
+  /** 체크 왼쪽의 연속 기록 (예: `🔥 12일`) */
+  streak?: string | null;
 }
 
 /**
@@ -43,6 +47,8 @@ export function RoutineRow({
   dragHandlers,
   selected = false,
   onSelect,
+  subtitle,
+  streak,
 }: RoutineRowProps) {
   const { colors } = useTheme();
 
@@ -85,12 +91,22 @@ export function RoutineRow({
       ) : (
         <>
           <Text style={styles.emoji}>{routine.emoji}</Text>
-          <Text
-            numberOfLines={1}
-            style={[styles.title, { color: completed ? colors.tertiaryLabel : colors.label }]}
-          >
-            {routine.title}
-          </Text>
+          <View style={styles.titleColumn}>
+            <Text
+              numberOfLines={1}
+              style={[styles.titleText, { color: completed ? colors.tertiaryLabel : colors.label }]}
+            >
+              {routine.title}
+            </Text>
+            {subtitle ? (
+              <Text numberOfLines={1} style={[styles.subtitle, { color: colors.tertiaryLabel }]}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+          {streak ? (
+            <Text style={[styles.streak, { color: colors.secondaryLabel }]}>{streak}</Text>
+          ) : null}
         </>
       )}
 
@@ -151,7 +167,7 @@ export function RoutineRow({
       accessibilityRole="checkbox"
       accessibilityState={{ checked: completed }}
       accessibilityLabel={routine.title}
-      accessibilityHint="두 번 탭하면 완료를 켜거나 끕니다. 길게 누르면 수정합니다."
+      accessibilityHint="두 번 탭하면 완료를 켜거나 끕니다. 길게 누르면 메모·수치를 남기거나 수정합니다."
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.5 : 1 }]}
     >
       {content}
@@ -207,6 +223,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
     letterSpacing: -0.3,
+  },
+  titleColumn: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  titleText: {
+    fontSize: 16,
+    fontWeight: '500',
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    marginTop: 2,
+    fontSize: 12,
+    letterSpacing: -0.1,
+  },
+  streak: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   handle: {
     width: 44,

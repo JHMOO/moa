@@ -5,6 +5,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 
 import { AddRoutineSheet } from './src/components/AddRoutineSheet';
 import { DatePickerSheet } from './src/components/DatePickerSheet';
+import { RecordSheet } from './src/components/RecordSheet';
+import { rescheduleReminders } from './src/storage/reminders';
 import { AddFab, TabBar, type TabKey } from './src/components/TabBar';
 import { useAppSettings, type AppSettingsStore } from './src/hooks/useAppSettings';
 import { POINT_COLOR } from './src/storage/appSettings';
@@ -229,6 +231,22 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     setSheetVisible(true);
   }, []);
 
+  /** 길게 눌러 연 기록 시트 (메모·수치) */
+  const [record, setRecord] = useState<{ routine: Routine; dateKey: string } | null>(null);
+  const openRecord = useCallback((routine: Routine, dateKey: string) => {
+    setRecord({ routine, dateKey });
+  }, []);
+
+  // 알림 — 루틴·체크가 바뀌면 다시 건다 (연속 체크는 1.5초로 묶는다)
+  useEffect(() => {
+    if (!store.state) return;
+    const persisted = store.state;
+    const timer = setTimeout(() => {
+      rescheduleReminders(persisted).catch(() => undefined);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [store.state, todayDateKey]);
+
   const closeSheet = useCallback(() => {
     setSheetVisible(false);
   }, []);
@@ -300,11 +318,13 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
             <RoutineScreen
               routines={store.routines}
               completions={store.completions}
+              entries={store.entries}
               dateKey={selectedDateKey}
               todayDateKey={todayDateKey}
               bottomPadding={bottomPadding}
               onToggle={handleToggle}
               onEdit={openEditSheet}
+              onOpenRecord={openRecord}
               onReorder={store.reorderRoutines}
               onOpenDatePicker={() => setDatePickerVisible(true)}
               onJumpToToday={jumpToToday}
@@ -375,6 +395,23 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         onSave={handleSave}
         onDelete={(routineId) => deleteWithUndo([routineId])}
       />
+
+      {record ? (
+        <RecordSheet
+          key={`${record.routine.id}-${record.dateKey}`}
+          routine={record.routine}
+          dateKey={record.dateKey}
+          entry={store.entries[`${record.dateKey}#${record.routine.id}`]}
+          onSave={(entry) => store.setEntry(record.routine.id, record.dateKey, entry)}
+          onEditRoutine={() => {
+            const routine = record.routine;
+            setRecord(null);
+            // iOS 는 닫히는 중인 모달 위에 새 모달을 못 띄운다 — 닫힘이 끝난 뒤 연다
+            setTimeout(() => openEditSheet(routine), 350);
+          }}
+          onClose={() => setRecord(null)}
+        />
+      ) : null}
 
       <UndoToast
         message={undo?.message ?? null}

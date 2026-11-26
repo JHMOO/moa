@@ -25,9 +25,9 @@ def make(path, size, bg, fg, k=1.0):
     if bg[3]==255: im=im.convert('RGB')
     im.save(path)
 BLUE=(44,127,249,255); WHITE=(255,255,255,255); CLEAR=(0,0,0,0)
-PAPER=(250,249,246,255); DARK=(17,17,17,255)
+PAPER=(250,249,246,255); DARK=(28,28,30,255)
 make('icon.png',1024,PAPER,BLUE)                      # iOS light / default: 앱 라이트 배경 + 파란 로고
-make('icon-dark.png',1024,DARK,WHITE)                 # iOS 다크: 앱 다크 배경 + 흰 로고
+make('icon-dark.png',1024,DARK,WHITE)                 # iOS 다크: 앱 다크 배경(#1C1C1E) + 흰 로고
 make('icon-tinted.png',1024,CLEAR,WHITE)              # iOS tinted (grayscale)
 make('android-icon-foreground.png',1024,CLEAR,BLUE,k=0.7)
 make('android-icon-monochrome.png',432,CLEAR,WHITE,k=0.7)

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { createSeedRoutines } from '../constants/routines';
-import type { CompletionLog, PersistedState, Routine } from '../models/types';
+import type { CompletionLog, EntryLog, PersistedState, Routine } from '../models/types';
 
 /**
  * 로컬 영속화 계층.
@@ -47,6 +47,34 @@ function normalizeCompletions(value: unknown): CompletionLog {
   return result;
 }
 
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** 알림 시각·단위 같은 선택 필드를 검사해 남긴다 (잘못된 값은 버린다) */
+function normalizeOptional(routine: Routine): Pick<Routine, 'reminderTime' | 'unit'> {
+  const result: Pick<Routine, 'reminderTime' | 'unit'> = {};
+  if (typeof routine.reminderTime === 'string' && TIME_PATTERN.test(routine.reminderTime)) {
+    result.reminderTime = routine.reminderTime;
+  }
+  if (typeof routine.unit === 'string' && routine.unit.trim()) {
+    result.unit = routine.unit.trim().slice(0, 6);
+  }
+  return result;
+}
+
+export function normalizeEntries(value: unknown): EntryLog {
+  if (typeof value !== 'object' || value === null) return {};
+  const result: EntryLog = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!key.includes('#') || typeof raw !== 'object' || raw === null) continue;
+    const entry = raw as Record<string, unknown>;
+    const next: { value?: number; memo?: string } = {};
+    if (typeof entry.value === 'number' && Number.isFinite(entry.value)) next.value = entry.value;
+    if (typeof entry.memo === 'string' && entry.memo.trim()) next.memo = entry.memo.slice(0, 200);
+    if (next.value !== undefined || next.memo !== undefined) result[key] = next;
+  }
+  return result;
+}
+
 /** 저장된 상태를 읽는다. 없거나 깨졌으면 새 상태를 만든다. */
 export async function loadState(now: Date = new Date()): Promise<PersistedState> {
   try {
@@ -66,7 +94,10 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
     const candidate = parsed as Partial<PersistedState>;
     const routines = Array.isArray(candidate.routines)
       ? candidate.routines.filter(isRoutine).map((routine, index) => ({
-          ...routine,
+          id: routine.id,
+          title: routine.title,
+          emoji: routine.emoji,
+          ...normalizeOptional(routine),
           weeklyGoal: Math.max(1, Math.min(7, Math.round(routine.weeklyGoal))),
           createdAt:
             typeof routine.createdAt === 'number' ? routine.createdAt : 0,
@@ -79,6 +110,7 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
       version: SCHEMA_VERSION,
       routines: routines.sort((a, b) => a.sortOrder - b.sortOrder),
       completions: normalizeCompletions(candidate.completions),
+      entries: normalizeEntries(candidate.entries),
       updatedAt:
         typeof candidate.updatedAt === 'number'
           ? candidate.updatedAt
@@ -112,8 +144,16 @@ export function normalizeState(value: unknown, now: Date = new Date()): Persiste
   if (typeof value !== 'object' || value === null) return null;
   const candidate = value as Partial<PersistedState>;
   if (!Array.isArray(candidate.routines)) return null;
-  const routines = candidate.routines.filter(isRoutine).map((routine, index) => ({
-    ...routine,
+  // 같은 id 가 두 번 들어 있으면(손으로 고친 백업 등) 처음 것만 남긴다
+  const seen = new Set<string>();
+  const routines = candidate.routines
+    .filter(isRoutine)
+    .filter((routine) => routine.id !== '' && !seen.has(routine.id) && (seen.add(routine.id), true))
+    .map((routine, index) => ({
+    id: routine.id,
+    title: routine.title,
+    emoji: routine.emoji,
+    ...normalizeOptional(routine),
     weeklyGoal: Math.max(1, Math.min(7, Math.round(routine.weeklyGoal))),
     createdAt: typeof routine.createdAt === 'number' ? routine.createdAt : 0,
     sortOrder: typeof routine.sortOrder === 'number' ? routine.sortOrder : index,
@@ -122,6 +162,7 @@ export function normalizeState(value: unknown, now: Date = new Date()): Persiste
     version: SCHEMA_VERSION,
     routines: routines.sort((a, b) => a.sortOrder - b.sortOrder),
     completions: normalizeCompletions(candidate.completions),
+    entries: normalizeEntries(candidate.entries),
     updatedAt: now.getTime(),
   };
 }

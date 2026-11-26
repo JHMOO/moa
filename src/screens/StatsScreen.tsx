@@ -28,6 +28,7 @@ import {
 } from '../utils/periods';
 import { getWeekDays, type WeekDay } from '../utils/week';
 import { CountUp } from '../components/CountUp';
+import { FadeIn } from '../components/FadeIn';
 
 interface StatsScreenProps {
   routines: Routine[];
@@ -401,42 +402,43 @@ function WeekSection({
       </View>
 
       {stat.routines.map((routineStat, index) => (
-        <Pressable
-          key={routineStat.routine.id}
-          disabled
-          accessibilityLabel={`${routineStat.routine.title} 주간`}
-          style={({ pressed }) => [
-            styles.weekRow,
-            index > 0 && {
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: colors.separator,
-            },
-            { opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          <Text numberOfLines={1} style={[styles.weekRoutineTitle, { color: colors.label }]}>
-            {routineStat.routine.title}
-          </Text>
-          {days.map((day) => {
-            const done = isRoutineDone(completions, day.dateKey, routineStat.routine.id);
-            return (
-              <View key={day.dateKey} style={styles.weekCell}>
-                <View
-                  style={[
-                    styles.weekCircle,
-                    {
-                      borderColor: done ? 'transparent' : colors.hairline,
-                      backgroundColor: done ? routineStat.color : 'transparent',
-                      opacity: !done && day.isFuture ? 0.4 : 1,
-                    },
-                  ]}
-                >
-                  {done ? <Text style={styles.weekCheck}>✓</Text> : null}
+        <FadeIn key={routineStat.routine.id} index={index}>
+          <Pressable
+            disabled
+            accessibilityLabel={`${routineStat.routine.title} 주간`}
+            style={({ pressed }) => [
+              styles.weekRow,
+              index > 0 && {
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: colors.separator,
+              },
+              { opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Text numberOfLines={1} style={[styles.weekRoutineTitle, { color: colors.label }]}>
+              {routineStat.routine.title}
+            </Text>
+            {days.map((day) => {
+              const done = isRoutineDone(completions, day.dateKey, routineStat.routine.id);
+              return (
+                <View key={day.dateKey} style={styles.weekCell}>
+                  <View
+                    style={[
+                      styles.weekCircle,
+                      {
+                        borderColor: done ? 'transparent' : colors.hairline,
+                        backgroundColor: done ? routineStat.color : 'transparent',
+                        opacity: !done && day.isFuture ? 0.4 : 1,
+                      },
+                    ]}
+                  >
+                    {done ? <Text style={styles.weekCheck}>✓</Text> : null}
+                  </View>
                 </View>
-              </View>
-            );
-          })}
-        </Pressable>
+              );
+            })}
+          </Pressable>
+        </FadeIn>
       ))}
     </View>
   );
@@ -517,15 +519,16 @@ function MonthSection({
       </View>
 
       <View style={[styles.tileGrid, { gap: TILE_GAP }]}>
-        {stat.routines.map((routineStat) => (
-          <StatMonthTile
-            key={routineStat.routine.id}
-            stat={routineStat}
-            monthGrid={monthGrid}
-            completions={completions}
-            width={tileWidth}
-            onEdit={onEdit}
-          />
+        {stat.routines.map((routineStat, index) => (
+          <FadeIn key={routineStat.routine.id} index={index}>
+            <StatMonthTile
+              stat={routineStat}
+              monthGrid={monthGrid}
+              completions={completions}
+              width={tileWidth}
+              onEdit={onEdit}
+            />
+          </FadeIn>
         ))}
       </View>
     </View>
@@ -588,15 +591,16 @@ function YearSection({
 
       <View>
         {stat.routines.map((routineStat, index) => (
-          <YearRoutineRow
-            key={routineStat.routine.id}
-            stat={routineStat}
-            completions={completions}
-            reference={reference}
-            today={today}
-            isFirst={index === 0}
-            onEdit={onEdit}
-          />
+          <FadeIn key={routineStat.routine.id} index={index}>
+            <YearRoutineRow
+              stat={routineStat}
+              completions={completions}
+              reference={reference}
+              today={today}
+              isFirst={index === 0}
+              onEdit={onEdit}
+            />
+          </FadeIn>
         ))}
       </View>
     </View>

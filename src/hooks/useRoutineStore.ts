@@ -2,7 +2,13 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { createRoutineId, createTestRoutines } from '../constants/routines';
-import type { CompletionLog, PersistedState, Routine } from '../models/types';
+import type {
+  CompletionLog,
+  EntryLog,
+  PersistedState,
+  Routine,
+  RoutineEntry,
+} from '../models/types';
 import type { WidgetToggle } from '../storage/androidWidget';
 import { loadState, saveState } from '../storage/routineStorage';
 import { fromDateKey, todayKey } from '../utils/date';
@@ -17,6 +23,37 @@ export interface RoutineDraft {
   title: string;
   emoji: string;
   weeklyGoal: number;
+  /** 알림 시각 `HH:MM` — null 이면 알림 끔 (생략하면 그대로 둔다) */
+  reminderTime?: string | null;
+  /** 수치 단위 — 빈 문자열이면 지운다 (생략하면 그대로 둔다) */
+  unit?: string;
+}
+
+/** 초안의 선택 필드(알림·단위)를 루틴에 반영한다 */
+function applyOptional(routine: Routine, draft: RoutineDraft): Routine {
+  const next = { ...routine };
+  if (draft.reminderTime !== undefined) {
+    if (draft.reminderTime) next.reminderTime = draft.reminderTime;
+    else delete next.reminderTime;
+  }
+  if (draft.unit !== undefined) {
+    const unit = draft.unit.trim().slice(0, 6);
+    if (unit) next.unit = unit;
+    else delete next.unit;
+  }
+  return next;
+}
+
+/** 키 끝의 루틴 id 가 지울 목록에 있는 항목만 골라낸다 */
+function splitByRoutine<T>(log: Record<string, T>, ids: Set<string>) {
+  const kept: Record<string, T> = {};
+  const removed: Record<string, T> = {};
+  for (const [key, value] of Object.entries(log)) {
+    const hash = key.lastIndexOf('#');
+    if (hash >= 0 && ids.has(key.slice(hash + 1))) removed[key] = value;
+    else kept[key] = value;
+  }
+  return { kept, removed };
 }
 
 /** 상태를 아직 불러오기 전에 돌려줄 빈 값 (매 렌더마다 새 배열을 만들지 않도록 고정) */
@@ -24,10 +61,12 @@ export interface RoutineDraft {
 export interface RemovedRoutines {
   routines: Routine[];
   completions: CompletionLog;
+  entries?: EntryLog;
 }
 
 const NO_ROUTINES: Routine[] = [];
 const NO_COMPLETIONS: CompletionLog = {};
+const NO_ENTRIES: EntryLog = {};
 
 function clampGoal(goal: number): number {
   return Math.max(1, Math.min(7, Math.round(goal)));
@@ -147,14 +186,17 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
         (max, routine) => Math.max(max, routine.sortOrder),
         -1,
       );
-      const routine: Routine = {
-        id: createRoutineId(),
-        title,
-        emoji: draft.emoji,
-        weeklyGoal: clampGoal(draft.weeklyGoal),
-        createdAt: Date.now(),
-        sortOrder: sortOrder + 1,
-      };
+      const routine: Routine = applyOptional(
+        {
+          id: createRoutineId(),
+          title,
+          emoji: draft.emoji,
+          weeklyGoal: clampGoal(draft.weeklyGoal),
+          createdAt: Date.now(),
+          sortOrder: sortOrder + 1,
+        },
+        draft,
+      );
 
       commit({
         ...prev,
@@ -179,12 +221,15 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
         ...prev,
         routines: prev.routines.map((routine) =>
           routine.id === routineId
-            ? {
-                ...routine,
-                title,
-                emoji: draft.emoji,
-                weeklyGoal: clampGoal(draft.weeklyGoal),
-              }
+            ? applyOptional(
+                {
+                  ...routine,
+                  title,
+                  emoji: draft.emoji,
+                  weeklyGoal: clampGoal(draft.weeklyGoal),
+                },
+                draft,
+              )
             : routine,
         ),
         updatedAt: Date.now(),
@@ -229,23 +274,18 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
       const prev = stateRef.current;
       if (!prev || routineIds.length === 0) return null;
       const ids = new Set(routineIds);
-      const removedCompletions: CompletionLog = {};
-      const completions = Object.fromEntries(
-        Object.entries(prev.completions).filter(([key, value]) => {
-          const hash = key.lastIndexOf('#');
-          const keep = hash < 0 || !ids.has(key.slice(hash + 1));
-          if (!keep) removedCompletions[key] = value;
-          return keep;
-        }),
-      );
+      const splitCompletions = splitByRoutine(prev.completions, ids);
+      const splitEntries = splitByRoutine(prev.entries ?? {}, ids);
       const removed: RemovedRoutines = {
         routines: prev.routines.filter((routine) => ids.has(routine.id)),
-        completions: removedCompletions,
+        completions: splitCompletions.removed,
+        entries: splitEntries.removed,
       };
       commit({
         ...prev,
         routines: prev.routines.filter((routine) => !ids.has(routine.id)),
-        completions,
+        completions: splitCompletions.kept,
+        entries: splitEntries.kept,
         updatedAt: Date.now(),
       });
       haptic(() =>
@@ -271,6 +311,7 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
         ...prev,
         routines,
         completions: { ...prev.completions, ...removed.completions },
+        entries: { ...prev.entries, ...removed.entries },
         updatedAt: Date.now(),
       });
     },
@@ -379,12 +420,46 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     [commit, haptic],
   );
 
+  /**
+   * 그날 그 루틴의 메모·수치를 남긴다. 둘 다 비우면 기록을 지운다.
+   * 수치를 0보다 크게 적으면 그날 완료로도 체크한다 (기록했는데 체크가 비어 있으면 어색하다).
+   */
+  const setEntry = useCallback(
+    (routineId: string, dateKey: string, entry: RoutineEntry) => {
+      const prev = stateRef.current;
+      if (!prev) return;
+      const key = completionKey(dateKey, routineId);
+      const entries = { ...prev.entries };
+      const memo = entry.memo?.trim().slice(0, 200);
+      const value =
+        typeof entry.value === 'number' && Number.isFinite(entry.value) && entry.value > 0
+          ? Math.round(entry.value * 10) / 10
+          : undefined;
+      if (!memo && value === undefined) delete entries[key];
+      else entries[key] = { ...(value !== undefined && { value }), ...(memo && { memo }) };
+
+      let completions = prev.completions;
+      const markDone = value !== undefined && completions[key] === undefined;
+      if (markDone) completions = { ...completions, [key]: Date.now() };
+
+      commit({ ...prev, entries, completions, updatedAt: Date.now() });
+      haptic(() =>
+        markDone
+          ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+          : Haptics.selectionAsync(),
+      );
+    },
+    [commit, haptic],
+  );
+
   return {
     isReady: state !== null,
     /** 위젯 스냅샷 등 원본 상태가 필요한 곳에 그대로 넘긴다 */
     state,
     routines: state?.routines ?? NO_ROUTINES,
     completions: state?.completions ?? NO_COMPLETIONS,
+    entries: state?.entries ?? NO_ENTRIES,
+    setEntry,
     toggleCompletion,
     applyWidgetToggles,
     addRoutine,

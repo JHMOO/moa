@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -22,6 +23,7 @@ import { SCREEN_PADDING, useTheme } from '../theme';
 import { suggestEmojis } from '../utils/emoji';
 import { lastEmoji } from '../utils/emojiText';
 import { PrimaryButton } from './PrimaryButton';
+import { ensureReminderPermission, formatReminderTime } from '../storage/reminders';
 
 interface AddRoutineSheetProps {
   visible: boolean;
@@ -35,6 +37,16 @@ interface AddRoutineSheetProps {
 
 const DEFAULT_EMOJI = '💧';
 const DEFAULT_GOAL = 7;
+const DEFAULT_REMINDER = '08:00';
+const REMINDER_PRESETS = ['07:00', '12:30', '21:00'];
+const UNIT_PRESETS = ['잔', '쪽', '분', '회', 'km'];
+
+/** `HH:MM` 에 분을 더한다 (하루를 넘으면 돌아온다) */
+function shiftTime(time: string, minutes: number): string {
+  const [hour, minute] = time.split(':').map(Number);
+  const total = (((hour * 60 + minute + minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
 
 /**
  * 루틴 추가/수정 시트 — 전체 화면 모달.
@@ -66,6 +78,26 @@ export function AddRoutineSheet({
   const [weeklyGoal, setWeeklyGoal] = useState<number>(editing?.weeklyGoal ?? DEFAULT_GOAL);
   /** 사용자가 직접 이모지를 골랐는지 — 고른 뒤에는 자동 추천이 덮어쓰지 않는다. */
   const [emojiPickedByUser, setEmojiPickedByUser] = useState(editing !== null);
+  const [reminderTime, setReminderTime] = useState<string | null>(editing?.reminderTime ?? null);
+  const [reminderNote, setReminderNote] = useState<string | null>(null);
+  const [unit, setUnit] = useState(editing?.unit ?? '');
+
+  const toggleReminder = async (on: boolean) => {
+    if (!on) {
+      setReminderTime(null);
+      setReminderNote(null);
+      return;
+    }
+    setReminderTime((current) => current ?? DEFAULT_REMINDER);
+    const granted = await ensureReminderPermission();
+    if (!granted) {
+      setReminderTime(null);
+      setReminderNote('알림 권한이 꺼져 있어요. 휴대폰 설정 › 모아 › 알림에서 켜 주세요.');
+    } else {
+      setReminderNote(null);
+    }
+  };
+
   /** 저장을 누를 수 없는 이유를 버튼 옆에 보여 준다 */
   const [error, setError] = useState<string | null>(null);
 
@@ -126,7 +158,13 @@ export function AddRoutineSheet({
     savedRef.current = true;
     Keyboard.dismiss();
     try {
-      onSave({ title: nextTitle, emoji: emoji.trim() || DEFAULT_EMOJI, weeklyGoal });
+      onSave({
+        title: nextTitle,
+        emoji: emoji.trim() || DEFAULT_EMOJI,
+        weeklyGoal,
+        reminderTime,
+        unit,
+      });
       onClose();
     } catch (cause) {
       // 저장에 실패하면 잠금을 풀어 다시 누를 수 있게 한다 (조용히 아무 일도 안 일어나지 않게).
@@ -349,6 +387,139 @@ export function AddRoutineSheet({
             })}
           </View>
 
+          {/* 알림 */}
+          <View style={[styles.sectionRow, { marginTop: 10 }]}>
+            <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>알림</Text>
+            <Switch
+              value={reminderTime !== null}
+              onValueChange={toggleReminder}
+              accessibilityLabel="매일 알림"
+              trackColor={{ true: colors.tint, false: colors.fill }}
+            />
+          </View>
+          {reminderTime ? (
+            <>
+              <View style={styles.timeRow}>
+                <Pressable
+                  onPress={() => setReminderTime(shiftTime(reminderTime, -10))}
+                  accessibilityRole="button"
+                  accessibilityLabel="10분 앞당기기"
+                  hitSlop={6}
+                  style={[styles.timeStep, { backgroundColor: colors.fill }]}
+                >
+                  <Text style={[styles.timeStepText, { color: colors.label }]}>−</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setReminderTime(shiftTime(reminderTime, 60))}
+                  accessibilityRole="button"
+                  accessibilityLabel="한 시간 늦추기"
+                  accessibilityHint="누를 때마다 한 시간씩 늦춰요"
+                  style={styles.timeValueArea}
+                >
+                  <Text style={[styles.timeValue, { color: colors.label }]}>
+                    {formatReminderTime(reminderTime)}
+                  </Text>
+                  <Text style={[styles.timeHint, { color: colors.tertiaryLabel }]}>
+                    누르면 1시간씩 · ± 는 10분씩
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setReminderTime(shiftTime(reminderTime, 10))}
+                  accessibilityRole="button"
+                  accessibilityLabel="10분 늦추기"
+                  hitSlop={6}
+                  style={[styles.timeStep, { backgroundColor: colors.fill }]}
+                >
+                  <Text style={[styles.timeStepText, { color: colors.label }]}>+</Text>
+                </Pressable>
+              </View>
+              <View style={styles.goalRow}>
+                {REMINDER_PRESETS.map((preset) => {
+                  const selected = preset === reminderTime;
+                  return (
+                    <Pressable
+                      key={preset}
+                      onPress={() => setReminderTime(preset)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={[
+                        styles.goalChip,
+                        { backgroundColor: selected ? colors.label : colors.fill },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.goalChipText,
+                          { color: selected ? colors.background : colors.secondaryLabel },
+                        ]}
+                      >
+                        {formatReminderTime(preset)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={[styles.keyboardHint, { color: colors.tertiaryLabel }]}>
+                그날 이미 완료했으면 울리지 않아요.
+              </Text>
+            </>
+          ) : reminderNote ? (
+            <Text style={[styles.keyboardHint, { color: colors.danger }]}>{reminderNote}</Text>
+          ) : null}
+
+          {/* 수치 기록 단위 */}
+          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
+            수치 기록 (선택)
+          </Text>
+          <View style={styles.goalRow}>
+            {UNIT_PRESETS.map((preset) => {
+              const selected = preset === unit;
+              return (
+                <Pressable
+                  key={preset}
+                  onPress={() => setUnit(selected ? '' : preset)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`단위 ${preset}`}
+                  style={[
+                    styles.goalChip,
+                    { backgroundColor: selected ? colors.label : colors.fill },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.goalChipText,
+                      { color: selected ? colors.background : colors.secondaryLabel },
+                    ]}
+                  >
+                    {preset}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            <TextInput
+              value={UNIT_PRESETS.includes(unit) ? '' : unit}
+              onChangeText={(text) => setUnit(text.replace(/\s/g, '').slice(0, 6))}
+              placeholder="직접"
+              placeholderTextColor={colors.tertiaryLabel}
+              maxLength={6}
+              accessibilityLabel="단위 직접 입력"
+              style={[
+                styles.goalChip,
+                styles.unitInput,
+                {
+                  backgroundColor: unit && !UNIT_PRESETS.includes(unit) ? colors.tintSoft : colors.fill,
+                  color: colors.label,
+                },
+              ]}
+            />
+          </View>
+          <Text style={[styles.keyboardHint, { color: colors.tertiaryLabel }]}>
+            {unit
+              ? `루틴을 길게 눌러 그날 몇 ${unit} 했는지 남길 수 있어요.`
+              : '단위를 고르면 루틴을 길게 눌러 그날의 수치(몇 잔·몇 쪽)를 남길 수 있어요.'}
+          </Text>
+
           {/* 오늘 화면 미리보기 */}
           <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
             오늘 화면 미리보기
@@ -567,6 +738,44 @@ const styles = StyleSheet.create({
   goalRow: {
     flexDirection: 'row',
     gap: 5,
+  },
+  timeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+  },
+  timeStep: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeStepText: {
+    fontSize: 20,
+    fontWeight: '500',
+    lineHeight: 24,
+  },
+  timeValueArea: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  timeValue: {
+    fontSize: 24,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  timeHint: {
+    marginTop: 2,
+    fontSize: 11,
+  },
+  unitInput: {
+    textAlign: 'center',
+    fontSize: 12.5,
+    fontWeight: '700',
+    paddingVertical: 0,
   },
   goalChip: {
     flex: 1,

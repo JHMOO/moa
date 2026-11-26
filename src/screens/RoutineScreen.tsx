@@ -1,6 +1,7 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,10 +13,11 @@ import {
 } from 'react-native';
 
 import { routinePointColor } from '../constants/emojiPalette';
-import type { CompletionLog, Routine } from '../models/types';
+import type { CompletionLog, EntryLog, Routine } from '../models/types';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { WEEKDAY_LABELS, addDays, fromDateKey, toDateKey, weekdayIndex } from '../utils/date';
-import { getDayProgress, isCompleted } from '../utils/week';
+import { completionKey, getDayProgress, isCompleted } from '../utils/week';
+import { formatStreak, getRoutineStreak } from '../utils/streak';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { RoutineRow } from '../components/RoutineRow';
 import type { RoutineDraft } from '../hooks/useRoutineStore';
@@ -25,6 +27,7 @@ import { usePagerSwipe } from '../hooks/usePageSwipe';
 interface RoutineScreenProps {
   routines: Routine[];
   completions: CompletionLog;
+  entries: EntryLog;
   /** 지금 보고 있는 날짜 (`YYYY-MM-DD`) — 오늘이 아닌 과거일 수 있다 */
   dateKey: string;
   /** 오늘 (`YYYY-MM-DD`) */
@@ -33,6 +36,8 @@ interface RoutineScreenProps {
   bottomPadding: number;
   onToggle: (routineId: string, dateKey: string) => void;
   onEdit: (routine: Routine) => void;
+  /** 길게 눌렀을 때 — 그날의 메모·수치 기록 시트 */
+  onOpenRecord: (routine: Routine, dateKey: string) => void;
   /** 순서 편집을 마쳤을 때 — 새 순서대로 저장하고 위젯까지 동기화한다 */
   onReorder: (orderedIds: string[]) => void;
   /** 좌상단 날짜를 눌렀을 때 — 달력 모달을 연다 */
@@ -69,11 +74,13 @@ const SUGGESTED_ROUTINES: RoutineDraft[] = [
 export function RoutineScreen({
   routines,
   completions,
+  entries,
   dateKey,
   todayDateKey,
   bottomPadding,
   onToggle,
   onEdit,
+  onOpenRecord,
   onReorder,
   onOpenDatePicker,
   onJumpToToday,
@@ -88,6 +95,59 @@ export function RoutineScreen({
     () => getDayProgress(routines, completions, dateKey),
     [routines, completions, dateKey],
   );
+
+  /** 줄마다 연속 기록 (보고 있는 날짜 기준) */
+  const streaks = useMemo(() => {
+    const map = new Map<string, string | null>();
+    for (const routine of routines) {
+      map.set(routine.id, formatStreak(getRoutineStreak(routine, completions, date)));
+    }
+    return map;
+  }, [routines, completions, date]);
+
+  /** 그날 남긴 수치·메모를 이름 아래 한 줄로 */
+  const subtitleOf = (routine: Routine): string | null => {
+    const entry = entries[completionKey(dateKey, routine.id)];
+    if (!entry) return null;
+    const parts: string[] = [];
+    if (entry.value !== undefined) parts.push(`${entry.value}${routine.unit ?? ''}`);
+    if (entry.memo) parts.push(entry.memo.replace(/\s+/g, ' '));
+    return parts.join(' · ') || null;
+  };
+
+  // ── 모션: 오늘 진행 막대가 차오르고, 모두 끝낸 순간 한 번 반짝인다
+  const progressAnim = useRef(new Animated.Value(dayProgress.ratio)).current;
+  const doneGlow = useRef(new Animated.Value(0)).current;
+  const counterPop = useRef(new Animated.Value(1)).current;
+  const lastProgressRef = useRef({ dateKey, allDone: dayProgress.allDone });
+  useEffect(() => {
+    Animated.timing(progressAnim, {
+      toValue: dayProgress.ratio,
+      duration: 420,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+    const last = lastProgressRef.current;
+    lastProgressRef.current = { dateKey, allDone: dayProgress.allDone };
+    // 같은 날에서 방금 '모두 완료'가 됐을 때만 (날짜를 넘겨서 완료된 날을 볼 때는 조용히)
+    if (dayProgress.allDone && !last.allDone && last.dateKey === dateKey) {
+      doneGlow.setValue(0);
+      Animated.sequence([
+        Animated.timing(doneGlow, { toValue: 1, duration: 180, useNativeDriver: false }),
+        Animated.timing(doneGlow, { toValue: 0, duration: 520, useNativeDriver: false }),
+      ]).start();
+      counterPop.setValue(1);
+      Animated.sequence([
+        Animated.timing(counterPop, { toValue: 1.18, duration: 140, useNativeDriver: true }),
+        Animated.spring(counterPop, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 16,
+          bounciness: 10,
+        }),
+      ]).start();
+    }
+  }, [dayProgress.ratio, dayProgress.allDone, dateKey, progressAnim, doneGlow, counterPop]);
 
   /** 순서 편집 모드인지 */
   const [isEditing, setEditing] = useState(false);
@@ -322,15 +382,46 @@ export function RoutineScreen({
               </Pressable>
             </View>
 
-            <Text style={[styles.counter, { color: colors.tertiaryLabel }]}>
+            <Animated.Text
+              style={[
+                styles.counter,
+                { color: colors.tertiaryLabel, transform: [{ scale: counterPop }] },
+              ]}
+            >
               <Text style={{ color: colors.label, fontWeight: '700' }}>
                 {dayProgress.completed}
               </Text>
               {' / '}
               {dayProgress.total}
-            </Text>
+            </Animated.Text>
           </View>
         </View>
+        {routines.length > 0 ? (
+          <View style={[styles.progressTrack, { backgroundColor: colors.track }]}>
+            <Animated.View
+              style={[
+                styles.progressFill,
+                {
+                  backgroundColor: colors.tint,
+                  width: progressAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: ['0%', '100%'],
+                  }),
+                },
+              ]}
+            />
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.progressGlow,
+                {
+                  backgroundColor: '#FFFFFF',
+                  opacity: doneGlow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }),
+                },
+              ]}
+            />
+          </View>
+        ) : null}
       </View>
       <View style={styles.pager}>
         <Animated.View
@@ -416,7 +507,9 @@ export function RoutineScreen({
                       color={routinePointColor(routine)}
                       isFirst={index === 0}
                       onToggle={() => onToggle(routine.id, dateKey)}
-                      onEdit={() => onEdit(routine)}
+                      onEdit={() => onOpenRecord(routine, dateKey)}
+                      subtitle={subtitleOf(routine)}
+                      streak={streaks.get(routine.id)}
                     />
                   ))}
                 </View>
@@ -427,7 +520,7 @@ export function RoutineScreen({
                   {isEditing
                     ? '왼쪽 동그라미로 골라 삭제하고, 오른쪽 ≡ 를 끌어 순서를 바꾼 뒤 완료를 누르면 위젯에도 반영돼요'
                     : isToday
-                      ? '길게 누르면 수정할 수 있어요 · 좌우로 밀면 날짜가 바뀌어요'
+                      ? '길게 누르면 메모·수치를 남기거나 수정해요 · 좌우로 밀면 날짜가 바뀌어요'
                       : '과거 기록을 보고 있어요 · 체크를 누르면 그 날 기록이 바뀌어요'}
                 </Text>
               ) : null}
@@ -490,9 +583,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 10,
   },
+  progressTrack: {
+    height: 3,
+    borderRadius: 1.5,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  progressFill: {
+    height: 3,
+    borderRadius: 1.5,
+  },
+  progressGlow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   header: {
     paddingTop: 8,
-    paddingBottom: 18,
+    paddingBottom: 14,
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',

@@ -23,6 +23,10 @@ export interface Routine {
   createdAt: number;
   /** 목록 정렬 순서 (작을수록 위) */
   sortOrder: number;
+  /** 매일 알림 시각 `HH:MM` (없으면 알림 없음). 그날 이미 완료했으면 울리지 않는다. */
+  reminderTime?: string;
+  /** 수치 기록 단위 (예: `잔`, `쪽`, `분`). 있으면 기록 시트에서 숫자를 남길 수 있다. */
+  unit?: string;
 }
 
 /**
@@ -41,12 +45,22 @@ export type CompletionKey = string;
  */
 export type CompletionLog = Record<CompletionKey, number>;
 
+/** 그날 그 루틴에 남긴 메모·수치 (키는 완료 로그와 같은 `${날짜}#${id}`) */
+export interface RoutineEntry {
+  value?: number;
+  memo?: string;
+}
+
+export type EntryLog = Record<CompletionKey, RoutineEntry>;
+
 /** AsyncStorage에 저장하는 최상위 상태 */
 export interface PersistedState {
   /** 저장 스키마 버전. 구조를 바꿀 때 마이그레이션 지점으로 쓴다. */
   version: number;
   routines: Routine[];
   completions: CompletionLog;
+  /** 메모·수치 기록 (없을 수 있다 — 예전 저장본·백업 호환) */
+  entries?: EntryLog;
   /** 마지막으로 저장한 시각 (epoch ms) */
   updatedAt: number;
 }

@@ -1,5 +1,5 @@
 Pod::Spec.new do |s|
-  s.name           = 'MoaWidget'
+  s.name           = 'MoaWidgetBridge'
   s.version        = '1.0.0'
   s.summary        = 'Bridge between 모아 and its iOS home screen widget'
   s.description    = 'Writes the widget snapshot to the App Group and drains checks made on the widget.'

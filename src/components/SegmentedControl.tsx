@@ -23,6 +23,8 @@ interface SegmentedControlProps<T extends string> {
   segments: ReadonlyArray<Segment<T>>;
   value: T;
   onChange: (key: T) => void;
+  /** 작은 서브 바 (달성률 탭의 주간·월간·연간) */
+  compact?: boolean;
 }
 
 const PADDING = 3;
@@ -46,6 +48,7 @@ export function SegmentedControl<T extends string>({
   segments,
   value,
   onChange,
+  compact = false,
 }: SegmentedControlProps<T>) {
   const { colors, isDark } = useTheme();
   const [boxes, setBoxes] = useState<ItemBox[]>([]);
@@ -95,7 +98,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <View style={[styles.track, { backgroundColor: colors.fill }]}>
-      <View style={styles.row}>
+      <View style={[styles.row, compact && styles.rowCompact]}>
         {thumbWidth > 0 ? (
           <Animated.View
             pointerEvents="none"
@@ -132,6 +135,7 @@ export function SegmentedControl<T extends string>({
                 numberOfLines={1}
                 style={[
                   styles.label,
+                  compact && styles.labelCompact,
                   {
                     color: active ? colors.label : colors.secondaryLabel,
                     fontWeight: active ? '700' : '600',
@@ -159,6 +163,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     height: 36,
+  },
+  rowCompact: {
+    height: 28,
+  },
+  labelCompact: {
+    fontSize: 12,
+    lineHeight: 15,
   },
   thumb: {
     position: 'absolute',

@@ -99,8 +99,9 @@ export function createRoutineId(): string {
 }
 
 /** 샘플 루틴으로 초기 루틴 목록 만들기 */
-export function createSeedRoutines(now: Date = new Date()): Routine[] {
-  return createTestRoutines(now);
+export function createSeedRoutines(_now: Date = new Date()): Routine[] {
+  // 처음 설치하면 빈 목록으로 시작한다. 테스트 루틴은 설정 탭의 버튼으로 만든다.
+  return [];
 }
 
 /**

@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Pressable,
   ScrollView,
@@ -9,22 +10,16 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
-} from "react-native";
+} from 'react-native';
 
-import { routinePointColor } from "../constants/emojiPalette";
-import type { CompletionLog, Routine } from "../models/types";
-import { SCREEN_PADDING, useTheme } from "../theme";
-import {
-  WEEKDAY_LABELS,
-  addDays,
-  fromDateKey,
-  toDateKey,
-  weekdayIndex,
-} from "../utils/date";
-import { getDayProgress, isCompleted } from "../utils/week";
-import { RoutineRow } from "../components/RoutineRow";
-import { SortableRoutineList } from "../components/SortableRoutineList";
-import { usePagerSwipe } from "../hooks/usePageSwipe";
+import { routinePointColor } from '../constants/emojiPalette';
+import type { CompletionLog, Routine } from '../models/types';
+import { SCREEN_PADDING, useTheme } from '../theme';
+import { WEEKDAY_LABELS, addDays, fromDateKey, toDateKey, weekdayIndex } from '../utils/date';
+import { getDayProgress, isCompleted } from '../utils/week';
+import { RoutineRow } from '../components/RoutineRow';
+import { SortableRoutineList } from '../components/SortableRoutineList';
+import { usePagerSwipe } from '../hooks/usePageSwipe';
 
 interface RoutineScreenProps {
   routines: Routine[];
@@ -45,6 +40,8 @@ interface RoutineScreenProps {
   onJumpToToday: () => void;
   /** 스와이프로 하루 이동 (-1 = 전날, +1 = 다음날) */
   onShiftDate: (days: number) => void;
+  /** 편집 모드에서 고른 루틴들을 한 번에 지운다 */
+  onDeleteRoutines: (routineIds: string[]) => void;
 }
 
 /**
@@ -70,6 +67,7 @@ export function RoutineScreen({
   onOpenDatePicker,
   onJumpToToday,
   onShiftDate,
+  onDeleteRoutines,
 }: RoutineScreenProps) {
   const { colors } = useTheme();
   const date = useMemo(() => fromDateKey(dateKey), [dateKey]);
@@ -95,8 +93,7 @@ export function RoutineScreen({
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
   };
-  const syncPreviewOffset = () =>
-    setPreviewOffset(Math.max(0, scrollOffsetRef.current));
+  const syncPreviewOffset = () => setPreviewOffset(Math.max(0, scrollOffsetRef.current));
 
   /** 드래그 중 가장자리 자동 스크롤 */
   const scrollBy = useCallback((dy: number) => {
@@ -105,8 +102,12 @@ export function RoutineScreen({
     scrollOffsetRef.current = next;
   }, []);
 
+  /** 편집 모드에서 삭제하려고 고른 루틴 id */
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+
   const startEditing = () => {
     setDraftOrder(routines.map((routine) => routine.id));
+    setSelectedIds(new Set());
     setEditing(true);
   };
 
@@ -114,11 +115,43 @@ export function RoutineScreen({
     if (draftOrder) onReorder(draftOrder);
     setEditing(false);
     setDraftOrder(null);
+    setSelectedIds(new Set());
   };
 
   const cancelEditing = () => {
     setEditing(false);
     setDraftOrder(null);
+    setSelectedIds(new Set());
+  };
+
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  /** 고른 루틴 일괄 삭제 — 기록도 함께 지워지므로 한 번 확인한다 */
+  const deleteSelected = () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    Alert.alert(`루틴 ${ids.length}개를 삭제할까요?`, '지금까지의 체크 기록도 함께 지워져요.', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: () => {
+          onDeleteRoutines(ids);
+          const removed = new Set(ids);
+          setDraftOrder((current) =>
+            current ? current.filter((id) => !removed.has(id)) : current,
+          );
+          setSelectedIds(new Set());
+        },
+      },
+    ]);
   };
 
   /** 화면에 그릴 순서 — 편집 중이면 임시 순서, 아니면 저장된 순서 */
@@ -168,10 +201,7 @@ export function RoutineScreen({
   /** 양옆에 미리 그려 두는 이전·다음 날짜 화면 (터치는 받지 않는다) */
   const renderPreview = (previewKey: string) => {
     return (
-      <View
-        pointerEvents="none"
-        style={[styles.previewPage, { width: pageWidth }]}
-      >
+      <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
         <View style={[styles.content, { marginTop: -previewOffset }]}>
           <View style={styles.list}>
             {routines.map((routine, index) => (
@@ -207,22 +237,15 @@ export function RoutineScreen({
                 accessibilityLabel="날짜 선택"
                 accessibilityHint="달력에서 과거 날짜를 고를 수 있습니다."
                 hitSlop={8}
-                style={({ pressed }) => [
-                  styles.dateButton,
-                  { opacity: pressed ? 0.5 : 1 },
-                ]}
+                style={({ pressed }) => [styles.dateButton, { opacity: pressed ? 0.5 : 1 }]}
               >
                 <Text style={[styles.date, { color: colors.label }]}>
-                  {date.getMonth() + 1}.{date.getDate()}{" "}
-                  <Text
-                    style={[styles.weekday, { color: colors.secondaryLabel }]}
-                  >
+                  {date.getMonth() + 1}.{date.getDate()}{' '}
+                  <Text style={[styles.weekday, { color: colors.secondaryLabel }]}>
                     {WEEKDAY_LABELS[weekdayIndex(date)]}
                   </Text>
                 </Text>
-                <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>
-                  ▾
-                </Text>
+                <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
               </Pressable>
 
               {isToday ? null : (
@@ -239,47 +262,65 @@ export function RoutineScreen({
                     },
                   ]}
                 >
-                  <Text style={[styles.todayBadgeText, { color: colors.tint }]}>
-                    오늘로
-                  </Text>
+                  <Text style={[styles.todayBadgeText, { color: colors.tint }]}>오늘로</Text>
                 </Pressable>
               )}
             </View>
           </View>
 
           <View style={styles.headerRight}>
-            <Pressable
-              onPress={isEditing ? finishEditing : startEditing}
-              accessibilityRole="button"
-              accessibilityLabel={isEditing ? "순서 편집 완료" : "순서 편집"}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.editButton,
-                {
-                  backgroundColor: isEditing ? colors.label : colors.fill,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.editButtonText,
+            <View style={styles.headerButtons}>
+              {isEditing ? (
+                <Pressable
+                  onPress={deleteSelected}
+                  disabled={selectedIds.size === 0}
+                  accessibilityRole="button"
+                  accessibilityLabel={`선택한 루틴 ${selectedIds.size}개 삭제`}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.editButton,
+                    {
+                      backgroundColor: colors.danger,
+                      opacity: selectedIds.size === 0 ? 0.35 : pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.editButtonText, { color: '#FFFFFF' }]}>
+                    {selectedIds.size > 0 ? `삭제 ${selectedIds.size}` : '삭제'}
+                  </Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={isEditing ? finishEditing : startEditing}
+                accessibilityRole="button"
+                accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.editButton,
                   {
-                    color: isEditing
-                      ? colors.background
-                      : colors.secondaryLabel,
+                    backgroundColor: isEditing ? colors.label : colors.fill,
+                    opacity: pressed ? 0.7 : 1,
                   },
                 ]}
               >
-                {isEditing ? "완료" : "편집"}
-              </Text>
-            </Pressable>
+                <Text
+                  style={[
+                    styles.editButtonText,
+                    {
+                      color: isEditing ? colors.background : colors.secondaryLabel,
+                    },
+                  ]}
+                >
+                  {isEditing ? '완료' : '편집'}
+                </Text>
+              </Pressable>
+            </View>
 
             <Text style={[styles.counter, { color: colors.tertiaryLabel }]}>
-              <Text style={{ color: colors.label, fontWeight: "700" }}>
+              <Text style={{ color: colors.label, fontWeight: '700' }}>
                 {dayProgress.completed}
               </Text>
-              {" / "}
+              {' / '}
               {dayProgress.total}
             </Text>
           </View>
@@ -305,10 +346,7 @@ export function RoutineScreen({
               onScroll={handleScroll}
               scrollEventThrottle={16}
               scrollEnabled={!isDragging}
-              contentContainerStyle={[
-                styles.content,
-                { paddingBottom: bottomPadding },
-              ]}
+              contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
               showsVerticalScrollIndicator={false}
             >
               {routines.length === 0 ? (
@@ -316,9 +354,7 @@ export function RoutineScreen({
                   <Text style={[styles.emptyTitle, { color: colors.label }]}>
                     아직 루틴이 없어요
                   </Text>
-                  <Text
-                    style={[styles.emptyBody, { color: colors.secondaryLabel }]}
-                  >
+                  <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
                     오른쪽 아래 + 버튼으로 매일 지키고 싶은 일을 추가해 보세요.
                   </Text>
                 </View>
@@ -329,6 +365,8 @@ export function RoutineScreen({
                   onDragActiveChange={setDragging}
                   getScrollOffset={() => scrollOffsetRef.current}
                   onScrollBy={scrollBy}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelect}
                 />
               ) : (
                 <View style={styles.list}>
@@ -349,10 +387,10 @@ export function RoutineScreen({
               {routines.length > 0 ? (
                 <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
                   {isEditing
-                    ? "오른쪽 ≡ 를 잡고 위아래로 끌어 순서를 바꾸고, 완료를 누르면 위젯에도 그대로 반영돼요"
+                    ? '왼쪽 동그라미로 골라 삭제하고, 오른쪽 ≡ 를 끌어 순서를 바꾼 뒤 완료를 누르면 위젯에도 반영돼요'
                     : isToday
-                      ? "길게 누르면 수정할 수 있어요 · 좌우로 밀면 날짜가 바뀌어요"
-                      : "과거 기록을 보고 있어요 · 체크를 누르면 그 날 기록이 바뀌어요"}
+                      ? '길게 누르면 수정할 수 있어요 · 좌우로 밀면 날짜가 바뀌어요'
+                      : '과거 기록을 보고 있어요 · 체크를 누르면 그 날 기록이 바뀌어요'}
                 </Text>
               ) : null}
 
@@ -361,28 +399,16 @@ export function RoutineScreen({
                   onPress={cancelEditing}
                   accessibilityRole="button"
                   accessibilityLabel="편집 취소"
-                  style={({ pressed }) => [
-                    styles.cancelButton,
-                    { opacity: pressed ? 0.55 : 1 },
-                  ]}
+                  style={({ pressed }) => [styles.cancelButton, { opacity: pressed ? 0.55 : 1 }]}
                 >
-                  <Text
-                    style={[
-                      styles.cancelText,
-                      { color: colors.secondaryLabel },
-                    ]}
-                  >
+                  <Text style={[styles.cancelText, { color: colors.secondaryLabel }]}>
                     되돌리기
                   </Text>
                 </Pressable>
               ) : null}
             </ScrollView>
           </View>
-          {nextDateKey ? (
-            renderPreview(nextDateKey)
-          ) : (
-            <View style={{ width: pageWidth }} />
-          )}
+          {nextDateKey ? renderPreview(nextDateKey) : <View style={{ width: pageWidth }} />}
         </Animated.View>
       </View>
     </View>
@@ -399,16 +425,16 @@ const styles = StyleSheet.create({
   },
   pager: {
     flex: 1,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   strip: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     bottom: 0,
-    flexDirection: "row",
+    flexDirection: 'row',
   },
   previewPage: {
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   content: {
     paddingHorizontal: SCREEN_PADDING,
@@ -420,9 +446,9 @@ const styles = StyleSheet.create({
   header: {
     paddingTop: 8,
     paddingBottom: 18,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     gap: 12,
   },
   headerLeft: {
@@ -430,104 +456,109 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   headerRight: {
-    alignItems: "flex-end",
+    alignItems: 'flex-end',
     gap: 8,
     paddingTop: 2,
   },
   year: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: '600',
     letterSpacing: 0.2,
   },
   dateRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   dateButton: {
-    flexDirection: "row",
-    alignItems: "baseline",
+    flexDirection: 'row',
+    alignItems: 'baseline',
     gap: 4,
   },
   date: {
     fontSize: 32,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: -1.2,
-    fontVariant: ["tabular-nums"],
+    fontVariant: ['tabular-nums'],
   },
   weekday: {
     fontSize: 20,
-    fontWeight: "600",
+    fontWeight: '600',
     letterSpacing: -0.4,
   },
   chevron: {
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: '700',
     marginLeft: 2,
   },
   todayBadge: {
     paddingHorizontal: 9,
     height: 24,
     borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 6,
   },
   todayBadgeText: {
     fontSize: 11.5,
-    fontWeight: "700",
+    fontWeight: '700',
     letterSpacing: -0.2,
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   editButton: {
     paddingHorizontal: 12,
     height: 30,
     borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   editButtonText: {
     fontSize: 12.5,
-    fontWeight: "700",
+    fontWeight: '700',
     letterSpacing: -0.2,
   },
   counter: {
     fontSize: 15,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   list: {
     marginTop: 2,
   },
   empty: {
     paddingVertical: 48,
-    alignItems: "center",
+    alignItems: 'center',
     gap: 8,
   },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: "700",
+    fontWeight: '700',
     letterSpacing: -0.3,
   },
   emptyBody: {
     fontSize: 13.5,
-    fontWeight: "500",
-    textAlign: "center",
+    fontWeight: '500',
+    textAlign: 'center',
     lineHeight: 20,
   },
   hint: {
     fontSize: 11.5,
-    fontWeight: "500",
-    textAlign: "center",
+    fontWeight: '500',
+    textAlign: 'center',
     marginTop: 22,
     lineHeight: 16,
   },
   cancelButton: {
-    alignSelf: "center",
+    alignSelf: 'center',
     paddingVertical: 14,
     paddingHorizontal: 18,
   },
   cancelText: {
     fontSize: 12.5,
-    fontWeight: "600",
+    fontWeight: '600',
   },
 });

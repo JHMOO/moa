@@ -440,7 +440,6 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
               ]}
             >
               {payload.completedTotal}/{payload.denominatorTotal}
-              {payload.unit}
             </Text>
           ) : null}
           <Text style={[styles.percentText, { color: colors.label, fontSize: metrics.percent }]}>

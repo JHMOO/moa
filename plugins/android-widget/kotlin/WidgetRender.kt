@@ -215,9 +215,17 @@ internal object WidgetRender {
      * (ARGB_8888 기준 약 1.6MB)을 넘지 않게 줄여서 그린다. 상한에 걸리면 가로·세로를
      * 같은 비율로 줄이므로 ImageView(fitXY)가 다시 늘려도 비례는 그대로다.
      */
-    private const val MAX_BITMAP_PIXELS = 400_000.0
-    private const val MAX_BITMAP_SIDE_PX = 1000f
-    private const val MAX_BITMAP_DENSITY = 2.0f
+    /**
+     * 기본은 기기 밀도 그대로 그린다 (예전 2.0x · 40만 px 상한 때문에 2.6~3x 화면에서
+     * Bitmap 이 늘어나 오늘 위젯보다 흐릿하고 글자가 두꺼워 보였다).
+     * 런처가 큰 Bitmap 을 거부하면 renderStatsWidget 이 LITE 상한으로 한 번 더 그린다.
+     */
+    private const val MAX_BITMAP_PIXELS = 2_400_000.0
+    private const val MAX_BITMAP_SIDE_PX = 2200f
+    private const val MAX_BITMAP_DENSITY = 4.0f
+    private const val LITE_BITMAP_PIXELS = 400_000.0
+    private const val LITE_BITMAP_SIDE_PX = 1000f
+    private const val LITE_BITMAP_DENSITY = 2.0f
 
     private const val TAG = "RoutineWidget"
 
@@ -281,7 +289,13 @@ internal object WidgetRender {
         try {
             manager.updateAppWidget(appWidgetId, views)
         } catch (error: Throwable) {
-            Log.w(TAG, "달성률 위젯 갱신을 런처가 받지 못했습니다", error)
+            Log.w(TAG, "달성률 위젯 갱신을 런처가 받지 못했습니다 — 작은 Bitmap 으로 다시 시도합니다", error)
+            try {
+                manager.updateAppWidget(appWidgetId, buildStats(context, manager, appWidgetId, lite = true))
+                return
+            } catch (liteError: Throwable) {
+                Log.w(TAG, "작은 Bitmap 도 거부되어 폴백 화면으로 갱신합니다", liteError)
+            }
             try {
                 manager.updateAppWidget(
                     appWidgetId,
@@ -683,6 +697,7 @@ internal object WidgetRender {
         context: Context,
         manager: AppWidgetManager,
         appWidgetId: Int,
+        lite: Boolean = false,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.routine_widget_stats)
         val snapshot = WidgetStore.readSnapshot(context)
@@ -696,7 +711,7 @@ internal object WidgetRender {
             "setBackgroundResource",
             if (palette.isDark) R.drawable.routine_widget_bg_dark else R.drawable.routine_widget_bg,
         )
-        views.setImageViewBitmap(R.id.rw_stats_image, drawStatsCard(context, box, payload, palette))
+        views.setImageViewBitmap(R.id.rw_stats_image, drawStatsCard(context, box, payload, palette, lite))
         views.setViewVisibility(R.id.rw_stats_image, View.VISIBLE)
         // 폴백 문구는 Bitmap 위에 겹쳐 그려지므로 성공했을 때는 반드시 숨긴다.
         views.setViewVisibility(R.id.rw_stats_text, View.GONE)
@@ -721,21 +736,25 @@ internal object WidgetRender {
         box: WidgetBox,
         payload: JSONObject?,
         palette: WidgetPalette,
+        lite: Boolean = false,
     ): Bitmap {
+        val maxDensity = if (lite) LITE_BITMAP_DENSITY else MAX_BITMAP_DENSITY
+        val maxSide = if (lite) LITE_BITMAP_SIDE_PX else MAX_BITMAP_SIDE_PX
+        val maxPixels = if (lite) LITE_BITMAP_PIXELS else MAX_BITMAP_PIXELS
         // 밀도 상한 → 긴 변 상한 → 전체 픽셀 상한 순서로 줄인다 (비율은 유지).
-        var density = min(box.density.coerceAtLeast(0.5f), MAX_BITMAP_DENSITY)
+        var density = min(box.density.coerceAtLeast(0.5f), maxDensity)
         var widthPx = box.widthDp * density
         var heightPx = box.heightDp * density
         val longestSide = max(widthPx, heightPx)
-        if (longestSide > MAX_BITMAP_SIDE_PX) {
-            val shrink = MAX_BITMAP_SIDE_PX / longestSide
+        if (longestSide > maxSide) {
+            val shrink = maxSide / longestSide
             density *= shrink
             widthPx *= shrink
             heightPx *= shrink
         }
         val pixels = widthPx * heightPx
-        if (pixels > MAX_BITMAP_PIXELS) {
-            val shrink = sqrt(MAX_BITMAP_PIXELS / pixels).toFloat()
+        if (pixels > maxPixels) {
+            val shrink = sqrt(maxPixels / pixels).toFloat()
             density *= shrink
             widthPx *= shrink
             heightPx *= shrink
@@ -783,7 +802,8 @@ internal object WidgetRender {
         val unit = payload.optString("unit", "회")
         val period = payload.optString("period", "week")
         val percentText = "${(ratio * 100).roundToInt()}%"
-        val totalText = "$completed/$denominator$unit"
+        // 헤더 합계는 일자가 아니라 체크 개수라 단위(일)를 붙이지 않는다.
+        val totalText = "$completed/$denominator"
 
         val titlePaint = textPaint(metrics.todayTitle, palette.label, true)
         val subtitlePaint = textPaint(metrics.todaySubtitle, palette.secondary, false)

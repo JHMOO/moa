@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -14,17 +7,17 @@ import {
   Text,
   View,
   useWindowDimensions,
-} from "react-native";
+} from 'react-native';
 
-import { SegmentedControl } from "../components/SegmentedControl";
-import { StatMonthTile } from "../components/StatMonthTile";
-import { YearRoutineRow } from "../components/StatRoutineRow";
-import { usePagerSwipe } from "../hooks/usePageSwipe";
-import type { CompletionLog, Routine } from "../models/types";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SegmentedControl } from '../components/SegmentedControl';
+import { StatMonthTile } from '../components/StatMonthTile';
+import { YearRoutineRow } from '../components/StatRoutineRow';
+import { usePagerSwipe } from '../hooks/usePageSwipe';
+import type { CompletionLog, Routine } from '../models/types';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SCREEN_PADDING, fabBottom, useTheme } from "../theme";
-import { addDays, fromDateKey, startOfWeek, toDateKey } from "../utils/date";
+import { SCREEN_PADDING, fabBottom, useTheme } from '../theme';
+import { addDays, fromDateKey, startOfWeek, toDateKey } from '../utils/date';
 import {
   STATS_PERIODS,
   getMonthGrid,
@@ -32,8 +25,8 @@ import {
   isRoutineDone,
   type PeriodStat,
   type StatsPeriod,
-} from "../utils/periods";
-import { getWeekDays, type WeekDay } from "../utils/week";
+} from '../utils/periods';
+import { getWeekDays, type WeekDay } from '../utils/week';
 
 interface StatsScreenProps {
   routines: Routine[];
@@ -49,28 +42,16 @@ const WEEK_TITLE_WIDTH = 108;
 /** 월간 2열 타일 사이 간격 */
 const TILE_GAP = 10;
 
-const WEEK_ORDINALS = [
-  "첫째",
-  "둘째",
-  "셋째",
-  "넷째",
-  "다섯째",
-  "여섯째",
-] as const;
+const WEEK_ORDINALS = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째'] as const;
 
 /** 지금 보고 있는 기간이 '현재'(이번 주·이번 달·올해)인지 */
-function isCurrentPeriod(
-  period: StatsPeriod,
-  reference: Date,
-  today: Date,
-): boolean {
-  if (period === "week") {
+function isCurrentPeriod(period: StatsPeriod, reference: Date, today: Date): boolean {
+  if (period === 'week') {
     return toDateKey(startOfWeek(reference)) === toDateKey(startOfWeek(today));
   }
-  if (period === "month") {
+  if (period === 'month') {
     return (
-      reference.getFullYear() === today.getFullYear() &&
-      reference.getMonth() === today.getMonth()
+      reference.getFullYear() === today.getFullYear() && reference.getMonth() === today.getMonth()
     );
   }
   return reference.getFullYear() === today.getFullYear();
@@ -94,7 +75,7 @@ export function StatsScreen({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const [period, setPeriod] = useState<StatsPeriod>("week");
+  const [period, setPeriod] = useState<StatsPeriod>('week');
 
   const today = useMemo(() => fromDateKey(todayDateKey), [todayDateKey]);
   /** 지금 보고 있는 주·달·해를 가리키는 기준 날짜 */
@@ -102,9 +83,7 @@ export function StatsScreen({
 
   // 자정이 지나 '오늘'이 바뀌면, 현재 기간을 보고 있던 화면도 새 기간으로 따라간다.
   useEffect(() => {
-    setAnchor((current) =>
-      isCurrentPeriod(period, current, today) ? today : current,
-    );
+    setAnchor((current) => (isCurrentPeriod(period, current, today) ? today : current));
   }, [today, period]);
 
   const isCurrent = isCurrentPeriod(period, anchor, today);
@@ -115,8 +94,7 @@ export function StatsScreen({
   const shiftPeriod = useCallback(
     (direction: -1 | 1) => {
       setAnchor((current) => {
-        if (direction > 0 && isCurrentPeriod(period, current, today))
-          return current;
+        if (direction > 0 && isCurrentPeriod(period, current, today)) return current;
         return shiftAnchor(period, current, direction);
       });
     },
@@ -134,10 +112,7 @@ export function StatsScreen({
     settle();
   }, [anchorTime, period, settle]);
 
-  const prevAnchor = useMemo(
-    () => shiftAnchor(period, anchor, -1),
-    [period, anchor],
-  );
+  const prevAnchor = useMemo(() => shiftAnchor(period, anchor, -1), [period, anchor]);
   const nextAnchor = useMemo(
     () => (isCurrent ? null : shiftAnchor(period, anchor, 1)),
     [period, anchor, isCurrent],
@@ -146,8 +121,7 @@ export function StatsScreen({
   /** 양옆 미리보기를 지금 화면과 같은 스크롤 높이로 맞춘다 */
   const scrollOffsetRef = useRef(0);
   const [previewOffset, setPreviewOffset] = useState(0);
-  const syncPreviewOffset = () =>
-    setPreviewOffset(Math.max(0, scrollOffsetRef.current));
+  const syncPreviewOffset = () => setPreviewOffset(Math.max(0, scrollOffsetRef.current));
 
   const changePeriod = useCallback(
     (next: StatsPeriod) => {
@@ -158,20 +132,14 @@ export function StatsScreen({
     [today],
   );
 
-  const tileWidth = Math.floor(
-    (windowWidth - SCREEN_PADDING * 2 - TILE_GAP) / 2,
-  );
+  const tileWidth = Math.floor((windowWidth - SCREEN_PADDING * 2 - TILE_GAP) / 2);
 
   /** 한 기간 화면의 헤더(고정) 또는 본문(넘겨짐) */
-  const renderSection = (
-    reference: Date,
-    part: "header" | "body",
-    interactive: boolean,
-  ) => {
+  const renderSection = (reference: Date, part: 'header' | 'body', interactive: boolean) => {
     const current = isCurrentPeriod(period, reference, today);
     const stat = getPeriodStat(period, routines, completions, reference, today);
     const edit = interactive ? onEdit : noop;
-    if (period === "week") {
+    if (period === 'week') {
       return (
         <WeekSection
           part={part}
@@ -184,7 +152,7 @@ export function StatsScreen({
         />
       );
     }
-    if (period === "month") {
+    if (period === 'month') {
       return (
         <MonthSection
           part={part}
@@ -216,13 +184,10 @@ export function StatsScreen({
   const empty = routines.length === 0;
 
   const renderPreview = (reference: Date | null) => (
-    <View
-      pointerEvents="none"
-      style={[styles.previewPage, { width: pageWidth }]}
-    >
+    <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
       {reference && !empty ? (
         <View style={[styles.content, { marginTop: -previewOffset }]}>
-          {renderSection(reference, "body", false)}
+          {renderSection(reference, 'body', false)}
         </View>
       ) : null}
     </View>
@@ -233,9 +198,7 @@ export function StatsScreen({
       <View style={styles.root} {...panHandlers}>
         {/* 헤더(이번 주 · 2026년 11월 …)는 고정 — 넘기면 글자만 바뀐다 */}
         {empty ? null : (
-          <View style={styles.fixedHeader}>
-            {renderSection(anchor, "header", true)}
-          </View>
+          <View style={styles.fixedHeader}>{renderSection(anchor, 'header', true)}</View>
         )}
 
         <View style={styles.pager}>
@@ -258,10 +221,7 @@ export function StatsScreen({
                 onScrollEndDrag={syncPreviewOffset}
                 onMomentumScrollEnd={syncPreviewOffset}
                 scrollEventThrottle={16}
-                contentContainerStyle={[
-                  styles.content,
-                  { paddingBottom: bottomPadding },
-                ]}
+                contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
                 showsVerticalScrollIndicator={false}
               >
                 {empty ? (
@@ -269,18 +229,12 @@ export function StatsScreen({
                     <Text style={[styles.emptyTitle, { color: colors.label }]}>
                       기록할 루틴이 없어요
                     </Text>
-                    <Text
-                      style={[
-                        styles.emptyBody,
-                        { color: colors.secondaryLabel },
-                      ]}
-                    >
-                      '루틴' 화면에서 루틴을 추가하면 여기에서 기간별 달성률을
-                      볼 수 있어요.
+                    <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
+                      '루틴' 화면에서 루틴을 추가하면 여기에서 기간별 달성률을 볼 수 있어요.
                     </Text>
                   </View>
                 ) : (
-                  renderSection(anchor, "body", true)
+                  renderSection(anchor, 'body', true)
                 )}
               </ScrollView>
             </View>
@@ -294,13 +248,12 @@ export function StatsScreen({
         pointerEvents="box-none"
         style={[styles.segmentDock, { bottom: fabBottom(insets.bottom) }]}
       >
-        <View
-          style={[styles.segmentCard, { backgroundColor: colors.background }]}
-        >
+        <View style={[styles.segmentCard, { backgroundColor: colors.background }]}>
           <SegmentedControl
             segments={STATS_PERIODS}
             value={period}
             onChange={changePeriod}
+            compact
           />
         </View>
       </View>
@@ -309,14 +262,9 @@ export function StatsScreen({
 }
 
 /** 기준 날짜를 한 기간(주·달·해) 앞뒤로 옮긴다 */
-function shiftAnchor(
-  period: StatsPeriod,
-  current: Date,
-  direction: -1 | 1,
-): Date {
-  if (period === "week") return addDays(current, direction * 7);
-  if (period === "month")
-    return new Date(current.getFullYear(), current.getMonth() + direction, 1);
+function shiftAnchor(period: StatsPeriod, current: Date, direction: -1 | 1): Date {
+  if (period === 'week') return addDays(current, direction * 7);
+  if (period === 'month') return new Date(current.getFullYear(), current.getMonth() + direction, 1);
   return new Date(current.getFullYear() + direction, 0, 1);
 }
 
@@ -325,13 +273,7 @@ function noop() {
 }
 
 /** 과거를 보고 있을 때 헤더에 붙는 '이번 주로 / 이번 달로 / 올해로' */
-function BackToCurrentPill({
-  label,
-  onPress,
-}: {
-  label: string;
-  onPress: () => void;
-}) {
+function BackToCurrentPill({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -344,16 +286,14 @@ function BackToCurrentPill({
         { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
       ]}
     >
-      <Text style={[styles.currentPillText, { color: colors.tint }]}>
-        {label}
-      </Text>
+      <Text style={[styles.currentPillText, { color: colors.tint }]}>{label}</Text>
     </Pressable>
   );
 }
 
 /** 주간 — 요일 헤더 아래 루틴별 7칸 표 */
 function WeekSection({
-  part = "body",
+  part = 'body',
   stat,
   days,
   completions,
@@ -362,7 +302,7 @@ function WeekSection({
   onEdit,
 }: {
   /** 'header' = 고정 헤더만, 'body' = 넘겨지는 본문만 */
-  part?: "header" | "body";
+  part?: 'header' | 'body';
   stat: PeriodStat;
   days: WeekDay[];
   completions: CompletionLog;
@@ -375,24 +315,21 @@ function WeekSection({
   const last = days[days.length - 1];
   // 주의 가운데(목요일)가 속한 달을 기준으로 "11월 넷째주"를 만든다 — 달을 넘는 주도 자연스럽다.
   const middle = days[3];
-  const ordinal =
-    WEEK_ORDINALS[Math.min(5, Math.ceil(middle.dayOfMonth / 7) - 1)];
+  const ordinal = WEEK_ORDINALS[Math.min(5, Math.ceil(middle.dayOfMonth / 7) - 1)];
   const monthOfWeek = Number(middle.dateKey.slice(5, 7));
   const yearOfWeek = Number(middle.dateKey.slice(0, 4));
   const todayDay = days.find((day) => day.isToday);
 
-  if (part === "header") {
+  if (part === 'header') {
     return (
       <View style={styles.section}>
         <View style={styles.weekHeader}>
           <View style={styles.weekHeaderLeft}>
             <View style={styles.eyebrowRow}>
               <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>
-                {isCurrent ? "이번 주" : "지난 기록"}
+                {isCurrent ? '이번 주' : '지난 기록'}
               </Text>
-              {isCurrent ? null : (
-                <BackToCurrentPill label="이번 주로" onPress={onGoToCurrent} />
-              )}
+              {isCurrent ? null : <BackToCurrentPill label="이번 주로" onPress={onGoToCurrent} />}
             </View>
             <Text style={[styles.weekTitle, { color: colors.label }]}>
               {monthOfWeek}월 {ordinal}주
@@ -400,8 +337,7 @@ function WeekSection({
           </View>
           <View style={styles.weekHeaderRight}>
             <Text style={[styles.weekRange, { color: colors.secondaryLabel }]}>
-              {month(first)}.{first.dayOfMonth} — {month(last)}.
-              {last.dayOfMonth}
+              {month(first)}.{first.dayOfMonth} — {month(last)}.{last.dayOfMonth}
             </Text>
             <Text style={[styles.weekToday, { color: colors.tertiaryLabel }]}>
               {todayDay
@@ -431,7 +367,7 @@ function WeekSection({
                 styles.weekdayLabel,
                 {
                   color: day.isToday ? colors.label : colors.tertiaryLabel,
-                  fontWeight: day.isToday ? "700" : "500",
+                  fontWeight: day.isToday ? '700' : '500',
                 },
               ]}
             >
@@ -442,7 +378,7 @@ function WeekSection({
                 styles.dayNumber,
                 {
                   color: day.isToday ? colors.label : colors.tertiaryLabel,
-                  fontWeight: day.isToday ? "700" : "500",
+                  fontWeight: day.isToday ? '700' : '500',
                 },
               ]}
             >
@@ -468,26 +404,19 @@ function WeekSection({
             { opacity: pressed ? 0.6 : 1 },
           ]}
         >
-          <Text
-            numberOfLines={1}
-            style={[styles.weekRoutineTitle, { color: colors.label }]}
-          >
+          <Text numberOfLines={1} style={[styles.weekRoutineTitle, { color: colors.label }]}>
             {routineStat.routine.title}
           </Text>
           {days.map((day) => {
-            const done = isRoutineDone(
-              completions,
-              day.dateKey,
-              routineStat.routine.id,
-            );
+            const done = isRoutineDone(completions, day.dateKey, routineStat.routine.id);
             return (
               <View key={day.dateKey} style={styles.weekCell}>
                 <View
                   style={[
                     styles.weekCircle,
                     {
-                      borderColor: done ? "transparent" : colors.hairline,
-                      backgroundColor: done ? routineStat.color : "transparent",
+                      borderColor: done ? 'transparent' : colors.hairline,
+                      backgroundColor: done ? routineStat.color : 'transparent',
                       opacity: !done && day.isFuture ? 0.4 : 1,
                     },
                   ]}
@@ -505,7 +434,7 @@ function WeekSection({
 
 /** 월간 — 큰 % 요약 두 칸 + 2열 컴팩트 타일 */
 function MonthSection({
-  part = "body",
+  part = 'body',
   stat,
   anchor,
   monthGrid,
@@ -516,7 +445,7 @@ function MonthSection({
   onEdit,
 }: {
   /** 'header' = 고정 헤더만, 'body' = 넘겨지는 본문만 */
-  part?: "header" | "body";
+  part?: 'header' | 'body';
   stat: PeriodStat;
   anchor: Date;
   monthGrid: ReturnType<typeof getMonthGrid>;
@@ -530,18 +459,16 @@ function MonthSection({
   const percent = Math.round(stat.ratio * 100);
   const monthNumber = anchor.getMonth() + 1;
   const year = anchor.getFullYear();
-  const scopeLabel = isCurrent ? "이번 달" : `${monthNumber}월`;
+  const scopeLabel = isCurrent ? '이번 달' : `${monthNumber}월`;
 
-  if (part === "header") {
+  if (part === 'header') {
     return (
       <View style={styles.section}>
         <View style={styles.eyebrowRow}>
           <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>
-            {isCurrent ? "이번 달" : "지난 기록"}
+            {isCurrent ? '이번 달' : '지난 기록'}
           </Text>
-          {isCurrent ? null : (
-            <BackToCurrentPill label="이번 달로" onPress={onGoToCurrent} />
-          )}
+          {isCurrent ? null : <BackToCurrentPill label="이번 달로" onPress={onGoToCurrent} />}
         </View>
         <Text style={[styles.bigTitle, { color: colors.label }]}>
           {year}년 {monthNumber}월
@@ -554,32 +481,24 @@ function MonthSection({
     <View style={styles.section}>
       <View style={styles.summaryRow}>
         <View style={styles.summaryCell}>
-          <Text
-            style={[styles.summaryCaption, { color: colors.secondaryLabel }]}
-          >
+          <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
             {scopeLabel} 습관 달성률
           </Text>
           <Text style={[styles.summaryNumber, { color: colors.label }]}>
             {percent}
-            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>
-              %
-            </Text>
+            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>%</Text>
           </Text>
           <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
             총 {stat.totalDenominator}건 중 {stat.totalCompleted}건 완료
           </Text>
         </View>
         <View style={styles.summaryCell}>
-          <Text
-            style={[styles.summaryCaption, { color: colors.secondaryLabel }]}
-          >
+          <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
             {scopeLabel} 목표 달성
           </Text>
           <Text style={[styles.summaryNumber, { color: colors.label }]}>
             {stat.routinesAchieved}
-            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>
-              개
-            </Text>
+            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>개</Text>
           </Text>
           <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
             루틴 {stat.routines.length}개 중 {stat.routinesAchieved}개 달성
@@ -605,7 +524,7 @@ function MonthSection({
 
 /** 연간 — 루틴별 1월~12월 × 1~31일 도트 매트릭스 */
 function YearSection({
-  part = "body",
+  part = 'body',
   stat,
   reference,
   today,
@@ -615,7 +534,7 @@ function YearSection({
   onEdit,
 }: {
   /** 'header' = 고정 헤더만, 'body' = 넘겨지는 본문만 */
-  part?: "header" | "body";
+  part?: 'header' | 'body';
   stat: PeriodStat;
   reference: Date;
   today: Date;
@@ -628,21 +547,17 @@ function YearSection({
   const percent = Math.round(stat.ratio * 100);
   const year = reference.getFullYear();
 
-  if (part === "header") {
+  if (part === 'header') {
     return (
       <View style={styles.section}>
         <View style={styles.eyebrowRow}>
           <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>
-            {isCurrent ? "올해" : "지난 기록"}
+            {isCurrent ? '올해' : '지난 기록'}
           </Text>
-          {isCurrent ? null : (
-            <BackToCurrentPill label="올해로" onPress={onGoToCurrent} />
-          )}
+          {isCurrent ? null : <BackToCurrentPill label="올해로" onPress={onGoToCurrent} />}
         </View>
         <View style={styles.yearHead}>
-          <Text style={[styles.yearTitle, { color: colors.label }]}>
-            {year}
-          </Text>
+          <Text style={[styles.yearTitle, { color: colors.label }]}>{year}</Text>
         </View>
       </View>
     );
@@ -651,16 +566,12 @@ function YearSection({
   return (
     <View style={styles.section}>
       <View style={styles.yearSummary}>
-        <Text
-          style={[styles.yearSummaryText, { color: colors.secondaryLabel }]}
-        >
+        <Text style={[styles.yearSummaryText, { color: colors.secondaryLabel }]}>
           {isCurrent
             ? `올해 ${stat.totalCompleted}일 완료`
             : `${year}년 ${stat.totalCompleted}일 완료`}
         </Text>
-        <Text
-          style={[styles.yearSummaryText, { color: colors.secondaryLabel }]}
-        >
+        <Text style={[styles.yearSummaryText, { color: colors.secondaryLabel }]}>
           루틴 {stat.routines.length}개 · 평균 {percent}%
         </Text>
       </View>
@@ -692,13 +603,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   segmentDock: {
-    position: "absolute",
+    position: 'absolute',
     left: SCREEN_PADDING,
     right: SCREEN_PADDING,
   },
   segmentCard: {
     borderRadius: 999,
-    shadowColor: "#000000",
+    shadowColor: '#000000',
     shadowOpacity: 0.08,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
@@ -715,47 +626,47 @@ const styles = StyleSheet.create({
   },
   pager: {
     flex: 1,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   strip: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     bottom: 0,
-    flexDirection: "row",
+    flexDirection: 'row',
   },
   previewPage: {
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   section: {
     gap: 16,
   },
   eyebrowRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     minHeight: 24,
     marginTop: 2,
   },
   eyebrow: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   currentPill: {
     paddingHorizontal: 9,
     height: 22,
     borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   currentPillText: {
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: '700',
     letterSpacing: -0.2,
   },
   weekHeader: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
     gap: 10,
     marginTop: 2,
   },
@@ -765,31 +676,31 @@ const styles = StyleSheet.create({
   },
   weekTitle: {
     fontSize: 26,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: -1,
   },
   weekHeaderRight: {
-    alignItems: "flex-end",
+    alignItems: 'flex-end',
     gap: 1,
     paddingBottom: 2,
   },
   weekRange: {
     fontSize: 12,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   weekToday: {
     fontSize: 11.5,
-    fontWeight: "500",
+    fontWeight: '500',
   },
   weekHead: {
-    flexDirection: "row",
-    alignItems: "flex-end",
+    flexDirection: 'row',
+    alignItems: 'flex-end',
     paddingBottom: 6,
   },
   weekHeadCell: {
     flex: 1,
-    alignItems: "center",
+    alignItems: 'center',
     gap: 2,
   },
   todayMark: {
@@ -803,46 +714,46 @@ const styles = StyleSheet.create({
   },
   dayNumber: {
     fontSize: 10,
-    fontVariant: ["tabular-nums"],
+    fontVariant: ['tabular-nums'],
   },
   weekRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     height: 48,
   },
   weekRoutineTitle: {
     width: WEEK_TITLE_WIDTH,
     fontSize: 13.5,
-    fontWeight: "600",
+    fontWeight: '600',
     letterSpacing: -0.35,
   },
   weekCell: {
     flex: 1,
-    alignItems: "center",
+    alignItems: 'center',
   },
   weekCircle: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 1.4,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   weekCheck: {
-    color: "#FFFFFF",
+    color: '#FFFFFF',
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: '800',
     lineHeight: 24,
-    textAlign: "center",
+    textAlign: 'center',
   },
   bigTitle: {
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: -1.2,
     marginTop: 2,
   },
   summaryRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 12,
   },
   summaryCell: {
@@ -851,59 +762,59 @@ const styles = StyleSheet.create({
   },
   summaryCaption: {
     fontSize: 11.5,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   summaryNumber: {
     fontSize: 46,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: -2.5,
     lineHeight: 52,
-    fontVariant: ["tabular-nums"],
+    fontVariant: ['tabular-nums'],
   },
   summaryUnit: {
     fontSize: 17,
-    fontWeight: "700",
+    fontWeight: '700',
     letterSpacing: -0.4,
   },
   summarySub: {
     fontSize: 11,
-    fontWeight: "500",
+    fontWeight: '500',
   },
   tileGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignContent: "flex-start",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignContent: 'flex-start',
   },
   yearHead: {
-    alignItems: "center",
+    alignItems: 'center',
     marginTop: 2,
   },
   yearTitle: {
     fontSize: 24,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: -0.8,
   },
   yearSummary: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
   yearSummaryText: {
     fontSize: 11.5,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   empty: {
     paddingVertical: 60,
-    alignItems: "center",
+    alignItems: 'center',
     gap: 8,
   },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: "700",
+    fontWeight: '700',
   },
   emptyBody: {
     fontSize: 13.5,
-    fontWeight: "500",
-    textAlign: "center",
+    fontWeight: '500',
+    textAlign: 'center',
     lineHeight: 20,
   },
 });

@@ -211,6 +211,31 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     [commit, haptic],
   );
 
+  /** 여러 루틴과 그 완료 기록을 한 번에 지운다 (편집 모드의 일괄 삭제). */
+  const deleteRoutines = useCallback(
+    (routineIds: string[]) => {
+      const prev = stateRef.current;
+      if (!prev || routineIds.length === 0) return;
+      const ids = new Set(routineIds);
+      const completions = Object.fromEntries(
+        Object.entries(prev.completions).filter(([key]) => {
+          const hash = key.lastIndexOf('#');
+          return hash < 0 || !ids.has(key.slice(hash + 1));
+        }),
+      );
+      commit({
+        ...prev,
+        routines: prev.routines.filter((routine) => !ids.has(routine.id)),
+        completions,
+        updatedAt: Date.now(),
+      });
+      haptic(() =>
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
+      );
+    },
+    [commit, haptic],
+  );
+
   /**
    * 루틴 순서를 바꾼다 — 넘긴 id 순서대로 `sortOrder` 를 0,1,2… 로 다시 매기고 저장한다.
    * 목록에 없는 id 는 무시하고, 목록에서 빠진 루틴(동시에 추가된 것 등)은 맨 뒤에 붙인다.
@@ -315,6 +340,7 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     addRoutine,
     updateRoutine,
     deleteRoutine,
+    deleteRoutines,
     reorderRoutines,
     fillTestRoutines,
   };

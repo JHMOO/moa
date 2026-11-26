@@ -32,6 +32,10 @@ interface SortableRoutineListProps {
   getScrollOffset: () => number;
   /** 부모 ScrollView 를 dy 만큼 즉시 스크롤 (드래그 중 가장자리 자동 스크롤) */
   onScrollBy: (dy: number) => void;
+  /** 삭제하려고 고른 루틴 id */
+  selectedIds?: ReadonlySet<string>;
+  /** 체크박스를 눌러 고르기/풀기 */
+  onToggleSelect?: (id: string) => void;
 }
 
 interface DragState {
@@ -63,6 +67,8 @@ export function SortableRoutineList({
   onDragActiveChange,
   getScrollOffset,
   onScrollBy,
+  selectedIds,
+  onToggleSelect,
 }: SortableRoutineListProps) {
   const { height: windowHeight } = useWindowDimensions();
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -219,6 +225,8 @@ export function SortableRoutineList({
           onPointer={moveDrag}
           onDragStart={beginDrag}
           onDragEnd={endDrag}
+          selected={selectedIds?.has(routine.id) ?? false}
+          onSelect={() => onToggleSelect?.(routine.id)}
         />
       ))}
     </View>
@@ -233,6 +241,8 @@ interface SortableRowProps {
   onPointer: (pageY: number) => void;
   onDragStart: (id: string) => void;
   onDragEnd: () => void;
+  selected: boolean;
+  onSelect: () => void;
 }
 
 /**
@@ -247,6 +257,8 @@ function SortableRow({
   onPointer,
   onDragStart,
   onDragEnd,
+  selected,
+  onSelect,
 }: SortableRowProps) {
   const api = useRef({ onPointer, onDragStart, onDragEnd });
   api.current = { onPointer, onDragStart, onDragEnd };
@@ -296,6 +308,8 @@ function SortableRow({
         onToggle={() => undefined}
         onEdit={() => undefined}
         dragHandlers={panResponder.panHandlers as unknown as Record<string, unknown>}
+        selected={selected}
+        onSelect={onSelect}
       />
     </Animated.View>
   );

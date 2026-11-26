@@ -15,7 +15,7 @@ import type { CompletionLog, PersistedState, Routine } from '../models/types';
 export const STORAGE_KEY = 'daily-routine-app:state';
 export const SCHEMA_VERSION = 1;
 
-/** 처음 설치했을 때의 상태(샘플 루틴 3개 포함) */
+/** 처음 설치했을 때의 상태 (루틴 없음) */
 export function createInitialState(now: Date = new Date()): PersistedState {
   return {
     version: SCHEMA_VERSION,

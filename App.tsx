@@ -246,6 +246,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               onOpenDatePicker={() => setDatePickerVisible(true)}
               onJumpToToday={jumpToToday}
               onShiftDate={shiftDate}
+              onDeleteRoutines={store.deleteRoutines}
             />
           ) : tab === 'stats' ? (
             <StatsScreen

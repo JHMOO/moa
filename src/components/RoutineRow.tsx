@@ -18,6 +18,10 @@ interface RoutineRowProps {
   dragging?: boolean;
   /** 드래그 핸들에 붙는 팬 제스처 (편집 모드에서만) */
   dragHandlers?: Record<string, unknown>;
+  /** 편집 모드에서 삭제할 루틴으로 골랐는지 (이모지 앞 원형 체크박스) */
+  selected?: boolean;
+  /** 편집 모드에서 체크박스(또는 이름)를 눌렀을 때 */
+  onSelect?: () => void;
 }
 
 /**
@@ -37,25 +41,58 @@ export function RoutineRow({
   editing = false,
   dragging = false,
   dragHandlers,
+  selected = false,
+  onSelect,
 }: RoutineRowProps) {
   const { colors } = useTheme();
 
   const content = (
     <>
       {!isFirst ? (
-        <View style={[styles.separator, { backgroundColor: colors.separator }]} />
+        <View
+          style={[
+            styles.separator,
+            editing && styles.separatorEditing,
+            { backgroundColor: colors.separator },
+          ]}
+        />
       ) : null}
 
-      <Text style={styles.emoji}>{routine.emoji}</Text>
-      <Text
-        numberOfLines={1}
-        style={[
-          styles.title,
-          { color: completed && !editing ? colors.tertiaryLabel : colors.label },
-        ]}
-      >
-        {routine.title}
-      </Text>
+      {editing ? (
+        <Pressable
+          onPress={onSelect}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: selected }}
+          accessibilityLabel={`${routine.title} 선택`}
+          hitSlop={6}
+          style={styles.selectArea}
+        >
+          <View
+            style={[
+              styles.selectCircle,
+              selected
+                ? { backgroundColor: colors.danger, borderColor: 'transparent' }
+                : { borderColor: colors.hairline },
+            ]}
+          >
+            {selected ? <Text style={styles.selectCheck}>✓</Text> : null}
+          </View>
+          <Text style={styles.emoji}>{routine.emoji}</Text>
+          <Text numberOfLines={1} style={[styles.title, { color: colors.label }]}>
+            {routine.title}
+          </Text>
+        </Pressable>
+      ) : (
+        <>
+          <Text style={styles.emoji}>{routine.emoji}</Text>
+          <Text
+            numberOfLines={1}
+            style={[styles.title, { color: completed ? colors.tertiaryLabel : colors.label }]}
+          >
+            {routine.title}
+          </Text>
+        </>
+      )}
 
       {editing ? (
         <View
@@ -135,6 +172,30 @@ const styles = StyleSheet.create({
     left: 34,
     right: 0,
     height: StyleSheet.hairlineWidth,
+  },
+  separatorEditing: {
+    left: 70,
+  },
+  selectArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    alignSelf: 'stretch',
+  },
+  selectCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectCheck: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 15,
   },
   emoji: {
     width: 22,

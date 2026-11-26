@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -9,16 +9,22 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
-} from 'react-native';
+} from "react-native";
 
-import { routinePointColor } from '../constants/emojiPalette';
-import type { CompletionLog, Routine } from '../models/types';
-import { SCREEN_PADDING, useTheme } from '../theme';
-import { WEEKDAY_LABELS, addDays, fromDateKey, toDateKey, weekdayIndex } from '../utils/date';
-import { getDayProgress, isCompleted } from '../utils/week';
-import { RoutineRow } from '../components/RoutineRow';
-import { SortableRoutineList } from '../components/SortableRoutineList';
-import { usePagerSwipe } from '../hooks/usePageSwipe';
+import { routinePointColor } from "../constants/emojiPalette";
+import type { CompletionLog, Routine } from "../models/types";
+import { SCREEN_PADDING, useTheme } from "../theme";
+import {
+  WEEKDAY_LABELS,
+  addDays,
+  fromDateKey,
+  toDateKey,
+  weekdayIndex,
+} from "../utils/date";
+import { getDayProgress, isCompleted } from "../utils/week";
+import { RoutineRow } from "../components/RoutineRow";
+import { SortableRoutineList } from "../components/SortableRoutineList";
+import { usePagerSwipe } from "../hooks/usePageSwipe";
 
 interface RoutineScreenProps {
   routines: Routine[];
@@ -89,7 +95,8 @@ export function RoutineScreen({
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
   };
-  const syncPreviewOffset = () => setPreviewOffset(Math.max(0, scrollOffsetRef.current));
+  const syncPreviewOffset = () =>
+    setPreviewOffset(Math.max(0, scrollOffsetRef.current));
 
   /** 드래그 중 가장자리 자동 스크롤 */
   const scrollBy = useCallback((dy: number) => {
@@ -160,39 +167,12 @@ export function RoutineScreen({
 
   /** 양옆에 미리 그려 두는 이전·다음 날짜 화면 (터치는 받지 않는다) */
   const renderPreview = (previewKey: string) => {
-    const previewDate = fromDateKey(previewKey);
-    const progress = getDayProgress(routines, completions, previewKey);
     return (
-      <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
+      <View
+        pointerEvents="none"
+        style={[styles.previewPage, { width: pageWidth }]}
+      >
         <View style={[styles.content, { marginTop: -previewOffset }]}>
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <Text style={[styles.year, { color: colors.secondaryLabel }]}>
-                {previewDate.getFullYear()}
-              </Text>
-              <View style={styles.dateRow}>
-                <View style={styles.dateButton}>
-                  <Text style={[styles.date, { color: colors.label }]}>
-                    {previewDate.getMonth() + 1}.{previewDate.getDate()}{' '}
-                    <Text style={[styles.weekday, { color: colors.secondaryLabel }]}>
-                      {WEEKDAY_LABELS[weekdayIndex(previewDate)]}
-                    </Text>
-                  </Text>
-                  <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
-                </View>
-              </View>
-            </View>
-            <View style={styles.headerRight}>
-              <View style={[styles.editButton, { backgroundColor: colors.fill }]}>
-                <Text style={[styles.editButtonText, { color: colors.secondaryLabel }]}>편집</Text>
-              </View>
-              <Text style={[styles.counter, { color: colors.tertiaryLabel }]}>
-                <Text style={{ color: colors.label, fontWeight: '700' }}>{progress.completed}</Text>
-                {' / '}
-                {progress.total}
-              </Text>
-            </View>
-          </View>
           <View style={styles.list}>
             {routines.map((routine, index) => (
               <RoutineRow
@@ -212,25 +192,9 @@ export function RoutineScreen({
   };
 
   return (
-    <View style={styles.pager} {...panHandlers}>
-    <Animated.View
-      style={[
-        styles.strip,
-        { width: pageWidth * 3, left: -pageWidth, transform: [{ translateX }] },
-      ]}
-    >
-      {renderPreview(prevDateKey)}
-      <View style={{ width: pageWidth }}>
-      <ScrollView
-        ref={scrollRef}
-        onScrollEndDrag={syncPreviewOffset}
-        onMomentumScrollEnd={syncPreviewOffset}
-        onScroll={handleScroll}
-        scrollEventThrottle={16}
-        scrollEnabled={!isDragging}
-        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
-        showsVerticalScrollIndicator={false}
-      >
+    <View style={styles.root} {...panHandlers}>
+      {/* 상단 날짜·편집 버튼은 고정 — 날짜를 넘기면 숫자만 바뀐다 */}
+      <View style={styles.fixedHeader}>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <Text style={[styles.year, { color: colors.secondaryLabel }]}>
@@ -243,15 +207,22 @@ export function RoutineScreen({
                 accessibilityLabel="날짜 선택"
                 accessibilityHint="달력에서 과거 날짜를 고를 수 있습니다."
                 hitSlop={8}
-                style={({ pressed }) => [styles.dateButton, { opacity: pressed ? 0.5 : 1 }]}
+                style={({ pressed }) => [
+                  styles.dateButton,
+                  { opacity: pressed ? 0.5 : 1 },
+                ]}
               >
                 <Text style={[styles.date, { color: colors.label }]}>
-                  {date.getMonth() + 1}.{date.getDate()}{' '}
-                  <Text style={[styles.weekday, { color: colors.secondaryLabel }]}>
+                  {date.getMonth() + 1}.{date.getDate()}{" "}
+                  <Text
+                    style={[styles.weekday, { color: colors.secondaryLabel }]}
+                  >
                     {WEEKDAY_LABELS[weekdayIndex(date)]}
                   </Text>
                 </Text>
-                <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
+                <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>
+                  ▾
+                </Text>
               </Pressable>
 
               {isToday ? null : (
@@ -262,10 +233,15 @@ export function RoutineScreen({
                   hitSlop={8}
                   style={({ pressed }) => [
                     styles.todayBadge,
-                    { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
+                    {
+                      backgroundColor: colors.tintSoft,
+                      opacity: pressed ? 0.6 : 1,
+                    },
                   ]}
                 >
-                  <Text style={[styles.todayBadgeText, { color: colors.tint }]}>오늘로</Text>
+                  <Text style={[styles.todayBadgeText, { color: colors.tint }]}>
+                    오늘로
+                  </Text>
                 </Pressable>
               )}
             </View>
@@ -275,88 +251,140 @@ export function RoutineScreen({
             <Pressable
               onPress={isEditing ? finishEditing : startEditing}
               accessibilityRole="button"
-              accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
+              accessibilityLabel={isEditing ? "순서 편집 완료" : "순서 편집"}
               hitSlop={8}
               style={({ pressed }) => [
                 styles.editButton,
-                { backgroundColor: isEditing ? colors.label : colors.fill, opacity: pressed ? 0.7 : 1 },
+                {
+                  backgroundColor: isEditing ? colors.label : colors.fill,
+                  opacity: pressed ? 0.7 : 1,
+                },
               ]}
             >
               <Text
                 style={[
                   styles.editButtonText,
-                  { color: isEditing ? colors.background : colors.secondaryLabel },
+                  {
+                    color: isEditing
+                      ? colors.background
+                      : colors.secondaryLabel,
+                  },
                 ]}
               >
-                {isEditing ? '완료' : '편집'}
+                {isEditing ? "완료" : "편집"}
               </Text>
             </Pressable>
 
             <Text style={[styles.counter, { color: colors.tertiaryLabel }]}>
-              <Text style={{ color: colors.label, fontWeight: '700' }}>
+              <Text style={{ color: colors.label, fontWeight: "700" }}>
                 {dayProgress.completed}
               </Text>
-              {' / '}
+              {" / "}
               {dayProgress.total}
             </Text>
           </View>
         </View>
-
-        {routines.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={[styles.emptyTitle, { color: colors.label }]}>아직 루틴이 없어요</Text>
-            <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
-              오른쪽 아래 + 버튼으로 매일 지키고 싶은 일을 추가해 보세요.
-            </Text>
-          </View>
-        ) : isEditing ? (
-          <SortableRoutineList
-            routines={orderedRoutines}
-            onOrderChange={(ids) => setDraftOrder(ids)}
-            onDragActiveChange={setDragging}
-            getScrollOffset={() => scrollOffsetRef.current}
-            onScrollBy={scrollBy}
-          />
-        ) : (
-          <View style={styles.list}>
-            {orderedRoutines.map((routine, index) => (
-              <RoutineRow
-                key={routine.id}
-                routine={routine}
-                completed={isCompleted(completions, dateKey, routine.id)}
-                color={routinePointColor(routine)}
-                isFirst={index === 0}
-                onToggle={() => onToggle(routine.id, dateKey)}
-                onEdit={() => onEdit(routine)}
-              />
-            ))}
-          </View>
-        )}
-
-        {routines.length > 0 ? (
-          <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
-            {isEditing
-              ? '오른쪽 ≡ 를 잡고 위아래로 끌어 순서를 바꾸고, 완료를 누르면 위젯에도 그대로 반영돼요'
-              : isToday
-                ? '길게 누르면 수정할 수 있어요 · 좌우로 밀면 날짜가 바뀌어요'
-                : '과거 기록을 보고 있어요 · 체크를 누르면 그 날 기록이 바뀌어요'}
-          </Text>
-        ) : null}
-
-        {isEditing ? (
-          <Pressable
-            onPress={cancelEditing}
-            accessibilityRole="button"
-            accessibilityLabel="편집 취소"
-            style={({ pressed }) => [styles.cancelButton, { opacity: pressed ? 0.55 : 1 }]}
-          >
-            <Text style={[styles.cancelText, { color: colors.secondaryLabel }]}>되돌리기</Text>
-          </Pressable>
-        ) : null}
-      </ScrollView>
       </View>
-      {nextDateKey ? renderPreview(nextDateKey) : <View style={{ width: pageWidth }} />}
-    </Animated.View>
+      <View style={styles.pager}>
+        <Animated.View
+          style={[
+            styles.strip,
+            {
+              width: pageWidth * 3,
+              left: -pageWidth,
+              transform: [{ translateX }],
+            },
+          ]}
+        >
+          {renderPreview(prevDateKey)}
+          <View style={{ width: pageWidth }}>
+            <ScrollView
+              ref={scrollRef}
+              onScrollEndDrag={syncPreviewOffset}
+              onMomentumScrollEnd={syncPreviewOffset}
+              onScroll={handleScroll}
+              scrollEventThrottle={16}
+              scrollEnabled={!isDragging}
+              contentContainerStyle={[
+                styles.content,
+                { paddingBottom: bottomPadding },
+              ]}
+              showsVerticalScrollIndicator={false}
+            >
+              {routines.length === 0 ? (
+                <View style={styles.empty}>
+                  <Text style={[styles.emptyTitle, { color: colors.label }]}>
+                    아직 루틴이 없어요
+                  </Text>
+                  <Text
+                    style={[styles.emptyBody, { color: colors.secondaryLabel }]}
+                  >
+                    오른쪽 아래 + 버튼으로 매일 지키고 싶은 일을 추가해 보세요.
+                  </Text>
+                </View>
+              ) : isEditing ? (
+                <SortableRoutineList
+                  routines={orderedRoutines}
+                  onOrderChange={(ids) => setDraftOrder(ids)}
+                  onDragActiveChange={setDragging}
+                  getScrollOffset={() => scrollOffsetRef.current}
+                  onScrollBy={scrollBy}
+                />
+              ) : (
+                <View style={styles.list}>
+                  {orderedRoutines.map((routine, index) => (
+                    <RoutineRow
+                      key={routine.id}
+                      routine={routine}
+                      completed={isCompleted(completions, dateKey, routine.id)}
+                      color={routinePointColor(routine)}
+                      isFirst={index === 0}
+                      onToggle={() => onToggle(routine.id, dateKey)}
+                      onEdit={() => onEdit(routine)}
+                    />
+                  ))}
+                </View>
+              )}
+
+              {routines.length > 0 ? (
+                <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
+                  {isEditing
+                    ? "오른쪽 ≡ 를 잡고 위아래로 끌어 순서를 바꾸고, 완료를 누르면 위젯에도 그대로 반영돼요"
+                    : isToday
+                      ? "길게 누르면 수정할 수 있어요 · 좌우로 밀면 날짜가 바뀌어요"
+                      : "과거 기록을 보고 있어요 · 체크를 누르면 그 날 기록이 바뀌어요"}
+                </Text>
+              ) : null}
+
+              {isEditing ? (
+                <Pressable
+                  onPress={cancelEditing}
+                  accessibilityRole="button"
+                  accessibilityLabel="편집 취소"
+                  style={({ pressed }) => [
+                    styles.cancelButton,
+                    { opacity: pressed ? 0.55 : 1 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.cancelText,
+                      { color: colors.secondaryLabel },
+                    ]}
+                  >
+                    되돌리기
+                  </Text>
+                </Pressable>
+              ) : null}
+            </ScrollView>
+          </View>
+          {nextDateKey ? (
+            renderPreview(nextDateKey)
+          ) : (
+            <View style={{ width: pageWidth }} />
+          )}
+        </Animated.View>
+      </View>
     </View>
   );
 }
@@ -371,27 +399,30 @@ const styles = StyleSheet.create({
   },
   pager: {
     flex: 1,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   strip: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     bottom: 0,
-    flexDirection: 'row',
+    flexDirection: "row",
   },
   previewPage: {
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   content: {
+    paddingHorizontal: SCREEN_PADDING,
+  },
+  fixedHeader: {
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 10,
   },
   header: {
     paddingTop: 8,
     paddingBottom: 18,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     gap: 12,
   },
   headerLeft: {
@@ -399,104 +430,104 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   headerRight: {
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
     gap: 8,
     paddingTop: 2,
   },
   year: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
     letterSpacing: 0.2,
   },
   dateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   dateButton: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
+    flexDirection: "row",
+    alignItems: "baseline",
     gap: 4,
   },
   date: {
     fontSize: 32,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: -1.2,
-    fontVariant: ['tabular-nums'],
+    fontVariant: ["tabular-nums"],
   },
   weekday: {
     fontSize: 20,
-    fontWeight: '600',
+    fontWeight: "600",
     letterSpacing: -0.4,
   },
   chevron: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
     marginLeft: 2,
   },
   todayBadge: {
     paddingHorizontal: 9,
     height: 24,
     borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginTop: 6,
   },
   todayBadgeText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: "700",
     letterSpacing: -0.2,
   },
   editButton: {
     paddingHorizontal: 12,
     height: 30,
     borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   editButtonText: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: "700",
     letterSpacing: -0.2,
   },
   counter: {
     fontSize: 15,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
   },
   list: {
     marginTop: 2,
   },
   empty: {
     paddingVertical: 48,
-    alignItems: 'center',
+    alignItems: "center",
     gap: 8,
   },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: "700",
     letterSpacing: -0.3,
   },
   emptyBody: {
     fontSize: 13.5,
-    fontWeight: '500',
-    textAlign: 'center',
+    fontWeight: "500",
+    textAlign: "center",
     lineHeight: 20,
   },
   hint: {
     fontSize: 11.5,
-    fontWeight: '500',
-    textAlign: 'center',
+    fontWeight: "500",
+    textAlign: "center",
     marginTop: 22,
     lineHeight: 16,
   },
   cancelButton: {
-    alignSelf: 'center',
+    alignSelf: "center",
     paddingVertical: 14,
     paddingHorizontal: 18,
   },
   cancelText: {
     fontSize: 12.5,
-    fontWeight: '600',
+    fontWeight: "600",
   },
 });

@@ -222,6 +222,10 @@ enum MoaStore {
       let base = staleDay ? 0 : ((today["completedToday"] as? Int) ?? 0)
       if changed { today["completedToday"] = max(0, base + (newDone ? 1 : -1)) } else { today["completedToday"] = base }
       root["today"] = today
+      if changed, var stats = root["stats"] as? [String: Any] {
+        stats = updateStats(stats, routineId: routineId, dateKey: dateKey, weekday: weekday, done: newDone, staleWeek: staleWeek)
+        root["stats"] = stats
+      }
       root["todayKey"] = dateKey
       root["weekStart"] = weekStart
       save(raw: root)
@@ -238,5 +242,83 @@ enum MoaStore {
     {
       defaults.set(text, forKey: pendingPrefix + UUID().uuidString)
     }
+  }
+
+  /// 달성률 위젯(주·월·연)도 오늘 칸 하나를 바로 고친다. 앱을 열면 앱이 다시 계산해 덮어쓴다.
+  private static func updateStats(
+    _ input: [String: Any], routineId: String, dateKey: String, weekday: Int, done: Bool, staleWeek: Bool
+  ) -> [String: Any] {
+    var stats = input
+    let period = (stats["period"] as? String) ?? "week"
+    // 주간 기록은 지난주 스냅샷이면 손대지 않는다 (앱이 열리면 새 주로 다시 만든다).
+    if period == "week" && staleWeek { return stats }
+    var delta = 0
+    var counted = false
+
+    for name in ["items", "allItems"] {
+      guard var list = stats[name] as? [[String: Any]] else { continue }
+      for index in list.indices where (list[index]["id"] as? String) == routineId {
+        var item = list[index]
+        var flipped = false
+
+        switch period {
+        case "week":
+          var days = (item["completedDays"] as? [Bool]) ?? Array(repeating: false, count: 7)
+          if weekday < days.count, days[weekday] != done {
+            days[weekday] = done
+            flipped = true
+          }
+          item["completedDays"] = days
+        case "month":
+          if var cells = item["monthCells"] as? [Any] {
+            for i in cells.indices {
+              guard var cell = cells[i] as? [String: Any], (cell["dateKey"] as? String) == dateKey else { continue }
+              if (cell["done"] as? Bool) != done {
+                cell["done"] = done
+                cells[i] = cell
+                flipped = true
+              }
+            }
+            item["monthCells"] = cells
+          }
+        default:
+          if var weeks = item["yearWeeks"] as? [[String: Any]] {
+            for w in weeks.indices {
+              guard var days = weeks[w]["days"] as? [[String: Any]] else { continue }
+              for d in days.indices where (days[d]["dateKey"] as? String) == dateKey {
+                if (days[d]["done"] as? Bool) != done {
+                  days[d]["done"] = done
+                  flipped = true
+                }
+              }
+              weeks[w]["days"] = days
+            }
+            item["yearWeeks"] = weeks
+          }
+        }
+
+        if flipped {
+          let count = max(0, ((item["count"] as? Int) ?? 0) + (done ? 1 : -1))
+          let denominator = max(1, (item["denominator"] as? Int) ?? 1)
+          item["count"] = count
+          item["ratio"] = min(1.0, Double(count) / Double(denominator))
+          item["isGoalReached"] = count >= denominator
+          if !counted {
+            delta = done ? 1 : -1
+            counted = true
+          }
+        }
+        list[index] = item
+      }
+      stats[name] = list
+    }
+
+    if delta != 0 {
+      let total = max(0, ((stats["completedTotal"] as? Int) ?? 0) + delta)
+      let denominator = (stats["denominatorTotal"] as? Int) ?? 0
+      stats["completedTotal"] = total
+      stats["ratio"] = denominator > 0 ? min(1.0, Double(total) / Double(denominator)) : 0
+    }
+    return stats
   }
 }

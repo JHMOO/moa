@@ -5,6 +5,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
 import type { CompletionLog, Routine } from '../models/types';
 import { isAndroidWidgetAvailable, isIOSWidgetAvailable } from '../storage/androidWidget';
+import { MoaWidget } from '../../modules/moa-widget';
 import {
   buildStatsWidgetPayload,
   buildTodayWidgetPayload,
@@ -132,6 +133,13 @@ export function WidgetScreen({
           안드로이드 빌드에서는 홈 화면에 위젯을 두 개까지 올릴 수 있어요{': '}
           ① 오늘 루틴 체크 ② 달성률. 위젯을 누르면 앱을 열지 않아도 체크가 바뀌고,
           앱으로 돌아오면 기록이 자동으로 합쳐집니다.
+        </Text>
+      ) : null}
+
+      {isIOSWidgetAvailable ? (
+        <Text selectable style={[styles.note, { color: colors.tertiaryLabel, fontSize: 10 }]}>
+          {/* 점검용 (위젯 데이터 확인이 끝나면 지운다). syncedAt 이 바뀔 때마다 다시 읽는다. */}
+          {syncedAt !== undefined ? readIOSWidgetDebug() : ''}
         </Text>
       ) : null}
 
@@ -402,3 +410,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 });
+
+/** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
+function readIOSWidgetDebug(): string {
+  try {
+    return MoaWidget?.debugInfo?.() ?? '';
+  } catch {
+    return ''
+  }
+}

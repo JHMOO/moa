@@ -5,6 +5,7 @@ export interface MoaWidgetNativeModule {
   isAvailable(): boolean;
   setSnapshot(json: string): void;
   drainPending(): string;
+  debugInfo?(): string;
 }
 
 export const MoaWidget = requireOptionalNativeModule<MoaWidgetNativeModule>('MoaWidget');

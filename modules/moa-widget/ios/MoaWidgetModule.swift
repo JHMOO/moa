@@ -66,6 +66,32 @@ public class MoaWidgetModule: Module {
       WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// 점검용: 앱이 쓴 스냅샷과 위젯이 마지막으로 읽은 내용을 한 줄 JSON 으로.
+    Function("debugInfo") { () -> String in
+      var info: [String: Any] = ["group": MoaAppGroup.identifier, "container": MoaAppGroup.container != nil]
+      if let url = MoaAppGroup.snapshotURL, let data = try? Data(contentsOf: url) {
+        info["bytes"] = data.count
+        if let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+          let stats = root["stats"] as? [String: Any]
+        {
+          info["period"] = stats["period"]
+          info["stats"] = (stats["allItems"] as? [Any])?.count ?? (stats["items"] as? [Any])?.count ?? -1
+        }
+      } else {
+        info["bytes"] = -1
+      }
+      if let url = MoaAppGroup.container?.appendingPathComponent("widget_debug.json"),
+        let data = try? Data(contentsOf: url),
+        let widget = try? JSONSerialization.jsonObject(with: data)
+      {
+        info["widget"] = widget
+      }
+      guard let out = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]),
+        let text = String(data: out, encoding: .utf8)
+      else { return "{}" }
+      return text
+    }
+
     /// 위젯에서 누른 체크를 모두 꺼내 JSON 배열 문자열로 돌려주고 지운다.
     Function("drainPending") { () -> String in
       guard let defaults = MoaAppGroup.defaults else { return "[]" }

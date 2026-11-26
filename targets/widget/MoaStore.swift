@@ -172,6 +172,48 @@ enum MoaStore {
     return try? JSONDecoder().decode(MoaSnapshot.self, from: data)
   }
 
+  /// 점검용: 위젯이 실제로 읽은 내용을 App Group 의 `widget_debug.json` 에 크기별로 남긴다.
+  /// 앱의 위젯 탭이 이 내용을 작게 보여 준다.
+  static func loadAndRecord(family: String) -> MoaSnapshot? {
+    var info: [String: Any] = [
+      "at": ISO8601DateFormatter().string(from: Date()),
+      "group": groupIdentifier,
+      "container": container != nil,
+    ]
+    var snapshot: MoaSnapshot?
+    if let url = snapshotURL, let data = try? Data(contentsOf: url) {
+      info["source"] = "file"
+      info["bytes"] = data.count
+      do {
+        snapshot = try JSONDecoder().decode(MoaSnapshot.self, from: data)
+      } catch {
+        info["error"] = String(String(describing: error).prefix(300))
+      }
+    } else if let data = defaults?.string(forKey: snapshotKey)?.data(using: .utf8) {
+      info["source"] = "defaults"
+      info["bytes"] = data.count
+      snapshot = try? JSONDecoder().decode(MoaSnapshot.self, from: data)
+    } else {
+      info["source"] = "none"
+    }
+    if let snapshot {
+      info["today"] = snapshot.today.items.count
+      info["period"] = snapshot.stats.period
+      info["stats"] = snapshot.stats.list.count
+      info["statsDone"] = snapshot.stats.completedTotal ?? -1
+      info["statsDen"] = snapshot.stats.denominatorTotal ?? -1
+    }
+    if let folder = container {
+      let url = folder.appendingPathComponent("widget_debug.json")
+      var all = ((try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+      all[family] = info
+      if let out = try? JSONSerialization.data(withJSONObject: all) {
+        try? out.write(to: url, options: .atomic)
+      }
+    }
+    return snapshot
+  }
+
   private static func loadRaw() -> [String: Any]? {
     guard let data = loadData() else { return nil }
     return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]

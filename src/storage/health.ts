@@ -91,12 +91,35 @@ export function isHealthAvailable(): boolean {
 
 /** 처음 연동할 때 건강 앱 읽기 권한 창을 띄운다 (이미 답했으면 바로 끝난다) */
 export async function requestHealthAccess(): Promise<boolean> {
-  if (!isHealthAvailable() || !MoaHealth) return false;
+  return (await requestHealthAccessDetail()) === 'ok';
+}
+
+/** 권한 요청 결과 — "ok" 또는 사용자에게 보여 줄 실패 이유 */
+export async function requestHealthAccessDetail(): Promise<string> {
+  if (!isHealthAvailable() || !MoaHealth) return '건강 앱 연동이 들어 있지 않은 빌드예요';
+  if (MoaHealth.hasEntitlement && !MoaHealth.hasEntitlement()) {
+    return '설치 과정에서 건강 앱 권한이 빠졌어요 (AltStore 무료 계정 제한일 수 있어요)';
+  }
   try {
     return await MoaHealth.requestAuthorization();
-  } catch {
-    return false;
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : String(cause);
   }
+}
+
+/** 개발자 정보용 한 줄 */
+export function healthDebugLine(): string {
+  if (Platform.OS !== 'ios') return 'health: ios 아님';
+  if (!MoaHealth) return 'health: 모듈 없음';
+  let available = false;
+  let entitled: boolean | string = '?';
+  try {
+    available = MoaHealth.isAvailable();
+    if (MoaHealth.hasEntitlement) entitled = MoaHealth.hasEntitlement();
+  } catch {
+    // 무시
+  }
+  return `health: available=${available} entitlement=${entitled}`;
 }
 
 /** 그날 합계를 읽는다. 못 읽으면 빈 객체 */

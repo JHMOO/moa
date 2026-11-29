@@ -284,9 +284,25 @@ export function RoutineScreen({
   /** 카드 방식에서 카드 한 장의 폭 (화면 폭 − 좌우 여백을 3등분) */
   const cardWidth = cardWidthFor(pageWidth - SCREEN_PADDING * 2);
 
-  // 날짜가 바뀌면(새 '지금' 화면이 가운데에 그려진 직후) 띠를 가운데로 되돌린다.
+  /**
+   * 띠를 가운데로 되돌리는 일(네이티브 애니메이션 값)과 새 날짜 화면이 그려지는 일(React)은
+   * 같은 프레임에 맞춰지지 않는다. 되돌리기가 한 프레임 먼저 오면 옛 날짜 화면이 잠깐 비쳤다
+   * (전날 체크가 반짝였다 사라지던 현상).
+   * 그래서 날짜가 바뀐 직후에는 양옆 미리보기도 새 날짜로 그려 두고 — 어느 쪽이 먼저 와도
+   * 화면엔 새 날짜만 보인다 — 띠를 되돌린 뒤 잠시 후에 양옆을 원래 날짜로 돌린다.
+   */
+  const [settledKey, setSettledKey] = useState(dateKey);
+  const previewsLocked = settledKey !== dateKey;
   useLayoutEffect(() => {
-    settle();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      settle();
+      timer = setTimeout(() => setSettledKey(dateKey), 80);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (timer) clearTimeout(timer);
+    };
   }, [dateKey, settle]);
 
   const prevDateKey = useMemo(() => toDateKey(addDays(date, -1)), [date]);
@@ -489,7 +505,7 @@ export function RoutineScreen({
             },
           ]}
         >
-          {renderPreview(prevDateKey)}
+          {renderPreview(previewsLocked ? dateKey : prevDateKey)}
           <View style={{ width: pageWidth }}>
             <ScrollView
               ref={scrollRef}
@@ -628,7 +644,13 @@ export function RoutineScreen({
               ) : null}
             </ScrollView>
           </View>
-          {nextDateKey ? renderPreview(nextDateKey) : <View style={{ width: pageWidth }} />}
+          {previewsLocked ? (
+            renderPreview(dateKey)
+          ) : nextDateKey ? (
+            renderPreview(nextDateKey)
+          ) : (
+            <View style={{ width: pageWidth }} />
+          )}
         </Animated.View>
       </View>
       <ConfirmDialog

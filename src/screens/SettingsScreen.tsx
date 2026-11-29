@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 
 import appConfig from '../../app.json';
 import { MoaWidget } from '../../modules/moa-widget';
+import { healthDebugLine } from '../storage/health';
 import { DEFAULT_ROUTINE_SEEDS } from '../constants/routines';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { PersistedState } from '../models/types';
@@ -30,12 +31,12 @@ interface SettingsScreenProps {
 
 const APP_VERSION = appConfig.expo.version;
 /** 지금 설치된 빌드 표시 (점검용) */
-const BUILD_MARK = '[앱 w14]';
+const BUILD_MARK = '[앱 w15]';
 
 /** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
 function readWidgetDebug(): string {
   try {
-    return `${BUILD_MARK} ${MoaWidget?.debugInfo?.() ?? '위젯 정보 없음'}`;
+    return `${BUILD_MARK} ${healthDebugLine()}\n${MoaWidget?.debugInfo?.() ?? '위젯 정보 없음'}`;
   } catch {
     return `${BUILD_MARK} 위젯 정보를 읽지 못했어요`;
   }

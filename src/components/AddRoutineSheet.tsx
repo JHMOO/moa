@@ -30,7 +30,7 @@ import {
   HEALTH_METRICS,
   healthMetricInfo,
   isHealthAvailable,
-  requestHealthAccess,
+  requestHealthAccessDetail,
 } from '../storage/health';
 import { SegmentedControl, type Segment } from './SegmentedControl';
 import { ensureReminderPermission, formatReminderTime } from '../storage/reminders';
@@ -120,6 +120,7 @@ export function AddRoutineSheet({
   const [restDays, setRestDays] = useState<number[]>(editing?.restDays ?? []);
   const showHealth = useMemo(() => isHealthAvailable(), []);
   const [health, setHealth] = useState<HealthLink | null>(editing?.health ?? null);
+  const [healthError, setHealthError] = useState<string | null>(null);
   const healthInfo = health ? healthMetricInfo(health.metric) : null;
   const pickHealthMetric = (metric: HealthMetric | null) => {
     if (metric === null) {
@@ -128,8 +129,11 @@ export function AddRoutineSheet({
     }
     if (health?.metric === metric) return;
     setHealth({ metric, goal: healthMetricInfo(metric).defaultGoal });
-    // 처음 연동할 때 건강 앱 읽기 권한을 묻는다
-    void requestHealthAccess();
+    // 처음 연동할 때 건강 앱 읽기 권한을 묻고, 안 되면 이유를 보여 준다
+    setHealthError(null);
+    void requestHealthAccessDetail().then((result) => {
+      if (result !== 'ok') setHealthError(result);
+    });
   };
   const changeHealthGoal = (delta: number) => {
     if (!health || !healthInfo) return;
@@ -614,6 +618,11 @@ export function AddRoutineSheet({
                     })}
                   </View>
                 </>
+              ) : null}
+              {healthError ? (
+                <Text style={[styles.restHint, { color: colors.danger }]}>
+                  건강 앱 연결 실패: {healthError}
+                </Text>
               ) : null}
               <Text style={[styles.restHint, { color: colors.tertiaryLabel }]}>
                 {health && healthInfo

@@ -30,14 +30,38 @@ public class MoaHealthModule: Module {
       HKHealthStore.isHealthDataAvailable()
     }
 
+    /// 권한 창을 띄운다. 결과는 "ok" 또는 실패 이유 (예: 설치 방식 때문에 HealthKit 권한이 빠진 경우)
     AsyncFunction("requestAuthorization") { (promise: Promise) in
       guard HKHealthStore.isHealthDataAvailable() else {
-        promise.resolve(false)
+        promise.resolve("이 기기에서는 건강 앱을 쓸 수 없어요")
         return
       }
-      self.store.requestAuthorization(toShare: nil, read: self.readTypes) { success, _ in
-        promise.resolve(success)
+      self.store.requestAuthorization(toShare: nil, read: self.readTypes) { success, error in
+        if let error = error {
+          promise.resolve(error.localizedDescription)
+        } else {
+          promise.resolve(success ? "ok" : "권한 요청이 끝나지 않았어요")
+        }
       }
+    }
+
+    /// 앱 서명에 HealthKit 권한이 들어 있는지 (AltStore 가 빼면 false)
+    /// 설치 프로필(embedded.mobileprovision)의 Entitlements 에 HealthKit 이 있는지 본다.
+    /// 프로필이 없으면(시뮬레이터 등) true 로 본다.
+    Function("hasEntitlement") { () -> Bool in
+      guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+        let data = try? Data(contentsOf: url),
+        let text = String(data: data, encoding: .isoLatin1),
+        let start = text.range(of: "<?xml"),
+        let end = text.range(of: "</plist>")
+      else { return true }
+      let plistText = String(text[start.lowerBound..<end.upperBound])
+      guard let plistData = plistText.data(using: .isoLatin1),
+        let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil)
+          as? [String: Any],
+        let entitlements = plist["Entitlements"] as? [String: Any]
+      else { return true }
+      return (entitlements["com.apple.developer.healthkit"] as? Bool) ?? false
     }
 
     AsyncFunction("dayTotals") { (dateKey: String, promise: Promise) in

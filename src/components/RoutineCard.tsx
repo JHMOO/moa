@@ -112,12 +112,8 @@ export function RoutineCard({
 
       <View style={styles.bottom}>
         {editing ? <Text style={[styles.emojiSmall, emojiFont()]}>{routine.emoji}</Text> : null}
-        <Text
-          numberOfLines={2}
-          style={[styles.title, { color: tinted ? colors.secondaryLabel : colors.label }]}
-        >
-          {routine.title}
-        </Text>
+        {/* 연속 기록·횟수 같은 작은 글씨는 이름 **위**에 — 날짜마다 있다 없다 해도
+            이름은 늘 카드 맨 아래 같은 자리에 머문다 (사용자 요청) */}
         {!editing && meta ? (
           <Text
             numberOfLines={1}
@@ -126,6 +122,12 @@ export function RoutineCard({
             {meta}
           </Text>
         ) : null}
+        <Text
+          numberOfLines={2}
+          style={[styles.title, { color: tinted ? colors.secondaryLabel : colors.label }]}
+        >
+          {routine.title}
+        </Text>
       </View>
     </>
   );

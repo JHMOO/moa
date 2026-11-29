@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "21",
+          "date": "2026-11-29T14:38:05Z",
+          "size": 9015764,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b21.ipa",
+          "localizedDescription": "빌드 21 · 335f585 · feat: 하루 목표 횟수(이상/이하) — 누를 때마다 +1, 기록 시트에서 조정, 넘길수록 달성률 칸 진하게, 위젯 탭도 +1 (노션 1-9)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "20",
           "date": "2026-11-29T14:29:50Z",
           "size": 9009881,
@@ -31,15 +40,6 @@
           "size": 9008792,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b19.ipa",
           "localizedDescription": "빌드 19 · 8e65091 · feat: 루틴 탭 카드 방식(3열 그리드, 드래그 자리 바꾸기), 설정에서 카드/리스트 선택 (노션 1-5)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "18",
-          "date": "2026-11-29T14:08:05Z",
-          "size": 9003106,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b18.ipa",
-          "localizedDescription": "빌드 18 · bf24bd6 · ci(ios): 최신 IPA·meta.json 을 altstore-ipa 브랜치에 올림 (AltStore 소스 게시용)",
           "minOSVersion": "17.0"
         }
       ],

@@ -1,0 +1,128 @@
+import { Platform } from 'react-native';
+
+import { MoaHealth } from '../../modules/moa-health';
+import type { HealthLink, HealthMetric } from '../models/types';
+
+/**
+ * 건강 앱 연동 (iOS) — 루틴에 건강 지표와 목표를 붙여 두면,
+ * 앱을 열 때 그날 합계를 읽어 목표를 넘긴 루틴을 자동으로 완료한다.
+ * 읽기만 하고 건강 앱에 쓰지는 않는다.
+ */
+export interface HealthMetricInfo {
+  key: HealthMetric;
+  label: string;
+  emoji: string;
+  unit: string;
+  defaultGoal: number;
+  presets: number[];
+  /** −/+ 한 번에 바뀌는 양 */
+  step: number;
+}
+
+export const HEALTH_METRICS: ReadonlyArray<HealthMetricInfo> = [
+  {
+    key: 'steps',
+    label: '걸음',
+    emoji: '👟',
+    unit: '걸음',
+    defaultGoal: 6000,
+    presets: [3000, 6000, 8000, 10000],
+    step: 500,
+  },
+  {
+    key: 'exercise',
+    label: '운동 시간',
+    emoji: '🏃',
+    unit: '분',
+    defaultGoal: 30,
+    presets: [10, 20, 30, 60],
+    step: 5,
+  },
+  {
+    key: 'workout',
+    label: '운동 기록',
+    emoji: '🏋️',
+    unit: '분',
+    defaultGoal: 20,
+    presets: [10, 20, 30, 60],
+    step: 5,
+  },
+  {
+    key: 'water',
+    label: '물',
+    emoji: '💧',
+    unit: 'mL',
+    defaultGoal: 1500,
+    presets: [500, 1000, 1500, 2000],
+    step: 250,
+  },
+  {
+    key: 'stretch',
+    label: '스트레칭',
+    emoji: '🧘',
+    unit: '분',
+    defaultGoal: 10,
+    presets: [5, 10, 15, 30],
+    step: 5,
+  },
+  {
+    key: 'mindful',
+    label: '마음챙김',
+    emoji: '🌿',
+    unit: '분',
+    defaultGoal: 5,
+    presets: [3, 5, 10, 20],
+    step: 1,
+  },
+];
+
+export function healthMetricInfo(metric: HealthMetric): HealthMetricInfo {
+  return HEALTH_METRICS.find((item) => item.key === metric) ?? HEALTH_METRICS[0];
+}
+
+export function isHealthAvailable(): boolean {
+  if (Platform.OS !== 'ios' || !MoaHealth) return false;
+  try {
+    return MoaHealth.isAvailable();
+  } catch {
+    return false;
+  }
+}
+
+/** 처음 연동할 때 건강 앱 읽기 권한 창을 띄운다 (이미 답했으면 바로 끝난다) */
+export async function requestHealthAccess(): Promise<boolean> {
+  if (!isHealthAvailable() || !MoaHealth) return false;
+  try {
+    return await MoaHealth.requestAuthorization();
+  } catch {
+    return false;
+  }
+}
+
+/** 그날 합계를 읽는다. 못 읽으면 빈 객체 */
+export async function readHealthTotals(
+  dateKey: string,
+): Promise<Partial<Record<HealthMetric, number>>> {
+  if (!isHealthAvailable() || !MoaHealth) return {};
+  try {
+    return (await MoaHealth.dayTotals(dateKey)) as Partial<Record<HealthMetric, number>>;
+  } catch {
+    return {};
+  }
+}
+
+export function formatHealthGoal(link: HealthLink): string {
+  const info = healthMetricInfo(link.metric);
+  return `${info.label} ${link.goal.toLocaleString('ko-KR')}${info.unit === '걸음' ? '보' : info.unit}`;
+}
+
+const METRIC_KEYS = new Set<string>(HEALTH_METRICS.map((item) => item.key));
+
+/** 저장된 값 검사 — 잘못된 값은 버린다 */
+export function normalizeHealthLink(value: unknown): HealthLink | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { metric, goal } = value as { metric?: unknown; goal?: unknown };
+  if (typeof metric !== 'string' || !METRIC_KEYS.has(metric)) return undefined;
+  if (typeof goal !== 'number' || !Number.isFinite(goal) || goal <= 0) return undefined;
+  return { metric: metric as HealthMetric, goal: Math.min(100000, Math.round(goal)) };
+}

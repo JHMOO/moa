@@ -39,6 +39,17 @@ export interface Routine {
    * 쉬는 날에 해도 기록은 그대로 남는다.
    */
   restDays?: number[];
+  /** 건강 앱 연동 (iOS) — 그날 합계가 목표 이상이면 앱을 열 때 자동 완료 */
+  health?: HealthLink;
+}
+
+/** 건강 앱에서 읽는 지표 */
+export type HealthMetric = 'steps' | 'exercise' | 'workout' | 'water' | 'stretch' | 'mindful';
+
+export interface HealthLink {
+  metric: HealthMetric;
+  /** 걸음 수 · 분 · mL */
+  goal: number;
 }
 
 export type TargetMode = 'atLeast' | 'atMost';

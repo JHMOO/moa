@@ -32,6 +32,7 @@ import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWidget';
 import { buildWidgetSnapshot } from './src/storage/widgetSnapshot';
+import { isHealthAvailable, readHealthTotals, requestHealthAccess } from './src/storage/health';
 import { FAB_SIZE, ThemeProvider, fabBottom, floatingBottomPadding, useTheme } from './src/theme';
 import { UndoToast } from './src/components/UndoToast';
 import {
@@ -189,6 +190,31 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       subscription.remove();
     };
   }, [storeReady, applyWidgetToggles]);
+
+  /**
+   * 건강 앱 연동 (iOS) — 연동한 루틴이 있으면 앱을 열 때·돌아올 때 오늘 합계를 읽어
+   * 목표를 넘긴 루틴을 자동으로 완료한다.
+   */
+  const { applyHealthTotals } = store;
+  const hasHealthRoutine = store.routines.some((routine) => routine.health);
+  useEffect(() => {
+    if (!storeReady || !hasHealthRoutine || !isHealthAvailable()) return;
+    let cancelled = false;
+    const sync = async () => {
+      await requestHealthAccess();
+      const dateKey = todayDateKey;
+      const totals = await readHealthTotals(dateKey);
+      if (!cancelled) applyHealthTotals(dateKey, totals);
+    };
+    sync();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') sync();
+    });
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
+  }, [storeReady, hasHealthRoutine, todayDateKey, applyHealthTotals]);
 
   /** 자정이 지나 '오늘'이 바뀌면, 오늘을 보고 있던 화면도 같이 넘어간다 */
   const previousTodayRef = useRef(todayDateKey);

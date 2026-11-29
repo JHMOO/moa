@@ -1,4 +1,5 @@
 import { normalizeRestDays } from '../utils/targets';
+import { normalizeHealthLink } from './health';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { createSeedRoutines } from '../constants/routines';
@@ -48,15 +49,18 @@ function normalizeCompletions(value: unknown): CompletionLog {
   return result;
 }
 
-
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** 알림 시각·단위 같은 선택 필드를 검사해 남긴다 (잘못된 값은 버린다) */
 function normalizeOptional(
   routine: Routine,
-): Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays'> {
-  const result: Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays'> =
-    {};
+): Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays' | 'health'> {
+  const result: Pick<
+    Routine,
+    'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays' | 'health'
+  > = {};
+  const health = normalizeHealthLink(routine.health);
+  if (health) result.health = health;
   const restDays = normalizeRestDays(routine.restDays);
   if (restDays) result.restDays = restDays;
   if (typeof routine.dailyTarget === 'number' && Number.isFinite(routine.dailyTarget)) {

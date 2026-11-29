@@ -25,7 +25,13 @@ import { SCREEN_PADDING, useTheme } from '../theme';
 import { suggestEmojis } from '../utils/emoji';
 import { lastEmoji } from '../utils/emojiText';
 import { PrimaryButton } from './PrimaryButton';
-import type { TargetMode } from '../models/types';
+import type { HealthLink, HealthMetric, TargetMode } from '../models/types';
+import {
+  HEALTH_METRICS,
+  healthMetricInfo,
+  isHealthAvailable,
+  requestHealthAccess,
+} from '../storage/health';
 import { SegmentedControl, type Segment } from './SegmentedControl';
 import { ensureReminderPermission, formatReminderTime } from '../storage/reminders';
 
@@ -112,6 +118,26 @@ export function AddRoutineSheet({
   const [dailyTarget, setDailyTarget] = useState<number | null>(editing?.dailyTarget ?? null);
   const [targetMode, setTargetMode] = useState<TargetMode>(editing?.targetMode ?? 'atLeast');
   const [restDays, setRestDays] = useState<number[]>(editing?.restDays ?? []);
+  const showHealth = useMemo(() => isHealthAvailable(), []);
+  const [health, setHealth] = useState<HealthLink | null>(editing?.health ?? null);
+  const healthInfo = health ? healthMetricInfo(health.metric) : null;
+  const pickHealthMetric = (metric: HealthMetric | null) => {
+    if (metric === null) {
+      setHealth(null);
+      return;
+    }
+    if (health?.metric === metric) return;
+    setHealth({ metric, goal: healthMetricInfo(metric).defaultGoal });
+    // 처음 연동할 때 건강 앱 읽기 권한을 묻는다
+    void requestHealthAccess();
+  };
+  const changeHealthGoal = (delta: number) => {
+    if (!health || !healthInfo) return;
+    setHealth({
+      ...health,
+      goal: Math.max(healthInfo.step, health.goal + delta * healthInfo.step),
+    });
+  };
   const toggleRestDay = (day: number) =>
     setRestDays((current) => {
       if (current.includes(day)) return current.filter((value) => value !== day);
@@ -204,6 +230,7 @@ export function AddRoutineSheet({
         dailyTarget,
         targetMode,
         restDays,
+        health,
       });
       onClose();
     } catch (cause) {
@@ -480,6 +507,121 @@ export function AddRoutineSheet({
               ? '쉬는 요일을 고르면 그날은 진행률·연속 기록·알림에서 빠져요.'
               : '고른 요일엔 안 해도 연속 기록이 이어지고 알림도 쉬어요.'}
           </Text>
+
+          {/* 건강 앱 연동 (iOS) */}
+          {showHealth ? (
+            <>
+              <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
+                건강 앱으로 자동 완료
+              </Text>
+              <View style={styles.healthRow}>
+                {[null, ...HEALTH_METRICS].map((item) => {
+                  const key = item?.key ?? null;
+                  const selected = (health?.metric ?? null) === key;
+                  return (
+                    <Pressable
+                      key={key ?? 'off'}
+                      onPress={() => pickHealthMetric(key)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={[
+                        styles.healthChip,
+                        { backgroundColor: selected ? colors.label : colors.fill },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.goalChipText,
+                          { color: selected ? colors.background : colors.secondaryLabel },
+                        ]}
+                      >
+                        {item ? (
+                          <>
+                            <Text style={emojiFont()}>{item.emoji}</Text> {item.label}
+                          </>
+                        ) : (
+                          '안 씀'
+                        )}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {health && healthInfo ? (
+                <>
+                  <View style={[styles.targetCard, { backgroundColor: colors.fill }]}>
+                    <Pressable
+                      onPress={() => changeHealthGoal(-1)}
+                      disabled={health.goal <= healthInfo.step}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="건강 목표 줄이기"
+                      style={({ pressed }) => [
+                        styles.targetStep,
+                        {
+                          backgroundColor: colors.surface,
+                          opacity: health.goal <= healthInfo.step ? 0.35 : pressed ? 0.6 : 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.targetStepText, { color: colors.label }]}>−</Text>
+                    </Pressable>
+                    <View style={styles.targetValue}>
+                      <Text style={[styles.targetNumber, { color: colors.label }]}>
+                        {health.goal.toLocaleString('ko-KR')}
+                      </Text>
+                      <Text style={[styles.targetUnit, { color: colors.secondaryLabel }]}>
+                        {healthInfo.unit} 이상
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => changeHealthGoal(1)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="건강 목표 늘리기"
+                      style={({ pressed }) => [
+                        styles.targetStep,
+                        { backgroundColor: colors.surface, opacity: pressed ? 0.6 : 1 },
+                      ]}
+                    >
+                      <Text style={[styles.targetStepText, { color: colors.label }]}>+</Text>
+                    </Pressable>
+                  </View>
+                  <View style={styles.goalRow}>
+                    {healthInfo.presets.map((preset) => {
+                      const selected = preset === health.goal;
+                      return (
+                        <Pressable
+                          key={preset}
+                          onPress={() => setHealth({ ...health, goal: preset })}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          style={[
+                            styles.goalChip,
+                            { backgroundColor: selected ? colors.label : colors.fill },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.goalChipText,
+                              { color: selected ? colors.background : colors.secondaryLabel },
+                            ]}
+                          >
+                            {preset.toLocaleString('ko-KR')}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : null}
+              <Text style={[styles.restHint, { color: colors.tertiaryLabel }]}>
+                {health && healthInfo
+                  ? `건강 앱의 오늘 ${healthInfo.label}이(가) ${health.goal.toLocaleString('ko-KR')}${healthInfo.unit}을 넘으면 앱을 열 때 자동으로 체크돼요.`
+                  : '걷기·운동·물·스트레칭 루틴을 건강 앱 기록으로 자동 체크할 수 있어요.'}
+              </Text>
+            </>
+          ) : null}
 
           {/* 알림 */}
           <View style={[styles.sectionRow, { marginTop: 10 }]}>
@@ -796,6 +938,18 @@ const REST_DAY_ORDER = [
 ];
 
 const styles = StyleSheet.create({
+  healthRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  healthChip: {
+    height: 34,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   restHint: {
     fontSize: 12,
     marginTop: 6,

@@ -1,4 +1,5 @@
 import { normalizeRestDays } from '../utils/targets';
+import { normalizeHealthLink } from '../storage/health';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -15,7 +16,7 @@ import type { WidgetToggle } from '../storage/androidWidget';
 import { loadState, saveState } from '../storage/routineStorage';
 import { fromDateKey, todayKey } from '../utils/date';
 import { hasTarget, isTargetMet, resolveCompletions } from '../utils/targets';
-import type { TargetMode } from '../models/types';
+import type { HealthLink, HealthMetric, TargetMode } from '../models/types';
 import { completionKey, getRoutineWeekProgress, getWeekDays } from '../utils/week';
 
 /** 루틴 추가/수정 시 화면에서 받아오는 값 */
@@ -32,6 +33,8 @@ export interface RoutineDraft {
   targetMode?: TargetMode;
   /** 쉬는 요일 (0=일~6=토) — 빈 배열이면 지운다 (생략하면 그대로 둔다) */
   restDays?: number[];
+  /** 건강 앱 연동 — null 이면 끈다 (생략하면 그대로 둔다) */
+  health?: HealthLink | null;
 }
 
 /** 초안의 선택 필드(알림·단위)를 루틴에 반영한다 */
@@ -54,6 +57,11 @@ function applyOptional(routine: Routine, draft: RoutineDraft): Routine {
       delete next.dailyTarget;
       delete next.targetMode;
     }
+  }
+  if (draft.health !== undefined) {
+    const health = normalizeHealthLink(draft.health);
+    if (health) next.health = health;
+    else delete next.health;
   }
   if (draft.restDays !== undefined) {
     const restDays = normalizeRestDays(draft.restDays);
@@ -502,6 +510,40 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
   );
 
   /**
+   * 건강 앱 합계로 자동 완료 — 목표를 넘긴 연동 루틴을 그날 완료로 기록한다.
+   * 완료만 켜고 끄지는 않는다 (직접 해제한 기록을 건드리지 않도록 같은 날 한 번만 켠다).
+   */
+  const healthAppliedRef = useRef(new Set<string>());
+  const applyHealthTotals = useCallback(
+    (dateKey: string, totals: Partial<Record<HealthMetric, number>>) => {
+      const prev = stateRef.current;
+      if (!prev) return;
+      const completions = { ...prev.completions };
+      const counts = { ...prev.counts };
+      let changed = false;
+      for (const routine of prev.routines) {
+        if (!routine.health) continue;
+        const value = totals[routine.health.metric] ?? 0;
+        if (value < routine.health.goal) continue;
+        const key = completionKey(dateKey, routine.id);
+        if (healthAppliedRef.current.has(key)) continue;
+        healthAppliedRef.current.add(key);
+        if (completions[key] !== undefined) continue;
+        if (hasTarget(routine)) {
+          if (routine.targetMode === 'atMost') continue;
+          counts[key] = Math.max(counts[key] ?? 0, routine.dailyTarget ?? 1);
+        }
+        completions[key] = Date.now();
+        changed = true;
+      }
+      if (!changed) return;
+      commit({ ...prev, completions, counts, updatedAt: Date.now() });
+      haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+    },
+    [commit, haptic],
+  );
+
+  /**
    * 그날 그 루틴의 메모·수치를 남긴다. 둘 다 비우면 기록을 지운다.
    * 수치를 0보다 크게 적으면 그날 완료로도 체크한다 (기록했는데 체크가 비어 있으면 어색하다).
    */
@@ -558,6 +600,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
     setEntry,
     toggleCompletion,
     applyWidgetToggles,
+    applyHealthTotals,
     addRoutine,
     updateRoutine,
     deleteRoutine,

@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "20",
+          "date": "2026-11-29T14:29:50Z",
+          "size": 9009881,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b20.ipa",
+          "localizedDescription": "빌드 20 · bddbab4 · feat: 카드 편집 모드 — 카드 아무 데나 눌러 끌어서 자리 이동, 톡 누르면 선택 (≡ 핸들 제거)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "19",
           "date": "2026-11-29T14:15:30Z",
           "size": 9008792,

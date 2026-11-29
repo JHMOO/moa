@@ -38,6 +38,8 @@ struct MoaItem: Decodable, Identifiable {
   let completedDays: [Bool]?
   let isCompletedToday: Bool
   let currentStreak: Int?
+  /// 쉬는 요일 (0=일 ~ 6=토) — 그날 안 했으면 흐리게, 오늘 진행률에서 뺀다
+  let restDays: [Int]?
 }
 
 struct MoaStats: Decodable {
@@ -67,6 +69,8 @@ struct MoaStatsItem: Decodable, Identifiable {
   let completedDays: [Bool]?
   let monthCells: [MoaMonthCell?]?
   let yearWeeks: [MoaYearWeek]?
+  /// 쉬는 요일 (0=일 ~ 6=토) — 안 한 쉬는 날 칸은 미래 칸처럼 옅게
+  let restDays: [Int]?
 }
 
 struct MoaMonthCell: Decodable {
@@ -87,20 +91,6 @@ struct MoaYearDay: Decodable {
   let done: Bool
   let isToday: Bool
   let isFuture: Bool
-}
-
-extension MoaStatsItem {
-  /// 오늘 칸의 완료 여부 (월간·연간은 오늘 칸, 주간은 오늘 요일)
-  func doneToday(weekday: Int) -> Bool {
-    if let cells = monthCells {
-      for case let cell? in cells where cell.isToday { return cell.done }
-    }
-    if let weeks = yearWeeks {
-      for week in weeks { for day in week.days where day.isToday { return day.done } }
-    }
-    if let days = completedDays, weekday < days.count { return days[weekday] }
-    return false
-  }
 }
 
 // MARK: - 자정 이후 표시
@@ -137,7 +127,8 @@ extension MoaSnapshot {
           count: 0, denominator: item.denominator, ratio: 0, isGoalReached: false,
           completedDays: item.completedDays.map { $0.map { _ in false } },
           monthCells: item.monthCells == nil ? nil : newMonthCells,
-          yearWeeks: nil
+          yearWeeks: nil,
+          restDays: item.restDays
         )
       }
       let cells = item.monthCells?.map { cell -> MoaMonthCell? in
@@ -153,7 +144,8 @@ extension MoaSnapshot {
       return MoaStatsItem(
         id: item.id, title: item.title, emoji: item.emoji, color: item.color,
         count: item.count, denominator: item.denominator, ratio: item.ratio, isGoalReached: item.isGoalReached,
-        completedDays: item.completedDays, monthCells: cells, yearWeeks: weeks
+        completedDays: item.completedDays, monthCells: cells, yearWeeks: weeks,
+        restDays: item.restDays
       )
     }
 
@@ -192,6 +184,21 @@ enum MoaDate {
   static func weekStartKey(_ date: Date) -> String {
     let start = calendar.date(byAdding: .day, value: -mondayIndex(date), to: date) ?? date
     return key(for: start)
+  }
+
+  /// `YYYY-MM-DD` 의 요일 (0=일 ~ 6=토, 앱의 restDays 와 같은 값). 못 읽으면 nil
+  static func sundayWeekday(ofKey key: String) -> Int? {
+    let parts = key.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3,
+      let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    else { return nil }
+    return calendar.component(.weekday, from: date) - 1
+  }
+
+  /// 그날이 쉬는 날인지
+  static func isRest(_ restDays: [Int]?, key: String) -> Bool {
+    guard let restDays, !restDays.isEmpty, let weekday = sundayWeekday(ofKey: key) else { return false }
+    return restDays.contains(weekday)
   }
 
   static func nextMidnight(after date: Date) -> Date {
@@ -254,73 +261,6 @@ enum MoaStore {
   static func load() -> MoaSnapshot? {
     guard let data = loadData() else { return nil }
     return try? JSONDecoder().decode(MoaSnapshot.self, from: data)
-  }
-
-  /// 점검용: 위젯이 실제로 읽은 내용을 App Group 의 `widget_debug.json` 에 크기별로 남긴다.
-  /// 앱의 위젯 탭이 이 내용을 작게 보여 준다.
-  static func loadAndRecord(family: String) -> MoaSnapshot? {
-    var info: [String: Any] = [
-      "at": ISO8601DateFormatter().string(from: Date()),
-      "group": groupIdentifier,
-      "container": container != nil,
-    ]
-    var snapshot: MoaSnapshot?
-    if let url = snapshotURL, let data = try? Data(contentsOf: url) {
-      info["source"] = "file"
-      info["bytes"] = data.count
-      do {
-        snapshot = try JSONDecoder().decode(MoaSnapshot.self, from: data)
-      } catch {
-        info["error"] = String(String(describing: error).prefix(300))
-      }
-    } else if let data = defaults?.string(forKey: snapshotKey)?.data(using: .utf8) {
-      info["source"] = "defaults"
-      info["bytes"] = data.count
-      snapshot = try? JSONDecoder().decode(MoaSnapshot.self, from: data)
-    } else {
-      info["source"] = "none"
-    }
-    if let snapshot {
-      info["today"] = snapshot.today.items.count
-      info["period"] = snapshot.stats.period
-      info["stats"] = snapshot.stats.list.count
-      info["statsDone"] = snapshot.stats.completedTotal ?? -1
-      info["statsDen"] = snapshot.stats.denominatorTotal ?? -1
-    }
-    if let folder = container {
-      let url = folder.appendingPathComponent("widget_debug.json")
-      var all = ((try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
-      all[family] = info
-      if let out = try? JSONSerialization.data(withJSONObject: all) {
-        try? out.write(to: url, options: .atomic)
-      }
-    }
-    return snapshot
-  }
-
-  /// 점검용 빌드 표시 — 위젯이 새 코드로 그려졌는지 확인한다.
-  static let build = "w7"
-
-  /// 점검용: 달성률 위젯이 마지막으로 그려진 시각을 `widget_debug.json` 의 `render` 에 남긴다.
-  static func recordRender(family: String, period: String, dark: Bool) {
-    guard let folder = container else { return }
-    let url = folder.appendingPathComponent("widget_debug.json")
-    var all = ((try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
-    all["render"] = ["at": ISO8601DateFormatter().string(from: Date()), "build": build, "family": family, "period": period, "dark": dark]
-    if let out = try? JSONSerialization.data(withJSONObject: all) {
-      try? out.write(to: url, options: .atomic)
-    }
-  }
-
-  /// 점검용: 위젯 버튼이 실제로 눌려 실행됐는지 `widget_debug.json` 의 `tap` 에 남긴다.
-  static func recordTap(routineId: String, source: String) {
-    guard let folder = container else { return }
-    let url = folder.appendingPathComponent("widget_debug.json")
-    var all = ((try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
-    all["tap"] = ["at": ISO8601DateFormatter().string(from: Date()), "id": routineId, "from": source]
-    if let out = try? JSONSerialization.data(withJSONObject: all) {
-      try? out.write(to: url, options: .atomic)
-    }
   }
 
   private static func loadRaw() -> [String: Any]? {

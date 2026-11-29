@@ -63,10 +63,16 @@ public class MoaWidgetModule: Module {
       }
       // 예전 위젯이 읽던 자리도 비워 둔다 (파일을 먼저 읽는다).
       MoaAppGroup.defaults?.removeObject(forKey: MoaAppGroup.snapshotKey)
+      // 예전 점검용 빌드가 남긴 widget_debug.json 은 더 쓰지 않으므로 지운다.
+      if let debugURL = MoaAppGroup.container?.appendingPathComponent("widget_debug.json"),
+        FileManager.default.fileExists(atPath: debugURL.path)
+      {
+        try? FileManager.default.removeItem(at: debugURL)
+      }
       WidgetCenter.shared.reloadAllTimelines()
     }
 
-    /// 점검용: 앱이 쓴 스냅샷과 위젯이 마지막으로 읽은 내용을 한 줄 JSON 으로.
+    /// 점검용(설정 › 개발자 정보): 앱이 쓴 스냅샷의 크기·기간을 한 줄 JSON 으로.
     Function("debugInfo") { () -> String in
       var info: [String: Any] = ["group": MoaAppGroup.identifier, "container": MoaAppGroup.container != nil]
       if let url = MoaAppGroup.snapshotURL, let data = try? Data(contentsOf: url) {
@@ -79,12 +85,6 @@ public class MoaWidgetModule: Module {
         }
       } else {
         info["bytes"] = -1
-      }
-      if let url = MoaAppGroup.container?.appendingPathComponent("widget_debug.json"),
-        let data = try? Data(contentsOf: url),
-        let widget = try? JSONSerialization.jsonObject(with: data)
-      {
-        info["widget"] = widget
       }
       guard let out = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]),
         let text = String(data: out, encoding: .utf8)

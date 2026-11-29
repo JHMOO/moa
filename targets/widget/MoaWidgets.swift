@@ -24,7 +24,7 @@ struct MoaProvider: TimelineProvider {
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<MoaEntry>) -> Void) {
     let now = Date()
-    let snapshot = MoaStore.loadAndRecord(family: String(describing: context.family))
+    let snapshot = MoaStore.load()
     let midnight = MoaDate.nextMidnight(after: now)
     // 자정이 지나면 '오늘' 체크를 비운 화면으로 넘어가고, 다음 자정에 다시 묻는다.
     let entries = [MoaEntry(date: now, snapshot: snapshot), MoaEntry(date: midnight, snapshot: snapshot)]
@@ -67,7 +67,7 @@ struct MoaStatsProvider: AppIntentTimelineProvider {
 
   func timeline(for configuration: StatsConfigIntent, in context: Context) async -> Timeline<MoaEntry> {
     let now = Date()
-    let snapshot = MoaStore.loadAndRecord(family: String(describing: context.family))
+    let snapshot = MoaStore.load()
     let midnight = MoaDate.nextMidnight(after: now)
     let period = configuration.period.period
     return Timeline(
@@ -300,11 +300,17 @@ struct TodayWidgetView: View {
   private func content(palette: MoaPalette) -> some View {
     if let snapshot = entry.snapshot {
       let metrics = MoaMetrics.of(family)
-      let stale = snapshot.todayKey != MoaDate.key(for: entry.date)
+      let nowKey = MoaDate.key(for: entry.date)
+      let stale = snapshot.todayKey != nowKey
       let all = snapshot.today.list
       let shown = Array(all.prefix(MoaCapacity.today(family)))
       let total = max(snapshot.today.totalCount ?? all.count, all.count)
       let done = stale ? 0 : (snapshot.today.completedToday ?? all.filter(\.isCompletedToday).count)
+      // 쉬는 날인데 안 한 루틴은 오늘 진행률에서 뺀다 (앱의 루틴 화면과 같은 규칙)
+      let isResting: (MoaItem) -> Bool = { item in
+        !(!stale && item.isCompletedToday) && MoaDate.isRest(item.restDays, key: nowKey)
+      }
+      let progressTotal = max(done, total - all.filter(isResting).count)
       let isGrid = family == .systemLarge
 
       VStack(alignment: .leading, spacing: 7) {
@@ -314,7 +320,7 @@ struct TodayWidgetView: View {
           metrics: metrics,
           palette: palette
         ) {
-          Text("\(done)/\(total)")
+          Text("\(done)/\(progressTotal)")
             .font(.system(size: metrics.badge, weight: .bold).monospacedDigit())
             .contentTransition(.numericText())
             .foregroundStyle(palette.label)
@@ -338,6 +344,7 @@ struct TodayWidgetView: View {
                   TodayRow(
                     item: item,
                     isDone: !stale && item.isCompletedToday,
+                    resting: isResting(item),
                     compact: isGrid,
                     metrics: metrics,
                     palette: palette
@@ -388,6 +395,8 @@ struct MoaCheck: View {
 struct TodayRow: View {
   let item: MoaItem
   let isDone: Bool
+  /// 쉬는 날 (아직 안 함) — 흐리게
+  let resting: Bool
   let compact: Bool
   let metrics: MoaMetrics
   let palette: MoaPalette
@@ -411,6 +420,7 @@ struct TodayRow: View {
       }
       .padding(.horizontal, 2)
       .frame(maxHeight: .infinity)
+      .opacity(resting ? 0.45 : 1)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -442,7 +452,6 @@ struct StatsWidgetView: View {
 
   var body: some View {
     let palette = MoaPalette(snapshot: entry.snapshot, scheme: scheme)
-    let _ = MoaStore.recordRender(family: String(describing: family), period: entry.period ?? "app", dark: scheme == .dark)
     content(palette: palette)
       .containerBackground(palette.background, for: .widget)
   }
@@ -460,7 +469,6 @@ struct StatsWidgetView: View {
       let total = max(stats.items.count + (stats.hiddenCount ?? 0), all.count)
       let percent = Int((stats.ratio * 100).rounded())
       let columns = MoaCapacity.statsColumns(family, period: period)
-      let weekday = MoaDate.mondayIndex(entry.date)
 
       VStack(alignment: .leading, spacing: 7) {
         MoaHeader(
@@ -499,8 +507,7 @@ struct StatsWidgetView: View {
                 ForEach(row) { item in
                   // 칸 전체가 버튼: 누르면 앱을 열지 않고 오늘 체크가 바뀐다 (오늘 위젯과 같은 방식)
                   Button(intent: ToggleRoutineIntent(routineId: item.id, source: "stats-\(period)")) {
-                    StatsCell(item: item, period: period, unit: stats.unit ?? "",
-                              doneToday: item.doneToday(weekday: weekday), palette: palette)
+                    StatsCell(item: item, period: period, unit: stats.unit ?? "", palette: palette)
                       .frame(maxWidth: .infinity, alignment: .topLeading)
                       .contentShape(Rectangle())
                   }
@@ -519,7 +526,7 @@ struct StatsWidgetView: View {
             ForEach(shown) { item in
               Button(intent: ToggleRoutineIntent(routineId: item.id, source: "stats-\(period)")) {
                 StatsRow(item: item, period: period, unit: stats.unit ?? "", metrics: metrics,
-                         family: family, doneToday: item.doneToday(weekday: weekday), palette: palette)
+                         family: family, palette: palette)
                   .contentShape(Rectangle())
               }
               .buttonStyle(.plain)
@@ -545,7 +552,6 @@ struct StatsRow: View {
   let unit: String
   let metrics: MoaMetrics
   let family: WidgetFamily
-  let doneToday: Bool
   let palette: MoaPalette
 
   var body: some View {
@@ -578,12 +584,13 @@ struct StatsRow: View {
   private func visual(color: Color) -> some View {
     let small = family == .systemSmall
     if period == "week", let days = item.completedDays {
-      WeekDots(days: days, color: color, dot: small ? 6.5 : (family == .systemMedium ? 8.5 : 10), palette: palette)
+      WeekDots(days: days, color: color, dot: small ? 6.5 : (family == .systemMedium ? 8.5 : 10),
+               restDays: item.restDays, palette: palette)
     } else if period == "month", let cells = item.monthCells {
       MonthTiles(cells: cells.compactMap { $0 }, color: color, columns: small ? 11 : 16, rows: small ? 3 : 2,
-                 cell: small ? 3.4 : 5.5, palette: palette)
+                 cell: small ? 3.4 : 5.5, restDays: item.restDays, palette: palette)
     } else if period == "year", let weeks = item.yearWeeks {
-      YearGrass(weeks: weeks, color: color, palette: palette)
+      YearGrass(weeks: weeks, color: color, restDays: item.restDays, palette: palette)
         .frame(maxWidth: .infinity)
     } else {
       MoaProgressBar(ratio: item.ratio, color: color, track: palette.barTrack, height: 5)
@@ -596,7 +603,6 @@ struct StatsCell: View {
   let item: MoaStatsItem
   let period: String
   let unit: String
-  let doneToday: Bool
   let palette: MoaPalette
 
   var body: some View {
@@ -619,12 +625,13 @@ struct StatsCell: View {
         }
       }
       if period == "week", let days = item.completedDays {
-        WeekDots(days: days, color: color, dot: 10, palette: palette)
+        WeekDots(days: days, color: color, dot: 10, restDays: item.restDays, palette: palette)
           .frame(maxWidth: .infinity)
       } else if period == "month", let cells = item.monthCells {
-        MonthTiles(cells: cells.compactMap { $0 }, color: color, columns: 16, rows: 2, cell: 6, palette: palette)
+        MonthTiles(cells: cells.compactMap { $0 }, color: color, columns: 16, rows: 2, cell: 6,
+                   restDays: item.restDays, palette: palette)
       } else if period == "year", let weeks = item.yearWeeks {
-        YearGrass(weeks: weeks, color: color, palette: palette)
+        YearGrass(weeks: weeks, color: color, restDays: item.restDays, palette: palette)
       }
     }
     .padding(.horizontal, 4)
@@ -636,14 +643,19 @@ struct WeekDots: View {
   let days: [Bool]
   let color: Color
   let dot: CGFloat
+  /// 쉬는 요일 (0=일 ~ 6=토)
+  var restDays: [Int]? = nil
   let palette: MoaPalette
 
   var body: some View {
     HStack(spacing: max(1.5, dot * 0.28)) {
-      ForEach(Array(days.enumerated()), id: \.offset) { _, done in
+      ForEach(Array(days.enumerated()), id: \.offset) { index, done in
+        // 월=0 … 일=6 → 일=0 … 토=6. 쉬는 날(안 함)은 테두리 없는 옅은 칸
+        let resting = !done && (restDays?.contains((index + 1) % 7) ?? false)
+        let empty = palette.isDark ? palette.emptyCell : Color.clear
         RoundedRectangle(cornerRadius: dot * 0.35)
-          .strokeBorder(done ? color : (palette.isDark ? Color.clear : palette.hairline), lineWidth: 1)
-          .background(RoundedRectangle(cornerRadius: dot * 0.35).fill(done ? color : (palette.isDark ? palette.emptyCell : Color.clear)))
+          .strokeBorder(done ? color : (palette.isDark || resting ? Color.clear : palette.hairline), lineWidth: 1)
+          .background(RoundedRectangle(cornerRadius: dot * 0.35).fill(done ? color : (resting ? palette.futureCell : empty)))
           .frame(width: dot, height: dot)
       }
     }
@@ -695,6 +707,8 @@ struct MonthTiles: View {
   let columns: Int
   let rows: Int
   let cell: CGFloat
+  /// 쉬는 요일 (0=일 ~ 6=토) — 안 한 쉬는 날은 미래 칸처럼 옅게
+  var restDays: [Int]? = nil
   let palette: MoaPalette
 
   private func shape(_ include: (MoaMonthCell) -> Bool) -> TileGridShape {
@@ -705,15 +719,28 @@ struct MonthTiles: View {
     return TileGridShape(positions: positions, columns: columns, rows: rows, maxSide: cell, gapRatio: 0, minGap: 1)
   }
 
+  /// 1일의 요일 (0=일 ~ 6=토) — 칸마다 날짜를 읽지 않고 첫 칸에서 한 번만 구한다
+  private var firstWeekday: Int? {
+    guard let restDays, !restDays.isEmpty, let first = cells.first, let key = first.dateKey,
+      let weekday = MoaDate.sundayWeekday(ofKey: key)
+    else { return nil }
+    return ((weekday - (first.day - 1)) % 7 + 7) % 7
+  }
+
   @Environment(\.widgetRenderingMode) private var renderingMode
 
   var body: some View {
     let gap: CGFloat = 1
     // 틴트·투명 홈 화면은 색이 한 가지로 바뀌므로 빈 칸을 흰색 섞인 칸으로 둔다.
     let tinted = renderingMode != .fullColor
+    let start = firstWeekday
+    let rest: (MoaMonthCell) -> Bool = { day in
+      guard let start, let restDays else { return false }
+      return restDays.contains((start + day.day - 1) % 7)
+    }
     ZStack(alignment: .topLeading) {
-      shape { !$0.done && !$0.isFuture }.fill(tinted ? Color.white.opacity(0.25) : palette.emptyCell)
-      shape { !$0.done && $0.isFuture }.fill(tinted ? Color.white.opacity(0.1) : palette.futureCell)
+      shape { !$0.done && !$0.isFuture && !rest($0) }.fill(tinted ? Color.white.opacity(0.25) : palette.emptyCell)
+      shape { !$0.done && ($0.isFuture || rest($0)) }.fill(tinted ? Color.white.opacity(0.1) : palette.futureCell)
       shape { $0.done }.fill(color)
       shape { $0.isToday }.stroke(color, lineWidth: 1)
     }
@@ -727,13 +754,17 @@ struct MonthTiles: View {
 struct YearGrass: View {
   let weeks: [MoaYearWeek]
   let color: Color
+  /// 쉬는 요일 (0=일 ~ 6=토) — 안 한 쉬는 날은 미래 칸처럼 옅게
+  var restDays: [Int]? = nil
   let palette: MoaPalette
 
-  private func shape(_ include: (MoaYearDay) -> Bool) -> TileGridShape {
+  /// 줄(월=0 … 일=6)과 칸 → 포함 여부
+  private func shape(_ include: (MoaYearDay, Bool) -> Bool) -> TileGridShape {
     var positions: [(Int, Int)] = []
     for (w, week) in weeks.enumerated() {
-      for (d, day) in week.days.enumerated() where day.inYear && include(day) {
-        positions.append((w, d))
+      for (d, day) in week.days.enumerated() {
+        let rest = restDays?.contains((d + 1) % 7) ?? false
+        if day.inYear && include(day, rest) { positions.append((w, d)) }
       }
     }
     return TileGridShape(positions: positions, columns: max(weeks.count, 1), rows: 7, maxSide: 5, gapRatio: 0.22, minGap: 0.5)
@@ -744,9 +775,9 @@ struct YearGrass: View {
   var body: some View {
     let tinted = renderingMode != .fullColor
     ZStack(alignment: .topLeading) {
-      shape { !$0.done && !$0.isFuture }.fill(tinted ? Color.white.opacity(0.25) : palette.emptyCell)
-      shape { !$0.done && $0.isFuture }.fill(tinted ? Color.white.opacity(0.1) : palette.futureCell)
-      shape { $0.done }.fill(color)
+      shape { day, rest in !day.done && !day.isFuture && !rest }.fill(tinted ? Color.white.opacity(0.25) : palette.emptyCell)
+      shape { day, rest in !day.done && (day.isFuture || rest) }.fill(tinted ? Color.white.opacity(0.1) : palette.futureCell)
+      shape { day, _ in day.done }.fill(color)
     }
     .frame(height: 7 * 5 + 6 * 1.1)
   }

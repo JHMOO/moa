@@ -9,6 +9,7 @@ import {
   toDateKey,
   weekdayIndex,
 } from './date';
+import { isRestDay } from './targets';
 import { completionKey } from './week';
 
 /**
@@ -76,10 +77,7 @@ export function getPeriodRange(
       period,
       startKey: toDateKey(start),
       lastKey: toDateKey(last),
-      elapsedDays: Math.max(
-        0,
-        Math.min(daysBetween(start, last), daysBetween(start, todayStart)),
-      ),
+      elapsedDays: Math.max(0, Math.min(daysBetween(start, last), daysBetween(start, todayStart))),
       totalDays: last.getDate(),
       label: `${formatYearMonth(reference)} · 1일~${last.getDate()}일`,
       year: reference.getFullYear(),
@@ -92,7 +90,8 @@ export function getPeriodRange(
     period,
     startKey: toDateKey(start),
     lastKey: toDateKey(last),
-    elapsedDays: Math.max(0, Math.min(365, daysBetween(start, todayStart))),
+    // 윤년(366일)도 12월 31일까지 센다
+    elapsedDays: Math.max(0, Math.min(daysBetween(start, last), daysBetween(start, todayStart))),
     totalDays: daysBetween(start, last),
     label: `${reference.getFullYear()}년 · 1월~12월`,
     year: reference.getFullYear(),
@@ -169,25 +168,39 @@ export function getPeriodStat(
   const counts = countCompletions(log, range.startKey, range.lastKey);
   const unit: '회' | '일' = period === 'week' ? '회' : '일';
 
+  // 지나간 마지막 날 (오늘 또는 기간 끝) — 쉬는 날을 셀 범위
+  const elapsedLastKey =
+    range.elapsedDays > 0
+      ? toDateKey(addDays(fromKey(range.startKey), range.elapsedDays - 1))
+      : null;
+
   const routineStats = routines.map<RoutinePeriodStat>((routine) => {
     const count = counts[routine.id] ?? 0;
     const goal = Math.max(1, Math.min(7, routine.weeklyGoal));
-    const denominator = period === 'week' ? goal : Math.max(1, range.elapsedDays);
+    // 쉬는 날은 루틴 화면처럼 '안 한 날'로 치지 않는다
+    //  - 주간: 쉬는 요일을 뺀 날 수보다 목표가 크면 그만큼으로 줄인다 (예: 매일 + 주말 쉼 → 5회)
+    //  - 월간·연간: 지나간 날 중 안 한 쉬는 날은 분모에서 뺀다 (쉬는 날에 했으면 그대로 센다)
+    const restCount = routine.restDays?.length ?? 0;
+    const denominator =
+      period === 'week'
+        ? Math.max(1, Math.min(goal, 7 - restCount))
+        : Math.max(
+            0,
+            range.elapsedDays -
+              (elapsedLastKey ? restDaysMissed(routine, log, range.startKey, elapsedLastKey) : 0),
+          );
     return {
       routine,
       color: routinePointColor(routine),
       count,
       denominator,
-      ratio: Math.min(1, count / denominator),
-      isGoalReached: count >= denominator,
+      ratio: denominator === 0 ? 0 : Math.min(1, count / denominator),
+      isGoalReached: denominator > 0 && count >= denominator,
     };
   });
 
   const totalCompleted = routineStats.reduce((sum, item) => sum + item.count, 0);
-  const totalDenominator = routineStats.reduce(
-    (sum, item) => sum + item.denominator,
-    0,
-  );
+  const totalDenominator = routineStats.reduce((sum, item) => sum + item.denominator, 0);
 
   return {
     range,
@@ -199,6 +212,30 @@ export function getPeriodStat(
     routinesAchieved: routineStats.filter((item) => item.isGoalReached).length,
     activeDays: countActiveDays(log, range.startKey, range.lastKey),
   };
+}
+
+/** `YYYY-MM-DD` → 그날 00:00 (로컬) */
+function fromKey(key: ISODateKey): Date {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+/** 기간 안(양끝 포함)에서 쉬는 날인데 하지 않은 날 수 */
+export function restDaysMissed(
+  routine: Routine,
+  log: CompletionLog,
+  startKey: ISODateKey,
+  lastKey: ISODateKey,
+): number {
+  if (!routine.restDays || routine.restDays.length === 0) return 0;
+  let missed = 0;
+  for (let day = fromKey(startKey); toDateKey(day) <= lastKey; day = addDays(day, 1)) {
+    const dateKey = toDateKey(day);
+    if (isRestDay(routine, dateKey) && log[completionKey(dateKey, routine.id)] === undefined) {
+      missed += 1;
+    }
+  }
+  return missed;
 }
 
 /** 월간 그리드 한 칸 (달 시작 전 빈칸은 null) */
@@ -289,11 +326,6 @@ export function getYearGrass(
 }
 
 /** 그 루틴이 그날 완료됐는지 (그리드 셀 색칠용) */
-export function isRoutineDone(
-  log: CompletionLog,
-  dateKey: ISODateKey,
-  routineId: string,
-): boolean {
+export function isRoutineDone(log: CompletionLog, dateKey: ISODateKey, routineId: string): boolean {
   return log[completionKey(dateKey, routineId)] !== undefined;
 }
-

@@ -6,6 +6,7 @@ import { emojiFont } from '../constants/emojiFont';
 import type { CompletionLog, Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { isRoutineDone, type MonthCell, type RoutinePeriodStat } from '../utils/periods';
+import { isRestDay } from '../utils/targets';
 import { useDoneIntensity, useTargetFailed } from './DoneIntensity';
 
 interface StatMonthTileProps {
@@ -42,7 +43,7 @@ export const StatMonthTile = memo(function StatMonthTile({
   const cell = Math.max(8, Math.floor((width - PADDING * 2 - GAP * 6) / 7));
 
   const weeks = useMemo(() => {
-    const rows: Array<Array<{ cell: MonthCell; done: boolean } | null>> = [];
+    const rows: Array<Array<{ cell: MonthCell; done: boolean; resting: boolean } | null>> = [];
     for (let index = 0; index < monthGrid.length; index += 7) {
       rows.push(
         monthGrid.slice(index, index + 7).map((day) =>
@@ -50,13 +51,14 @@ export const StatMonthTile = memo(function StatMonthTile({
             ? {
                 cell: day,
                 done: isRoutineDone(completions, day.dateKey, stat.routine.id),
+                resting: isRestDay(stat.routine, day.dateKey),
               }
             : null,
         ),
       );
     }
     return rows;
-  }, [monthGrid, completions, stat.routine.id]);
+  }, [monthGrid, completions, stat.routine]);
 
   return (
     <Pressable
@@ -112,9 +114,10 @@ export const StatMonthTile = memo(function StatMonthTile({
                       : isFailed(stat.routine.id, day.cell.dateKey)
                         ? colors.danger
                         : colors.track,
+                    // 쉬는 날(안 함)은 미래 칸처럼 옅게 — '안 한 날'로 보이지 않게
                     opacity: day.done
                       ? intensity(stat.routine.id, day.cell.dateKey)
-                      : day.cell.isFuture
+                      : day.cell.isFuture || day.resting
                         ? 0.4
                         : 1,
                   }}

@@ -3,18 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { routinePointColor } from '../constants/emojiPalette';
 import type { CompletionLog, ISODateKey, PersistedState, Routine } from '../models/types';
 import { startOfWeek, toDateKey } from '../utils/date';
-import {
-  getCurrentStreak,
-  getRoutineWeekProgress,
-  getWeekDays,
-  isCompleted,
-} from '../utils/week';
-import {
-  getMonthGrid,
-  getPeriodStat,
-  getYearGrass,
-  type StatsPeriod,
-} from '../utils/periods';
+import { isRestDay } from '../utils/targets';
+import { getCurrentStreak, getRoutineWeekProgress, getWeekDays, isCompleted } from '../utils/week';
+import { getMonthGrid, getPeriodStat, getYearGrass, type StatsPeriod } from '../utils/periods';
 import {
   WIDGET_TODAY_CAPACITY,
   isPeriodAllowed,
@@ -69,6 +60,13 @@ export interface WidgetRoutineItem {
   isCompletedToday: boolean;
   /** 오늘까지 이어진 연속 달성 일수 */
   currentStreak: number;
+  /**
+   * 쉬는 요일 (0=일 ~ 6=토, 루틴과 같은 값) — 없으면 쉬는 날 없음 (v3.3 추가 필드).
+   * 위젯은 그리는 날짜의 요일로 다시 판단한다 (자정이 지나 앱을 열기 전에도 맞게).
+   */
+  restDays?: number[];
+  /** 스냅샷 날짜가 쉬는 날이고 아직 안 했는지 — 미리보기용 */
+  isRestToday?: boolean;
 }
 
 /** ① 오늘 루틴 체크 위젯 */
@@ -83,6 +81,8 @@ export interface WidgetTodayPayload {
   totalCount: number;
   /** 그중 오늘 완료한 수 */
   completedToday: number;
+  /** 오늘 진행률의 분모 — 쉬는 날인데 안 한 루틴은 뺀다 (루틴 화면과 같은 규칙, v3.3) */
+  progressTotal?: number;
   items: WidgetRoutineItem[];
   /**
    * 규격 상한과 무관한 전체 목록 (최대 24개).
@@ -143,6 +143,8 @@ export interface WidgetStatsItem {
   monthCells?: Array<WidgetMonthCell | null>;
   /** 연간: 52~53주 × 월~일 잔디 */
   yearWeeks?: WidgetYearWeek[];
+  /** 쉬는 요일 (0=일 ~ 6=토) — 그 날 안 한 칸은 옅게 그린다 (v3.3 추가 필드) */
+  restDays?: number[];
 }
 
 /** ② 달성률 위젯 (주간 · 월간 · 연간) */
@@ -221,7 +223,10 @@ export interface WidgetSnapshot {
    * 하루 목표 횟수가 있는 루틴 — 위젯에서 누르면 체크 대신 횟수 +1 로 처리한다.
    * `day` 날짜의 횟수가 `today`. 날짜가 바뀌었으면 0 부터 센다.
    */
-  counted?: Record<string, { target: number; mode: 'atLeast' | 'atMost'; day: ISODateKey; today: number }>;
+  counted?: Record<
+    string,
+    { target: number; mode: 'atLeast' | 'atMost'; day: ISODateKey; today: number }
+  >;
 }
 
 function toItem(
@@ -243,7 +248,20 @@ function toItem(
     completedDays: progress.completedDays,
     isCompletedToday: isCompleted(log, today, routine.id),
     currentStreak: getCurrentStreak(log, routine.id, reference),
+    ...(routine.restDays?.length
+      ? {
+          restDays: routine.restDays,
+          isRestToday: isRestDay(routine, today) && !isCompleted(log, today, routine.id),
+        }
+      : {}),
   };
+}
+
+/** 쉬는 요일 목록에 그날(`YYYY-MM-DD`)이 들어 있는지 — 위젯 미리보기용 */
+export function isRestOn(restDays: readonly number[] | undefined, dateKey: ISODateKey): boolean {
+  if (!restDays || restDays.length === 0) return false;
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return restDays.includes(new Date(year, month - 1, day).getDay());
 }
 
 export function buildTodayWidgetPayload(
@@ -257,9 +275,7 @@ export function buildTodayWidgetPayload(
   const selected = pickWidgetRoutines(routines, settings);
   const all = selected.map((routine) => toItem(routine, log, days, today, reference));
 
-  const visible = settings.showCompleted
-    ? all
-    : all.filter((item) => !item.isCompletedToday);
+  const visible = settings.showCompleted ? all : all.filter((item) => !item.isCompletedToday);
   // ★ 루틴 화면에서 정한 순서를 위젯도 그대로 따른다 (완료한 항목을 아래로 몰지 않는다).
   //   순서 편집의 결과가 위젯에 바로 보여야 '동기화됐다'고 느낄 수 있다.
   const ordered = visible;
@@ -279,6 +295,7 @@ export function buildTodayWidgetPayload(
     capacity,
     totalCount: all.length,
     completedToday: all.filter((item) => item.isCompletedToday).length,
+    progressTotal: all.filter((item) => !item.isRestToday).length,
     items,
     allItems,
     hiddenCount: Math.max(0, ordered.length - items.length),
@@ -326,8 +343,7 @@ export function buildStatsWidgetPayload(
       doneDatesByRoutine.set(routineId, new Set([dateKey]));
     }
   }
-  const doneDatesOf = (routineId: string) =>
-    doneDatesByRoutine.get(routineId) ?? new Set<string>();
+  const doneDatesOf = (routineId: string) => doneDatesByRoutine.get(routineId) ?? new Set<string>();
 
   const allItems: WidgetStatsItem[] = visible.map((routineStat) => {
     const base: WidgetStatsItem = {
@@ -339,6 +355,7 @@ export function buildStatsWidgetPayload(
       denominator: routineStat.denominator,
       ratio: routineStat.ratio,
       isGoalReached: routineStat.isGoalReached,
+      ...(routineStat.routine.restDays?.length ? { restDays: routineStat.routine.restDays } : {}),
     };
 
     const doneDates = doneDatesOf(routineStat.routine.id);

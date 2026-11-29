@@ -31,6 +31,7 @@ import {
   type StatsPeriod,
 } from '../utils/periods';
 import { getWeekDays, type WeekDay } from '../utils/week';
+import { isRestDay } from '../utils/targets';
 import { CountUp } from '../components/CountUp';
 import { FadeIn } from '../components/FadeIn';
 import { useDoneIntensity, useTargetFailed } from '../components/DoneIntensity';
@@ -481,21 +482,28 @@ function WeekSection({
             {days.map((day) => {
               const done = isRoutineDone(completions, day.dateKey, routineStat.routine.id);
               const failed = !done && isFailed(routineStat.routine.id, day.dateKey);
+              // 쉬는 날(안 함)은 빈 테두리 대신 옅은 회색 점 — '안 한 날'로 보이지 않게
+              const resting = !done && isRestDay(routineStat.routine, day.dateKey);
               return (
                 <View key={day.dateKey} style={styles.weekCell}>
                   <View
                     style={[
                       styles.weekCircle,
                       {
-                        borderColor: done
-                          ? 'transparent'
-                          : failed
-                            ? colors.danger
-                            : colors.hairline,
-                        backgroundColor: done ? routineStat.color : 'transparent',
+                        borderColor:
+                          done || resting
+                            ? 'transparent'
+                            : failed
+                              ? colors.danger
+                              : colors.hairline,
+                        backgroundColor: done
+                          ? routineStat.color
+                          : resting
+                            ? colors.track
+                            : 'transparent',
                         opacity: done
                           ? intensity(routineStat.routine.id, day.dateKey)
-                          : day.isFuture
+                          : day.isFuture || resting
                             ? 0.4
                             : 1,
                       },

@@ -7,6 +7,7 @@ import type { CompletionLog, Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { startOfDay, toDateKey } from '../utils/date';
 import type { RoutinePeriodStat } from '../utils/periods';
+import { isRestDay } from '../utils/targets';
 import { useDoneIntensity, useTargetFailed } from './DoneIntensity';
 
 interface YearRoutineRowProps {
@@ -77,12 +78,13 @@ export const YearRoutineRow = memo(function YearRoutineRow({
           return {
             dateKey: toDateKey(date),
             done: doneDays.has(toDateKey(date)),
+            resting: isRestDay(stat.routine, toDateKey(date)),
             isFuture: date.getTime() > todayStart.getTime(),
           };
         }),
       };
     });
-  }, [year, doneDays, todayStart]);
+  }, [year, doneDays, todayStart, stat.routine]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     setWidth(event.nativeEvent.layout.width);
@@ -158,11 +160,14 @@ export const YearRoutineRow = memo(function YearRoutineRow({
                           : isFailed(stat.routine.id, day.dateKey)
                             ? colors.danger
                             : colors.track,
+                        // 쉬는 날(안 함)은 미래 칸처럼 옅게
                         opacity: day.isFuture
                           ? 0.35
                           : day.done
                             ? intensity(stat.routine.id, day.dateKey)
-                            : 1,
+                            : day.resting
+                              ? 0.35
+                              : 1,
                       }}
                     />
                   ) : (

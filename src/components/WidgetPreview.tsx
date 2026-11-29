@@ -12,13 +12,14 @@ import {
 
 import { emojiFont } from '../constants/emojiFont';
 
-import type {
-  WidgetMonthCell,
-  WidgetRoutineItem,
-  WidgetStatsItem,
-  WidgetStatsPayload,
-  WidgetTodayPayload,
-  WidgetYearWeek,
+import {
+  isRestOn,
+  type WidgetMonthCell,
+  type WidgetRoutineItem,
+  type WidgetStatsItem,
+  type WidgetStatsPayload,
+  type WidgetTodayPayload,
+  type WidgetYearWeek,
 } from '../storage/widgetSnapshot';
 import { WIDGET_SIZE_ASPECT, statsGridColumns, type WidgetSize } from '../storage/widgetSettings';
 import { SCREEN_PADDING, useTheme } from '../theme';
@@ -253,7 +254,7 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
           ]}
         >
           <Text style={[styles.badgeText, { color: colors.label, fontSize: metrics.badge }]}>
-            {payload.completedToday}/{payload.totalCount}
+            {payload.completedToday}/{payload.progressTotal ?? payload.totalCount}
           </Text>
         </View>
       </View>
@@ -342,7 +343,8 @@ const TodayWidgetItem = memo(function TodayWidgetItem({
           height,
           gap: compact ? CELL.gap : Math.max(5, metrics.rowTitle * 0.55),
           paddingHorizontal: 2,
-          opacity: pressed ? 0.55 : 1,
+          // 쉬는 날(안 함)은 흐리게 — 루틴 화면과 같은 규칙
+          opacity: pressed ? 0.55 : item.isRestToday ? 0.45 : 1,
         },
       ]}
     >
@@ -610,6 +612,7 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
       {period === 'month' && item.monthCells ? (
         <MonthDots
           cells={item.monthCells}
+          restDays={item.restDays}
           color={item.color}
           width={monthWidth}
           maxHeight={rowHeight - 2}
@@ -621,6 +624,7 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
       {period === 'year' && item.yearWeeks ? (
         <MiniGrass
           weeks={item.yearWeeks}
+          restDays={item.restDays}
           color={item.color}
           width={yearWidth}
           maxHeight={rowHeight - 2}
@@ -695,7 +699,12 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
       }}
     >
       <View style={styles.cellTop}>
-        <Text style={{ fontSize: roomy ? 13 : 12, width: roomy ? 18 : 16, textAlign: 'center' }}>
+        <Text
+          style={[
+            { fontSize: roomy ? 13 : 12, width: roomy ? 18 : 16, textAlign: 'center' },
+            emojiFont(),
+          ]}
+        >
           {item.emoji}
         </Text>
         <Text
@@ -726,6 +735,7 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
         {period === 'month' && item.monthCells ? (
           <MonthDots
             cells={item.monthCells}
+            restDays={item.restDays}
             color={item.color}
             width={innerWidth}
             maxHeight={vizHeight}
@@ -738,6 +748,7 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
         {period === 'year' && item.yearWeeks ? (
           <MiniGrass
             weeks={item.yearWeeks}
+            restDays={item.restDays}
             color={item.color}
             width={innerWidth}
             maxHeight={vizHeight}
@@ -754,19 +765,24 @@ const WeekDots = memo(function WeekDots({ item, dot }: { item: WidgetStatsItem; 
 
   return (
     <View style={[styles.dots, { gap: Math.max(1.5, dot * 0.28) }]}>
-      {days.map((done, index) => (
-        <View
-          key={`${item.id}-${index}`}
-          style={{
-            width: dot,
-            height: dot,
-            borderRadius: dot * 0.35,
-            backgroundColor: done ? item.color : 'transparent',
-            borderWidth: 1,
-            borderColor: done ? item.color : colors.hairline,
-          }}
-        />
-      ))}
+      {days.map((done, index) => {
+        // 월=0 … 일=6 → 일=0 … 토=6. 쉬는 날(안 함)은 테두리 없는 옅은 칸
+        const resting = !done && (item.restDays?.includes((index + 1) % 7) ?? false);
+        return (
+          <View
+            key={`${item.id}-${index}`}
+            style={{
+              width: dot,
+              height: dot,
+              borderRadius: dot * 0.35,
+              backgroundColor: done ? item.color : resting ? colors.track : 'transparent',
+              borderWidth: 1,
+              borderColor: done ? item.color : resting ? 'transparent' : colors.hairline,
+              opacity: resting ? 0.45 : 1,
+            }}
+          />
+        );
+      })}
     </View>
   );
 });
@@ -788,8 +804,11 @@ const MonthDots = memo(function MonthDots({
   columns,
   rows,
   align = 'right',
+  restDays,
 }: {
   cells: Array<WidgetMonthCell | null>;
+  /** 쉬는 요일 (0=일 ~ 6=토) — 안 한 쉬는 날은 미래 칸처럼 옅게 */
+  restDays?: number[];
   color: string;
   width: number;
   maxHeight: number;
@@ -848,7 +867,8 @@ const MonthDots = memo(function MonthDots({
                   height: cell,
                   borderRadius: Math.max(0.8, cell * 0.28),
                   backgroundColor: day.done ? color : colors.track,
-                  opacity: !day.done && day.isFuture ? 0.45 : 1,
+                  opacity:
+                    !day.done && (day.isFuture || isRestOn(restDays, day.dateKey)) ? 0.45 : 1,
                   borderWidth: day.isToday ? 1 : 0,
                   // 오늘 칸 테두리는 그 루틴의 포인트 색 (홈 화면 위젯과 동일)
                   borderColor: color,
@@ -868,11 +888,14 @@ const MiniGrass = memo(function MiniGrass({
   color,
   width,
   maxHeight,
+  restDays,
 }: {
   weeks: WidgetYearWeek[];
   color: string;
   width: number;
   maxHeight: number;
+  /** 쉬는 요일 (0=일 ~ 6=토) — 안 한 쉬는 날은 미래 칸처럼 옅게 */
+  restDays?: number[];
 }) {
   const { colors } = useTheme();
   const gapRatio = 0.22;
@@ -892,7 +915,11 @@ const MiniGrass = memo(function MiniGrass({
                 height: cell,
                 borderRadius: Math.max(0.5, cell / 4),
                 backgroundColor: day.done ? color : colors.track,
-                opacity: !day.inYear ? 0 : !day.done && day.isFuture ? 0.4 : 1,
+                opacity: !day.inYear
+                  ? 0
+                  : !day.done && (day.isFuture || isRestOn(restDays, day.dateKey))
+                    ? 0.4
+                    : 1,
               }}
             />
           ))}

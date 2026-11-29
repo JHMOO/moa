@@ -90,9 +90,9 @@ struct MoaPalette {
   var track: Color { isDark ? Color(hex: "#2C2E33") : Color(hex: "#EFECE6") }
   var hairline: Color { isDark ? Color(hex: "#43474F") : Color(hex: "#D8D2C7") }
   /// 아직 안 한 칸. 다크에서는 iOS 가 위젯 위에 얹는 유리 그라데이션에 묻히지 않도록 흰색을 섞는다.
-  var emptyCell: Color { isDark ? Color(hex: "#A3A6AD") : track }
+  var emptyCell: Color { isDark ? Color(hex: "#E4E6EB") : track }
   /// 아직 오지 않은 날 칸
-  var futureCell: Color { isDark ? Color(hex: "#55585F") : track.opacity(0.45) }
+  var futureCell: Color { isDark ? Color(hex: "#9A9DA4") : track.opacity(0.45) }
 
   init(snapshot: MoaSnapshot?, scheme: ColorScheme) {
     switch snapshot?.themeMode {

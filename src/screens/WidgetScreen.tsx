@@ -414,7 +414,8 @@ const styles = StyleSheet.create({
 /** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
 function readIOSWidgetDebug(): string {
   try {
-    return MoaWidget?.debugInfo?.() ?? '';
+    // 앞의 빌드 표시로 지금 설치된 앱이 어느 빌드인지 확인한다.
+    return `[앱 w6] ${MoaWidget?.debugInfo?.() ?? ''}`;
   } catch {
     return ''
   }

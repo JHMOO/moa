@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "26",
+          "date": "2026-11-29T15:50:17Z",
+          "size": 32854433,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b26.ipa",
+          "localizedDescription": "빌드 26 · 45fa647 · feat: 건강 앱 연동 자동 완료 (걸음·운동·물·스트레칭·마음챙김)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "25",
           "date": "2026-11-29T15:45:33Z",
           "size": 32831490,
@@ -31,15 +40,6 @@
           "size": 32829411,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b24.ipa",
           "localizedDescription": "빌드 24 · d78e10f · feat: 뉴모피즘 디자인(노션 1-7, 설정에서 기본으로 되돌리기), 위젯에도 토스페이스",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "23",
-          "date": "2026-11-29T15:14:11Z",
-          "size": 20928586,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b23.ipa",
-          "localizedDescription": "빌드 23 · 7f9853c · feat: 토스페이스 이모지 서체 적용(노션 1-8), 위젯 탭 Expo Go 문구 제거",
           "minOSVersion": "17.0"
         }
       ],

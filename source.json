@@ -1,0 +1,37 @@
+{
+  "name": "모아",
+  "identifier": "com.jhmo.dailyroutine.source",
+  "subtitle": "모아 베타",
+  "sourceURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/source.json",
+  "iconURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/icon.png",
+  "tintColor": "#2C7FF9",
+  "apps": [
+    {
+      "name": "Moa",
+      "bundleIdentifier": "com.jhmo.dailyroutine",
+      "developerName": "JHMOO",
+      "subtitle": "하루 루틴 체크",
+      "localizedDescription": "모아: 하루 루틴을 체크하고 달성률을 모아 보는 앱. 홈 화면 위젯 지원.",
+      "iconURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/icon.png",
+      "tintColor": "#2C7FF9",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "buildVersion": "18",
+          "date": "2026-11-29T14:08:05Z",
+          "size": 9003106,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b18.ipa",
+          "localizedDescription": "빌드 18 · bf24bd6 · ci(ios): 최신 IPA·meta.json 을 altstore-ipa 브랜치에 올림 (AltStore 소스 게시용)",
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}

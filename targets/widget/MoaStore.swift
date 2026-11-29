@@ -298,6 +298,20 @@ enum MoaStore {
     return snapshot
   }
 
+  /// 점검용 빌드 표시 — 위젯이 새 코드로 그려졌는지 확인한다.
+  static let build = "w5"
+
+  /// 점검용: 달성률 위젯이 마지막으로 그려진 시각을 `widget_debug.json` 의 `render` 에 남긴다.
+  static func recordRender(family: String, period: String, dark: Bool) {
+    guard let folder = container else { return }
+    let url = folder.appendingPathComponent("widget_debug.json")
+    var all = ((try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+    all["render"] = ["at": ISO8601DateFormatter().string(from: Date()), "build": build, "family": family, "period": period, "dark": dark]
+    if let out = try? JSONSerialization.data(withJSONObject: all) {
+      try? out.write(to: url, options: .atomic)
+    }
+  }
+
   /// 점검용: 위젯 버튼이 실제로 눌려 실행됐는지 `widget_debug.json` 의 `tap` 에 남긴다.
   static func recordTap(routineId: String, source: String) {
     guard let folder = container else { return }

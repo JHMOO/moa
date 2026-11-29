@@ -116,8 +116,9 @@ const IOS_STATS_MAX: Record<string, number> = { week: 8, month: 18, year: 8 };
 
 function trimStats(stats: WidgetSnapshot['stats']): WidgetSnapshot['stats'] {
   const max = IOS_STATS_MAX[stats.period] ?? 18;
-  if (!stats.allItems || stats.allItems.length <= max) return stats;
-  return { ...stats, allItems: stats.allItems.slice(0, max) };
+  if (!stats.allItems) return stats;
+  // 위젯은 allItems 만 읽으므로 items(같은 내용의 앞부분)는 비워 크기를 줄인다.
+  return { ...stats, items: [], allItems: stats.allItems.slice(0, max) };
 }
 
 function trimForIOS(snapshot: WidgetSnapshot): WidgetSnapshot {

@@ -90,9 +90,9 @@ struct MoaPalette {
   var track: Color { isDark ? Color(hex: "#2C2E33") : Color(hex: "#EFECE6") }
   var hairline: Color { isDark ? Color(hex: "#43474F") : Color(hex: "#D8D2C7") }
   /// 아직 안 한 칸. 다크에서는 iOS 가 위젯 위에 얹는 유리 그라데이션에 묻히지 않도록 흰색을 섞는다.
-  var emptyCell: Color { isDark ? Color.white.opacity(0.3) : track }
+  var emptyCell: Color { isDark ? Color(hex: "#A3A6AD") : track }
   /// 아직 오지 않은 날 칸
-  var futureCell: Color { isDark ? Color.white.opacity(0.13) : track.opacity(0.45) }
+  var futureCell: Color { isDark ? Color(hex: "#55585F") : track.opacity(0.45) }
 
   init(snapshot: MoaSnapshot?, scheme: ColorScheme) {
     switch snapshot?.themeMode {
@@ -434,6 +434,7 @@ struct StatsWidgetView: View {
 
   var body: some View {
     let palette = MoaPalette(snapshot: entry.snapshot, scheme: scheme)
+    let _ = MoaStore.recordRender(family: String(describing: family), period: entry.period ?? "app", dark: scheme == .dark)
     content(palette: palette)
       .containerBackground(palette.background, for: .widget)
   }

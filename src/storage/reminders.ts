@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import type { PersistedState } from '../models/types';
 import { addDays, startOfDay, toDateKey } from '../utils/date';
 import { isCompleted } from '../utils/week';
+import { isRestDay } from '../utils/targets';
 
 /**
  * 루틴 알림.
@@ -76,6 +77,7 @@ export async function rescheduleReminders(state: PersistedState, now: Date = new
         const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
         if (at.getTime() <= now.getTime()) continue;
         if (isCompleted(state.completions, dateKey, routine.id)) continue;
+        if (isRestDay(routine, dateKey)) continue;
         jobs.push(
           Notifications.scheduleNotificationAsync({
             content: {

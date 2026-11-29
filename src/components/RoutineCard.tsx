@@ -48,6 +48,8 @@ interface RoutineCardProps {
   selected?: boolean;
   /** 하루 목표 실패 — 빨간 테두리·✕ 표시 */
   failed?: boolean;
+  /** 쉬는 날 (아직 안 함) — 흐리게 */
+  resting?: boolean;
 }
 
 /**
@@ -70,6 +72,7 @@ export function RoutineCard({
   dragging = false,
   selected = false,
   failed = false,
+  resting = false,
 }: RoutineCardProps) {
   const { colors, isDark, neu } = useTheme();
   const showFail = failed && !editing;
@@ -131,8 +134,9 @@ export function RoutineCard({
     styles.card,
     { width, backgroundColor: background },
     showFail && { borderWidth: 1.5, borderColor: withAlpha(colors.danger, 0.55) },
-    // 뉴모피즘: 할 일은 떠 있고, 끝낸 카드는 눌려 들어간다
-    neu && !dragging ? (tinted ? neu.inset : neu.raised) : null,
+    // 뉴모피즘: 할 일 카드만 살짝 떠 있다. 끝낸 카드는 평면(색만 물듦) — 사용자 요청
+    neu && !dragging && !tinted ? neu.raised : null,
+    resting && !editing && { opacity: 0.5 },
     dragging && {
       backgroundColor: colors.surface,
       shadowColor: '#000000',

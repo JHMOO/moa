@@ -1,11 +1,6 @@
+import { isRestDay } from './targets';
 import type { CompletionLog, ISODateKey, Routine } from '../models/types';
-import {
-  WEEKDAY_LABELS,
-  addDays,
-  startOfDay,
-  startOfWeek,
-  toDateKey,
-} from './date';
+import { WEEKDAY_LABELS, addDays, startOfDay, startOfWeek, toDateKey } from './date';
 
 /**
  * 주간 집계 유틸 (월~일 기준).
@@ -16,19 +11,12 @@ import {
  */
 
 /** 완료 로그 키 만들기 */
-export function completionKey(
-  dateKey: ISODateKey,
-  routineId: string,
-): string {
+export function completionKey(dateKey: ISODateKey, routineId: string): string {
   return `${dateKey}#${routineId}`;
 }
 
 /** 그날 그 루틴을 완료했는지 */
-export function isCompleted(
-  log: CompletionLog,
-  dateKey: ISODateKey,
-  routineId: string,
-): boolean {
+export function isCompleted(log: CompletionLog, dateKey: ISODateKey, routineId: string): boolean {
   return log[completionKey(dateKey, routineId)] !== undefined;
 }
 
@@ -86,9 +74,7 @@ export function getRoutineWeekProgress(
   log: CompletionLog,
   days: WeekDay[],
 ): RoutineWeekProgress {
-  const completedDays = days.map((day) =>
-    isCompleted(log, day.dateKey, routine.id),
-  );
+  const completedDays = days.map((day) => isCompleted(log, day.dateKey, routine.id));
   const completedCount = completedDays.filter(Boolean).length;
   const goal = Math.max(1, Math.min(7, routine.weeklyGoal));
   return {
@@ -115,14 +101,19 @@ export function getDayProgress(
   log: CompletionLog,
   dateKey: ISODateKey,
 ): DayProgress {
-  const completed = routines.filter((routine) =>
-    isCompleted(log, dateKey, routine.id),
-  ).length;
+  // 쉬는 날인 루틴은 했을 때만 센다 (안 해도 진행률이 깎이지 않는다)
+  let completed = 0;
+  let total = 0;
+  for (const routine of routines) {
+    const done = isCompleted(log, dateKey, routine.id);
+    if (done) completed += 1;
+    if (done || !isRestDay(routine, dateKey)) total += 1;
+  }
   return {
     completed,
-    total: routines.length,
-    ratio: routines.length === 0 ? 0 : completed / routines.length,
-    allDone: routines.length > 0 && completed === routines.length,
+    total,
+    ratio: total === 0 ? 0 : completed / total,
+    allDone: total > 0 && completed === total,
   };
 }
 

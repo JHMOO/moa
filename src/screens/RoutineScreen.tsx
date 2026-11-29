@@ -16,7 +16,7 @@ import { emojiFont } from '../constants/emojiFont';
 
 import { routinePointColor } from '../constants/emojiPalette';
 import type { CompletionLog, CountLog, EntryLog, Routine } from '../models/types';
-import { countLabel, isTargetFailed } from '../utils/targets';
+import { countLabel, isTargetFailed, isRestDay } from '../utils/targets';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { WEEKDAY_LABELS, addDays, fromDateKey, toDateKey, weekdayIndex } from '../utils/date';
 import { completionKey, getDayProgress, isCompleted } from '../utils/week';
@@ -127,8 +127,12 @@ export function RoutineScreen({
       todayDateKey,
     );
 
+  const restOf = (routine: Routine): boolean =>
+    isRestDay(routine, dateKey) && !isCompleted(completions, dateKey, routine.id);
+
   const subtitleOf = (routine: Routine): string | null => {
     const key = completionKey(dateKey, routine.id);
+    if (restOf(routine) && !counts?.[key]) return '쉬는 날';
     const entry = entries[key];
     const parts: string[] = [];
     const counted = countLabel(routine, counts?.[key] ?? 0);
@@ -300,8 +304,12 @@ export function RoutineScreen({
             <View style={styles.grid}>
               {routines.map((routine) => (
                 <RoutineCard
-                  key={routine.id}
+                  key={`${previewKey}:${routine.id}`}
                   routine={routine}
+                  resting={
+                    isRestDay(routine, previewKey) &&
+                    !isCompleted(completions, previewKey, routine.id)
+                  }
                   completed={isCompleted(completions, previewKey, routine.id)}
                   color={routinePointColor(routine)}
                   width={cardWidth}
@@ -314,8 +322,12 @@ export function RoutineScreen({
             <View style={styles.list}>
               {routines.map((routine, index) => (
                 <RoutineRow
-                  key={routine.id}
+                  key={`${previewKey}:${routine.id}`}
                   routine={routine}
+                  resting={
+                    isRestDay(routine, previewKey) &&
+                    !isCompleted(completions, previewKey, routine.id)
+                  }
                   completed={isCompleted(completions, previewKey, routine.id)}
                   color={routinePointColor(routine)}
                   isFirst={index === 0}
@@ -555,7 +567,9 @@ export function RoutineScreen({
                 <View style={styles.grid}>
                   {orderedRoutines.map((routine) => (
                     <RoutineCard
-                      key={routine.id}
+                      // 날짜마다 새로 그린다 — 같은 카드를 재사용하면 전날 체크가 잠깐 남았다 사라졌다
+                      key={`${dateKey}:${routine.id}`}
+                      resting={restOf(routine)}
                       routine={routine}
                       completed={isCompleted(completions, dateKey, routine.id)}
                       color={routinePointColor(routine)}
@@ -572,7 +586,8 @@ export function RoutineScreen({
                 <View style={styles.list}>
                   {orderedRoutines.map((routine, index) => (
                     <RoutineRow
-                      key={routine.id}
+                      key={`${dateKey}:${routine.id}`}
+                      resting={restOf(routine)}
                       routine={routine}
                       completed={isCompleted(completions, dateKey, routine.id)}
                       color={routinePointColor(routine)}

@@ -111,6 +111,13 @@ export function AddRoutineSheet({
   /** 하루 목표 횟수 (null = 끔) */
   const [dailyTarget, setDailyTarget] = useState<number | null>(editing?.dailyTarget ?? null);
   const [targetMode, setTargetMode] = useState<TargetMode>(editing?.targetMode ?? 'atLeast');
+  const [restDays, setRestDays] = useState<number[]>(editing?.restDays ?? []);
+  const toggleRestDay = (day: number) =>
+    setRestDays((current) => {
+      if (current.includes(day)) return current.filter((value) => value !== day);
+      // 일주일을 전부 쉬는 날로 둘 수는 없다
+      return current.length >= 6 ? current : [...current, day].sort((a, b) => a - b);
+    });
 
   const toggleReminder = async (on: boolean) => {
     if (!on) {
@@ -196,6 +203,7 @@ export function AddRoutineSheet({
         unit,
         dailyTarget,
         targetMode,
+        restDays,
       });
       onClose();
     } catch (cause) {
@@ -435,6 +443,43 @@ export function AddRoutineSheet({
               );
             })}
           </View>
+
+          {/* 쉬는 날 */}
+          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
+            쉬는 날
+          </Text>
+          <View style={styles.goalRow}>
+            {REST_DAY_ORDER.map(({ day, label }) => {
+              const selected = restDays.includes(day);
+              return (
+                <Pressable
+                  key={day}
+                  onPress={() => toggleRestDay(day)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label}요일 쉬기`}
+                  accessibilityState={{ selected }}
+                  style={[
+                    styles.goalChip,
+                    { backgroundColor: selected ? colors.label : colors.fill },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.goalChipText,
+                      { color: selected ? colors.background : colors.secondaryLabel },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={[styles.restHint, { color: colors.tertiaryLabel }]}>
+            {restDays.length === 0
+              ? '쉬는 요일을 고르면 그날은 진행률·연속 기록·알림에서 빠져요.'
+              : '고른 요일엔 안 해도 연속 기록이 이어지고 알림도 쉬어요.'}
+          </Text>
 
           {/* 알림 */}
           <View style={[styles.sectionRow, { marginTop: 10 }]}>
@@ -739,7 +784,23 @@ export function AddRoutineSheet({
   );
 }
 
+/** 쉬는 날 칩 — 월요일부터 (값은 Date.getDay: 0=일) */
+const REST_DAY_ORDER = [
+  { day: 1, label: '월' },
+  { day: 2, label: '화' },
+  { day: 3, label: '수' },
+  { day: 4, label: '목' },
+  { day: 5, label: '금' },
+  { day: 6, label: '토' },
+  { day: 0, label: '일' },
+];
+
 const styles = StyleSheet.create({
+  restHint: {
+    fontSize: 12,
+    marginTop: 6,
+    lineHeight: 17,
+  },
   root: {
     flex: 1,
   },

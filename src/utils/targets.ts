@@ -96,6 +96,24 @@ export function isTargetFailed(
   todayKey: string,
 ): boolean {
   if (!hasTarget(routine)) return false;
+  if (isRestDay(routine, dateKey)) return false;
   if (routine.targetMode === 'atMost') return count > (routine.dailyTarget ?? 1);
   return dateKey < todayKey && count > 0 && count < (routine.dailyTarget ?? 1);
+}
+
+/** 쉬는 요일 목록을 정리한다 (0~6, 중복 없이, 일주일 전부는 허용하지 않는다) */
+export function normalizeRestDays(value: unknown): number[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const days = Array.from(
+    new Set(value.filter((day): day is number => Number.isInteger(day) && day >= 0 && day <= 6)),
+  ).sort((a, b) => a - b);
+  return days.length > 0 && days.length < 7 ? days : undefined;
+}
+
+/** 그날(`YYYY-MM-DD`)이 이 루틴의 쉬는 날인지 */
+export function isRestDay(routine: Routine, dateKey: string): boolean {
+  if (!routine.restDays || routine.restDays.length === 0) return false;
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const weekday = new Date(year, month - 1, day).getDay();
+  return routine.restDays.includes(weekday);
 }

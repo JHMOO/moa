@@ -156,14 +156,14 @@ const neuLight = {
   },
   styles: {
     raised: {
-      boxShadow: '-5px -5px 12px rgba(255,255,255,0.85), 5px 5px 12px rgba(150,140,125,0.35)',
+      boxShadow: '-4px -4px 9px rgba(255,255,255,0.7), 4px 4px 9px rgba(150,140,125,0.2)',
     },
     raisedSmall: {
-      boxShadow: '-3px -3px 6px rgba(255,255,255,0.85), 3px 3px 6px rgba(150,140,125,0.32)',
+      boxShadow: '-2px -2px 5px rgba(255,255,255,0.7), 2px 2px 5px rgba(150,140,125,0.18)',
     },
     inset: {
       boxShadow:
-        'inset 3px 3px 6px rgba(150,140,125,0.35), inset -3px -3px 6px rgba(255,255,255,0.85)',
+        'inset 2px 2px 5px rgba(150,140,125,0.2), inset -2px -2px 5px rgba(255,255,255,0.7)',
     },
   } satisfies NeuStyles,
 };

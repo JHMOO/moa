@@ -34,6 +34,11 @@ export interface Routine {
    */
   dailyTarget?: number;
   targetMode?: TargetMode;
+  /**
+   * 쉬는 요일 (0=일 ~ 6=토). 그날은 오늘 진행률·연속 기록·실패 표시·알림에서 빠진다.
+   * 쉬는 날에 해도 기록은 그대로 남는다.
+   */
+  restDays?: number[];
 }
 
 export type TargetMode = 'atLeast' | 'atMost';

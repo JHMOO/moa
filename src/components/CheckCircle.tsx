@@ -15,7 +15,7 @@ interface CheckCircleProps {
  * 누를 때 살짝 튀어오르는 스프링만 담당한다 (터치·햅틱은 감싸는 행이 맡는다).
  */
 export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
-  const { colors, neu } = useTheme();
+  const { colors } = useTheme();
   const fill = color ?? colors.label;
   const progress = useRef(new Animated.Value(completed ? 1 : 0)).current;
   /** 체크할 때만 원 전체가 한 번 톡 튀는 크기 (1 → 1.12 → 1) */
@@ -57,9 +57,8 @@ export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
           width: size,
           height: size,
           borderRadius: size / 2,
-          borderColor: completed || neu ? 'transparent' : colors.hairline,
+          borderColor: completed ? 'transparent' : colors.hairline,
         },
-        neu && !completed ? neu.inset : null,
       ]}
     >
       <Animated.View
@@ -80,7 +79,14 @@ export function CheckCircle({ completed, color, size = 26 }: CheckCircleProps) {
             fontSize: size * 0.54,
             lineHeight: Math.round(size * 0.64),
             opacity: progress,
-            transform: [{ scale: progress.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0.3, 0.7, 1] }) }],
+            transform: [
+              {
+                scale: progress.interpolate({
+                  inputRange: [0, 0.6, 1],
+                  outputRange: [0.3, 0.7, 1],
+                }),
+              },
+            ],
           },
         ]}
       >

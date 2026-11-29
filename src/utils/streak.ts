@@ -1,5 +1,6 @@
 import type { CompletionLog, Routine } from '../models/types';
 import { addDays, startOfDay, startOfWeek, toDateKey } from './date';
+import { isRestDay } from './targets';
 import { getCurrentStreak, isCompleted } from './week';
 
 export interface RoutineStreak {
@@ -19,6 +20,19 @@ export function getRoutineStreak(
   log: CompletionLog,
   reference: Date,
 ): RoutineStreak {
+  if (routine.weeklyGoal >= 7 && routine.restDays?.length) {
+    // 쉬는 날은 건너뛰고 센다 — 쉬어도 연속이 끊기지 않는다
+    let cursor = startOfDay(reference);
+    const doneOn = (day: Date) => isCompleted(log, toDateKey(day), routine.id);
+    if (!doneOn(cursor)) cursor = addDays(cursor, -1);
+    let count = 0;
+    for (let guard = 0; guard < 400; guard += 1) {
+      if (doneOn(cursor)) count += 1;
+      else if (!isRestDay(routine, toDateKey(cursor))) break;
+      cursor = addDays(cursor, -1);
+    }
+    return { count, unit: '일' };
+  }
   if (routine.weeklyGoal >= 7) {
     return { count: getCurrentStreak(log, routine.id, reference), unit: '일' };
   }

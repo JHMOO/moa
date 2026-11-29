@@ -1,3 +1,4 @@
+import { normalizeRestDays } from '../utils/targets';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -15,11 +16,7 @@ import { loadState, saveState } from '../storage/routineStorage';
 import { fromDateKey, todayKey } from '../utils/date';
 import { hasTarget, isTargetMet, resolveCompletions } from '../utils/targets';
 import type { TargetMode } from '../models/types';
-import {
-  completionKey,
-  getRoutineWeekProgress,
-  getWeekDays,
-} from '../utils/week';
+import { completionKey, getRoutineWeekProgress, getWeekDays } from '../utils/week';
 
 /** 루틴 추가/수정 시 화면에서 받아오는 값 */
 export interface RoutineDraft {
@@ -33,6 +30,8 @@ export interface RoutineDraft {
   /** 하루 목표 횟수 — null 이면 끔 (생략하면 그대로 둔다) */
   dailyTarget?: number | null;
   targetMode?: TargetMode;
+  /** 쉬는 요일 (0=일~6=토) — 빈 배열이면 지운다 (생략하면 그대로 둔다) */
+  restDays?: number[];
 }
 
 /** 초안의 선택 필드(알림·단위)를 루틴에 반영한다 */
@@ -55,6 +54,11 @@ function applyOptional(routine: Routine, draft: RoutineDraft): Routine {
       delete next.dailyTarget;
       delete next.targetMode;
     }
+  }
+  if (draft.restDays !== undefined) {
+    const restDays = normalizeRestDays(draft.restDays);
+    if (restDays) next.restDays = restDays;
+    else delete next.restDays;
   }
   return next;
 }
@@ -190,11 +194,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
           getWeekDays(fromDateKey(dateKey)),
         );
         if (progress.isGoalReached) {
-          haptic(() =>
-            Haptics.notificationAsync(
-              Haptics.NotificationFeedbackType.Success,
-            ),
-          );
+          haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
         }
       }
     },
@@ -273,9 +273,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         routines: [...prev.routines, routine],
         updatedAt: Date.now(),
       });
-      haptic(() =>
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
-      );
+      haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
     },
     [commit, haptic],
   );
@@ -328,9 +326,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         counts,
         updatedAt: Date.now(),
       });
-      haptic(() =>
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
-      );
+      haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
     },
     [commit, haptic],
   );
@@ -361,9 +357,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         counts: splitCounts.kept,
         updatedAt: Date.now(),
       });
-      haptic(() =>
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
-      );
+      haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
       return removed;
     },
     [commit, haptic],
@@ -422,8 +416,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
       for (const routine of byId.values()) next.push(routine);
 
       const changed = next.some(
-        (routine, index) =>
-          routine.sortOrder !== index || prev.routines[index]?.id !== routine.id,
+        (routine, index) => routine.sortOrder !== index || prev.routines[index]?.id !== routine.id,
       );
       if (!changed) return;
 
@@ -460,9 +453,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
     }
 
     commit({ ...prev, routines, completions, entries, updatedAt: Date.now() });
-    haptic(() =>
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
-    );
+    haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
   }, [commit, haptic]);
 
   /**

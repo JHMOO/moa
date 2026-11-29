@@ -1,3 +1,4 @@
+import { normalizeRestDays } from '../utils/targets';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { createSeedRoutines } from '../constants/routines';
@@ -47,13 +48,17 @@ function normalizeCompletions(value: unknown): CompletionLog {
   return result;
 }
 
+
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** 알림 시각·단위 같은 선택 필드를 검사해 남긴다 (잘못된 값은 버린다) */
 function normalizeOptional(
   routine: Routine,
-): Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode'> {
-  const result: Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode'> = {};
+): Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays'> {
+  const result: Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays'> =
+    {};
+  const restDays = normalizeRestDays(routine.restDays);
+  if (restDays) result.restDays = restDays;
   if (typeof routine.dailyTarget === 'number' && Number.isFinite(routine.dailyTarget)) {
     result.dailyTarget = Math.max(1, Math.min(20, Math.round(routine.dailyTarget)));
     result.targetMode = routine.targetMode === 'atMost' ? 'atMost' : 'atLeast';
@@ -116,10 +121,8 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
           emoji: routine.emoji,
           ...normalizeOptional(routine),
           weeklyGoal: Math.max(1, Math.min(7, Math.round(routine.weeklyGoal))),
-          createdAt:
-            typeof routine.createdAt === 'number' ? routine.createdAt : 0,
-          sortOrder:
-            typeof routine.sortOrder === 'number' ? routine.sortOrder : index,
+          createdAt: typeof routine.createdAt === 'number' ? routine.createdAt : 0,
+          sortOrder: typeof routine.sortOrder === 'number' ? routine.sortOrder : index,
         }))
       : createSeedRoutines(now);
 
@@ -128,11 +131,8 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
       routines: routines.sort((a, b) => a.sortOrder - b.sortOrder),
       completions: normalizeCompletions(candidate.completions),
       entries: normalizeEntries(candidate.entries),
-    counts: normalizeCounts(candidate.counts),
-      updatedAt:
-        typeof candidate.updatedAt === 'number'
-          ? candidate.updatedAt
-          : now.getTime(),
+      counts: normalizeCounts(candidate.counts),
+      updatedAt: typeof candidate.updatedAt === 'number' ? candidate.updatedAt : now.getTime(),
     };
   } catch (error) {
     console.warn('[storage] 상태를 읽지 못했습니다. 새로 시작합니다.', error);
@@ -168,14 +168,14 @@ export function normalizeState(value: unknown, now: Date = new Date()): Persiste
     .filter(isRoutine)
     .filter((routine) => routine.id !== '' && !seen.has(routine.id) && (seen.add(routine.id), true))
     .map((routine, index) => ({
-    id: routine.id,
-    title: routine.title,
-    emoji: routine.emoji,
-    ...normalizeOptional(routine),
-    weeklyGoal: Math.max(1, Math.min(7, Math.round(routine.weeklyGoal))),
-    createdAt: typeof routine.createdAt === 'number' ? routine.createdAt : 0,
-    sortOrder: typeof routine.sortOrder === 'number' ? routine.sortOrder : index,
-  }));
+      id: routine.id,
+      title: routine.title,
+      emoji: routine.emoji,
+      ...normalizeOptional(routine),
+      weeklyGoal: Math.max(1, Math.min(7, Math.round(routine.weeklyGoal))),
+      createdAt: typeof routine.createdAt === 'number' ? routine.createdAt : 0,
+      sortOrder: typeof routine.sortOrder === 'number' ? routine.sortOrder : index,
+    }));
   return {
     version: SCHEMA_VERSION,
     routines: routines.sort((a, b) => a.sortOrder - b.sortOrder),

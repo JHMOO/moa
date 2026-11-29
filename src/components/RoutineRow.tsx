@@ -31,6 +31,8 @@ interface RoutineRowProps {
   streak?: string | null;
   /** 하루 목표 실패 — 체크 대신 빨간 ✕ */
   failed?: boolean;
+  /** 쉬는 날 (아직 안 함) — 흐리게 */
+  resting?: boolean;
 }
 
 /**
@@ -55,6 +57,7 @@ export function RoutineRow({
   subtitle,
   failed = false,
   streak,
+  resting = false,
 }: RoutineRowProps) {
   const { colors } = useTheme();
 
@@ -182,7 +185,7 @@ export function RoutineRow({
       accessibilityState={{ checked: completed }}
       accessibilityLabel={routine.title}
       accessibilityHint="두 번 탭하면 완료를 켜거나 끕니다. 길게 누르면 메모·수치를 남기거나 수정합니다."
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.5 : 1 }]}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.5 : resting ? 0.45 : 1 }]}
     >
       {content}
     </Pressable>

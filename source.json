@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "24",
+          "date": "2026-11-29T15:24:07Z",
+          "size": 32829411,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b24.ipa",
+          "localizedDescription": "빌드 24 · d78e10f · feat: 뉴모피즘 디자인(노션 1-7, 설정에서 기본으로 되돌리기), 위젯에도 토스페이스",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "23",
           "date": "2026-11-29T15:14:11Z",
           "size": 20928586,
@@ -31,15 +40,6 @@
           "size": 9018686,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b22.ipa",
           "localizedDescription": "빌드 22 · eccc206 · feat: 목표 횟수 UI 개선(안 씀/이상/이하 + 큰 스테퍼·빠른 선택), 목표 실패 빨간 표시, 이모지 두 줄+펼치기, 개발자 정보를 설정 탭으로",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "21",
-          "date": "2026-11-29T14:38:05Z",
-          "size": 9015764,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b21.ipa",
-          "localizedDescription": "빌드 21 · 335f585 · feat: 하루 목표 횟수(이상/이하) — 누를 때마다 +1, 기록 시트에서 조정, 넘길수록 달성률 칸 진하게, 위젯 탭도 +1 (노션 1-9)",
           "minOSVersion": "17.0"
         }
       ],

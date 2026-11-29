@@ -24,6 +24,7 @@ import { suggestEmojis } from '../utils/emoji';
 import { lastEmoji } from '../utils/emojiText';
 import { PrimaryButton } from './PrimaryButton';
 import type { TargetMode } from '../models/types';
+import { SegmentedControl, type Segment } from './SegmentedControl';
 import { ensureReminderPermission, formatReminderTime } from '../storage/reminders';
 
 interface AddRoutineSheetProps {
@@ -37,6 +38,14 @@ interface AddRoutineSheetProps {
 }
 
 const DEFAULT_EMOJI = '💧';
+const EMOJI_CELL = 36;
+const TARGET_SEGMENTS = [
+  { key: 'off', label: '안 씀' },
+  { key: 'atLeast', label: 'N회 이상' },
+  { key: 'atMost', label: 'N회 이하' },
+] as const satisfies ReadonlyArray<Segment<'off' | TargetMode>>;
+const TARGET_PRESETS = [1, 2, 3, 5, 8, 10];
+const EMOJI_GAP = 5;
 const DEFAULT_GOAL = 7;
 const DEFAULT_REMINDER = '08:00';
 const REMINDER_PRESETS = ['07:00', '12:30', '21:00'];
@@ -82,6 +91,21 @@ export function AddRoutineSheet({
   const [reminderTime, setReminderTime] = useState<string | null>(editing?.reminderTime ?? null);
   const [reminderNote, setReminderNote] = useState<string | null>(null);
   const [unit, setUnit] = useState(editing?.unit ?? '');
+  /** 자주 쓰는 이모지 — 처음엔 두 줄만, 펼치기 버튼으로 전부 */
+  const [emojiExpanded, setEmojiExpanded] = useState(false);
+  const [emojiGridWidth, setEmojiGridWidth] = useState(0);
+  const emojiPerRow = Math.max(
+    1,
+    Math.floor((emojiGridWidth + EMOJI_GAP) / (EMOJI_CELL + EMOJI_GAP)),
+  );
+  const emojiTwoRows = emojiPerRow * 2;
+  const emojiCollapsible = emojiGridWidth > 0 && EMOJI_CHOICES.length > emojiTwoRows;
+  const visibleEmojis =
+    emojiGridWidth === 0
+      ? EMOJI_CHOICES.slice(0, 14)
+      : !emojiCollapsible || emojiExpanded
+        ? EMOJI_CHOICES
+        : EMOJI_CHOICES.slice(0, emojiTwoRows - 1); // 마지막 칸은 펼치기 버튼
   /** 하루 목표 횟수 (null = 끔) */
   const [dailyTarget, setDailyTarget] = useState<number | null>(editing?.dailyTarget ?? null);
   const [targetMode, setTargetMode] = useState<TargetMode>(editing?.targetMode ?? 'atLeast');
@@ -333,8 +357,11 @@ export function AddRoutineSheet({
           <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
             자주 쓰는 이모지
           </Text>
-          <View style={styles.emojiGrid}>
-            {EMOJI_CHOICES.map((choice) => {
+          <View
+            style={styles.emojiGrid}
+            onLayout={(event) => setEmojiGridWidth(event.nativeEvent.layout.width)}
+          >
+            {visibleEmojis.map((choice) => {
               const selected = choice === emoji;
               return (
                 <Pressable
@@ -355,6 +382,25 @@ export function AddRoutineSheet({
                 </Pressable>
               );
             })}
+            {emojiCollapsible ? (
+              <Pressable
+                onPress={() => setEmojiExpanded((open) => !open)}
+                accessibilityRole="button"
+                accessibilityLabel={emojiExpanded ? '이모지 접기' : '이모지 더 보기'}
+                style={({ pressed }) => [
+                  styles.emojiCell,
+                  {
+                    backgroundColor: colors.fill,
+                    borderColor: 'transparent',
+                    opacity: pressed ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.emojiMore, { color: colors.secondaryLabel }]}>
+                  {emojiExpanded ? '⌃' : '⌄'}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {/* 주간 목표 */}
@@ -469,27 +515,74 @@ export function AddRoutineSheet({
           ) : null}
 
           {/* 하루 목표 횟수 */}
-          <View style={[styles.sectionRow, { marginTop: 10 }]}>
-            <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>
-              하루 목표 횟수
-            </Text>
-            <Switch
-              value={dailyTarget !== null}
-              onValueChange={(on) => setDailyTarget(on ? (dailyTarget ?? 1) : null)}
-              accessibilityLabel="하루 목표 횟수"
-              trackColor={{ true: colors.tint, false: colors.fill }}
-            />
-          </View>
+          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
+            하루 목표 횟수
+          </Text>
+          <SegmentedControl
+            segments={TARGET_SEGMENTS}
+            value={dailyTarget === null ? 'off' : targetMode}
+            onChange={(key) => {
+              if (key === 'off') {
+                setDailyTarget(null);
+                return;
+              }
+              setTargetMode(key);
+              if (dailyTarget === null) setDailyTarget(key === 'atMost' ? 1 : 2);
+            }}
+          />
+          {dailyTarget !== null ? (
+            <View style={[styles.targetCard, { backgroundColor: colors.fill }]}>
+              <Pressable
+                onPress={() => setDailyTarget(Math.max(1, dailyTarget - 1))}
+                disabled={dailyTarget <= 1}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="목표 횟수 줄이기"
+                style={({ pressed }) => [
+                  styles.targetStep,
+                  {
+                    backgroundColor: colors.surface,
+                    opacity: dailyTarget <= 1 ? 0.35 : pressed ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.targetStepText, { color: colors.label }]}>−</Text>
+              </Pressable>
+              <View style={styles.targetValue}>
+                <Text style={[styles.targetNumber, { color: colors.label }]}>{dailyTarget}</Text>
+                <Text style={[styles.targetUnit, { color: colors.secondaryLabel }]}>
+                  회 {targetMode === 'atMost' ? '이하' : '이상'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setDailyTarget(Math.min(20, dailyTarget + 1))}
+                disabled={dailyTarget >= 20}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="목표 횟수 늘리기"
+                style={({ pressed }) => [
+                  styles.targetStep,
+                  {
+                    backgroundColor: colors.surface,
+                    opacity: dailyTarget >= 20 ? 0.35 : pressed ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.targetStepText, { color: colors.label }]}>+</Text>
+              </Pressable>
+            </View>
+          ) : null}
           {dailyTarget !== null ? (
             <View style={styles.goalRow}>
-              {(['atLeast', 'atMost'] as const).map((mode) => {
-                const selected = mode === targetMode;
+              {TARGET_PRESETS.map((preset) => {
+                const selected = preset === dailyTarget;
                 return (
                   <Pressable
-                    key={mode}
-                    onPress={() => setTargetMode(mode)}
-                    accessibilityRole="radio"
+                    key={preset}
+                    onPress={() => setDailyTarget(preset)}
+                    accessibilityRole="button"
                     accessibilityState={{ selected }}
+                    accessibilityLabel={`${preset}회`}
                     style={[
                       styles.goalChip,
                       { backgroundColor: selected ? colors.label : colors.fill },
@@ -501,43 +594,19 @@ export function AddRoutineSheet({
                         { color: selected ? colors.background : colors.secondaryLabel },
                       ]}
                     >
-                      {mode === 'atLeast' ? '이상' : '이하'}
+                      {preset}
                     </Text>
                   </Pressable>
                 );
               })}
-              <Pressable
-                onPress={() => setDailyTarget(Math.max(1, dailyTarget - 1))}
-                accessibilityRole="button"
-                accessibilityLabel="목표 횟수 줄이기"
-                style={[styles.goalChip, { backgroundColor: colors.fill }]}
-              >
-                <Text style={[styles.goalChipText, { color: colors.label }]}>−</Text>
-              </Pressable>
-              <Text
-                style={[
-                  styles.goalChipText,
-                  { color: colors.label, minWidth: 40, textAlign: 'center' },
-                ]}
-              >
-                {dailyTarget}회
-              </Text>
-              <Pressable
-                onPress={() => setDailyTarget(Math.min(20, dailyTarget + 1))}
-                accessibilityRole="button"
-                accessibilityLabel="목표 횟수 늘리기"
-                style={[styles.goalChip, { backgroundColor: colors.fill }]}
-              >
-                <Text style={[styles.goalChipText, { color: colors.label }]}>+</Text>
-              </Pressable>
             </View>
           ) : null}
           <Text style={[styles.keyboardHint, { color: colors.tertiaryLabel }]}>
             {dailyTarget === null
-              ? '켜면 누를 때마다 횟수가 1씩 올라요 (예: 물 8잔 이상, 커피 1잔 이하).'
+              ? '누를 때마다 1회씩 세고 싶다면 골라 주세요 (예: 물 8잔 이상, 커피 1잔 이하).'
               : targetMode === 'atLeast'
-                ? `하루 ${dailyTarget}회를 채우면 달성, 더 할수록 달성률 칸이 진해져요.`
-                : `하루 ${dailyTarget}회 이하면 달성 (안 한 날도 달성), 넘기면 달성이 풀려요.`}
+                ? `하루 ${dailyTarget}회 채우면 달성, 더 할수록 달성률 칸이 진해져요. 못 채운 날은 빨간 표시가 남아요.`
+                : `하루 ${dailyTarget}회까지는 달성(안 한 날 포함), 넘기면 빨간 실패 표시로 바뀌어요.`}
           </Text>
 
           {/* 수치 기록 단위 */}
@@ -809,6 +878,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  emojiMore: {
+    fontSize: 18,
+    fontWeight: '700',
+    lineHeight: 22,
+  },
   emojiChoice: {
     fontSize: 18,
     lineHeight: 24,
@@ -856,6 +930,36 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     paddingVertical: 0,
   },
+  targetCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    marginTop: 8,
+  },
+  targetStep: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  targetStepText: { fontSize: 24, fontWeight: '500', lineHeight: 28 },
+  targetValue: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  targetNumber: {
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
+  },
+  targetUnit: { fontSize: 15, fontWeight: '600' },
   goalChip: {
     flex: 1,
     height: 36,

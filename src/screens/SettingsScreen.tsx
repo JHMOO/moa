@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import appConfig from '../../app.json';
+import { MoaWidget } from '../../modules/moa-widget';
 import { DEFAULT_ROUTINE_SEEDS } from '../constants/routines';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { PersistedState } from '../models/types';
@@ -27,6 +28,17 @@ interface SettingsScreenProps {
 }
 
 const APP_VERSION = appConfig.expo.version;
+/** 지금 설치된 빌드 표시 (점검용) */
+const BUILD_MARK = '[앱 w11]';
+
+/** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
+function readWidgetDebug(): string {
+  try {
+    return `${BUILD_MARK} ${MoaWidget?.debugInfo?.() ?? '위젯 정보 없음'}`;
+  } catch {
+    return `${BUILD_MARK} 위젯 정보를 읽지 못했어요`;
+  }
+}
 
 /**
  * 설정 화면 — 제목·구역 라벨만 있는 미니멀 구성.
@@ -48,6 +60,7 @@ export function SettingsScreen({
   const { colors } = useTheme();
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<PersistedState | null>(null);
+  const [debugOpen, setDebugOpen] = useState(false);
 
   useEffect(() => {
     if (!backupMessage) return;
@@ -232,8 +245,8 @@ export function SettingsScreen({
       <View style={styles.section}>
         <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>테스트</Text>
         <Text style={[styles.sectionCaption, { color: colors.tertiaryLabel }]}>
-          위젯에 루틴이 꽉 찼는지 바로 보려면 아래 버튼을 누르세요. 기존 루틴과 체크 기록은
-          테스트용 {DEFAULT_ROUTINE_SEEDS.length}개로 갈아 끼워져요.
+          위젯에 루틴이 꽉 찼는지 바로 보려면 아래 버튼을 누르세요. 기존 루틴과 체크 기록은 테스트용{' '}
+          {DEFAULT_ROUTINE_SEEDS.length}개로 갈아 끼워져요.
         </Text>
         <Pressable
           onPress={() => {
@@ -265,6 +278,23 @@ export function SettingsScreen({
         <Text style={[styles.rowTitle, { color: colors.label }]}>버전 정보</Text>
         <Text style={[styles.version, { color: colors.secondaryLabel }]}>v{APP_VERSION}</Text>
       </View>
+
+      {/* 개발자 정보 — 위젯 점검용 데이터 (예전엔 위젯 탭에 있었다) */}
+      <Pressable
+        onPress={() => setDebugOpen((open) => !open)}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Text style={[styles.rowTitle, { color: colors.label }]}>개발자 정보</Text>
+        <Text style={[styles.version, { color: colors.secondaryLabel }]}>
+          {BUILD_MARK} {debugOpen ? '접기' : '보기'}
+        </Text>
+      </Pressable>
+      {debugOpen ? (
+        <Text selectable style={[styles.debugText, { color: colors.tertiaryLabel }]}>
+          {readWidgetDebug()}
+        </Text>
+      ) : null}
 
       <Text style={[styles.footer, { color: colors.tertiaryLabel }]}>
         테마 설정은 이 기기에 저장돼요.
@@ -363,6 +393,12 @@ const styles = StyleSheet.create({
   rowCaption: {
     fontSize: 12,
     fontWeight: '500',
+  },
+  debugText: {
+    fontSize: 10,
+    lineHeight: 14,
+    marginTop: 4,
+    marginBottom: 8,
   },
   version: {
     fontSize: 12.5,

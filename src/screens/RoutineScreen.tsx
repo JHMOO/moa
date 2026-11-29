@@ -14,7 +14,7 @@ import {
 
 import { routinePointColor } from '../constants/emojiPalette';
 import type { CompletionLog, CountLog, EntryLog, Routine } from '../models/types';
-import { countLabel } from '../utils/targets';
+import { countLabel, isTargetFailed } from '../utils/targets';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { WEEKDAY_LABELS, addDays, fromDateKey, toDateKey, weekdayIndex } from '../utils/date';
 import { completionKey, getDayProgress, isCompleted } from '../utils/week';
@@ -117,6 +117,14 @@ export function RoutineScreen({
   }, [routines, completions, date]);
 
   /** 그날 남긴 수치·메모를 이름 아래 한 줄로 */
+  const failedOf = (routine: Routine): boolean =>
+    isTargetFailed(
+      routine,
+      counts?.[completionKey(dateKey, routine.id)] ?? 0,
+      dateKey,
+      todayDateKey,
+    );
+
   const subtitleOf = (routine: Routine): string | null => {
     const key = completionKey(dateKey, routine.id);
     const entry = entries[key];
@@ -553,6 +561,7 @@ export function RoutineScreen({
                       onToggle={() => onToggle(routine.id, dateKey)}
                       onEdit={() => onOpenRecord(routine, dateKey)}
                       subtitle={subtitleOf(routine)}
+                      failed={failedOf(routine)}
                       streak={streaks.get(routine.id)}
                     />
                   ))}
@@ -569,6 +578,7 @@ export function RoutineScreen({
                       onToggle={() => onToggle(routine.id, dateKey)}
                       onEdit={() => onOpenRecord(routine, dateKey)}
                       subtitle={subtitleOf(routine)}
+                      failed={failedOf(routine)}
                       streak={streaks.get(routine.id)}
                     />
                   ))}

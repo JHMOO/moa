@@ -11,3 +11,12 @@ export const DoneIntensityContext = createContext<DoneIntensityFn>(() => 1);
 export function useDoneIntensity(): DoneIntensityFn {
   return useContext(DoneIntensityContext);
 }
+
+/** 하루 목표 실패한 날인지 — 달성률 칸을 빨갛게 표시한다 */
+export type TargetFailedFn = (routineId: string, dateKey: string) => boolean;
+
+export const TargetFailedContext = createContext<TargetFailedFn>(() => false);
+
+export function useTargetFailed(): TargetFailedFn {
+  return useContext(TargetFailedContext);
+}

@@ -33,7 +33,7 @@ import {
 import { getWeekDays, type WeekDay } from '../utils/week';
 import { CountUp } from '../components/CountUp';
 import { FadeIn } from '../components/FadeIn';
-import { useDoneIntensity } from '../components/DoneIntensity';
+import { useDoneIntensity, useTargetFailed } from '../components/DoneIntensity';
 
 interface StatsScreenProps {
   routines: Routine[];
@@ -392,6 +392,7 @@ function WeekSection({
 }) {
   const { colors } = useTheme();
   const intensity = useDoneIntensity();
+  const isFailed = useTargetFailed();
   const first = days[0];
   const last = days[days.length - 1];
   // 주의 가운데(목요일)가 속한 달을 기준으로 "11월 넷째주"를 만든다 — 달을 넘는 주도 자연스럽다.
@@ -479,13 +480,14 @@ function WeekSection({
             </Text>
             {days.map((day) => {
               const done = isRoutineDone(completions, day.dateKey, routineStat.routine.id);
+              const failed = !done && isFailed(routineStat.routine.id, day.dateKey);
               return (
                 <View key={day.dateKey} style={styles.weekCell}>
                   <View
                     style={[
                       styles.weekCircle,
                       {
-                        borderColor: done ? 'transparent' : colors.hairline,
+                        borderColor: done ? 'transparent' : failed ? colors.danger : colors.hairline,
                         backgroundColor: done ? routineStat.color : 'transparent',
                         opacity: done
                           ? intensity(routineStat.routine.id, day.dateKey)
@@ -495,7 +497,11 @@ function WeekSection({
                       },
                     ]}
                   >
-                    {done ? <Text style={styles.weekCheck}>✓</Text> : null}
+                    {done ? (
+                      <Text style={styles.weekCheck}>✓</Text>
+                    ) : failed ? (
+                      <Text style={[styles.weekCheck, { color: colors.danger }]}>✕</Text>
+                    ) : null}
                   </View>
                 </View>
               );

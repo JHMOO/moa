@@ -83,3 +83,19 @@ export function countLabel(routine: Routine, count: number): string | null {
   if (routine.targetMode !== 'atMost') return base;
   return count > routine.dailyTarget ? `${base} 초과` : `${base} 이하`;
 }
+
+/**
+ * 목표 실패 — 빨간 표시를 띄울 날.
+ * - `atMost`: N회를 넘긴 날 (오늘 포함)
+ * - `atLeast`: 지난 날 중 시도는 했지만(1회 이상) N회를 못 채운 날. 오늘은 아직 진행 중이라 실패가 아니다.
+ */
+export function isTargetFailed(
+  routine: Routine,
+  count: number,
+  dateKey: string,
+  todayKey: string,
+): boolean {
+  if (!hasTarget(routine)) return false;
+  if (routine.targetMode === 'atMost') return count > (routine.dailyTarget ?? 1);
+  return dateKey < todayKey && count > 0 && count < (routine.dailyTarget ?? 1);
+}

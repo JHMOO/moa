@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { CheckCircle } from './CheckCircle';
+import { FailMark } from './FailMark';
 
 interface RoutineRowProps {
   routine: Routine;
@@ -26,6 +27,8 @@ interface RoutineRowProps {
   subtitle?: string | null;
   /** 체크 왼쪽의 연속 기록 (예: `🔥 12일`) */
   streak?: string | null;
+  /** 하루 목표 실패 — 체크 대신 빨간 ✕ */
+  failed?: boolean;
 }
 
 /**
@@ -48,6 +51,7 @@ export function RoutineRow({
   selected = false,
   onSelect,
   subtitle,
+  failed = false,
   streak,
 }: RoutineRowProps) {
   const { colors } = useTheme();
@@ -99,7 +103,10 @@ export function RoutineRow({
               {routine.title}
             </Text>
             {subtitle ? (
-              <Text numberOfLines={1} style={[styles.subtitle, { color: colors.tertiaryLabel }]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.subtitle, { color: failed ? colors.danger : colors.tertiaryLabel }]}
+              >
                 {subtitle}
               </Text>
             ) : null}
@@ -125,11 +132,16 @@ export function RoutineRow({
           ]}
         >
           <Text
-            style={[styles.handleGlyph, { color: dragging ? colors.background : colors.tertiaryLabel }]}
+            style={[
+              styles.handleGlyph,
+              { color: dragging ? colors.background : colors.tertiaryLabel },
+            ]}
           >
             ≡
           </Text>
         </View>
+      ) : failed ? (
+        <FailMark size={26} />
       ) : (
         <CheckCircle completed={completed} color={color} size={26} />
       )}

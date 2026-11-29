@@ -4,6 +4,7 @@ import { withAlpha } from '../constants/emojiPalette';
 import type { Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { CheckCircle } from './CheckCircle';
+import { FailMark } from './FailMark';
 
 /** 카드 한 장의 높이 — 그리드 배치 계산(SortableRoutineGrid)과 같아야 한다 */
 export const CARD_HEIGHT = 108;
@@ -43,6 +44,8 @@ interface RoutineCardProps {
   editing?: boolean;
   dragging?: boolean;
   selected?: boolean;
+  /** 하루 목표 실패 — 빨간 테두리·✕ 표시 */
+  failed?: boolean;
 }
 
 /**
@@ -64,10 +67,16 @@ export function RoutineCard({
   editing = false,
   dragging = false,
   selected = false,
+  failed = false,
 }: RoutineCardProps) {
   const { colors, isDark } = useTheme();
-  const tinted = completed && !editing;
-  const background = tinted ? withAlpha(color, isDark ? 0.24 : 0.14) : colors.fill;
+  const showFail = failed && !editing;
+  const tinted = completed && !editing && !showFail;
+  const background = showFail
+    ? withAlpha(colors.danger, isDark ? 0.2 : 0.1)
+    : tinted
+      ? withAlpha(color, isDark ? 0.24 : 0.14)
+      : colors.fill;
   const meta = [subtitle, streak].filter(Boolean).join(' · ') || null;
 
   const body = (
@@ -87,7 +96,11 @@ export function RoutineCard({
         ) : (
           <Text style={styles.emoji}>{routine.emoji}</Text>
         )}
-        {editing ? null : <CheckCircle completed={completed} color={color} size={22} />}
+        {editing ? null : showFail ? (
+          <FailMark size={22} />
+        ) : (
+          <CheckCircle completed={completed} color={color} size={22} />
+        )}
       </View>
 
       <View style={styles.bottom}>
@@ -99,7 +112,10 @@ export function RoutineCard({
           {routine.title}
         </Text>
         {!editing && meta ? (
-          <Text numberOfLines={1} style={[styles.meta, { color: colors.tertiaryLabel }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.meta, { color: showFail ? colors.danger : colors.tertiaryLabel }]}
+          >
             {meta}
           </Text>
         ) : null}
@@ -110,6 +126,7 @@ export function RoutineCard({
   const frame = [
     styles.card,
     { width, backgroundColor: background },
+    showFail && { borderWidth: 1.5, borderColor: withAlpha(colors.danger, 0.55) },
     dragging && {
       backgroundColor: colors.surface,
       shadowColor: '#000000',

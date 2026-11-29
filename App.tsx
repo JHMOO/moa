@@ -19,8 +19,13 @@ import { useTodayKey } from './src/hooks/useTodayKey';
 import { useWidgetSettings } from './src/hooks/useWidgetSettings';
 import type { Routine } from './src/models/types';
 import { RoutineScreen } from './src/screens/RoutineScreen';
-import { DoneIntensityContext, type DoneIntensityFn } from './src/components/DoneIntensity';
-import { doneIntensity as computeIntensity } from './src/utils/targets';
+import {
+  DoneIntensityContext,
+  TargetFailedContext,
+  type DoneIntensityFn,
+  type TargetFailedFn,
+} from './src/components/DoneIntensity';
+import { doneIntensity as computeIntensity, isTargetFailed } from './src/utils/targets';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -94,10 +99,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
 
   /** 탭바와 그 위의 + 버튼에 가리지 않도록 주는 아래 여백 */
-  const bottomPadding = useMemo(
-    () => floatingBottomPadding(insets.bottom),
-    [insets.bottom],
-  );
+  const bottomPadding = useMemo(() => floatingBottomPadding(insets.bottom), [insets.bottom]);
 
   // 루틴/설정이 바뀌면 위젯 스냅샷을 다시 만든다. (연속 변경은 180ms로 묶는다)
   useEffect(() => {
@@ -115,13 +117,19 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         return;
       }
       // 앱의 테마·포인트 컬러도 함께 실어 안드로이드 위젯이 같은 색으로 그려지게 한다.
-      const snapshot = buildWidgetSnapshot(persisted, widget.settings, new Date(), {
-        theme: isDark ? 'dark' : 'light',
-        accentColor: colors.tint,
-        themeMode: appSettings.settings.themeMode,
-        accentLight: POINT_COLOR.light,
-        accentDark: POINT_COLOR.dark,
-      }, { allPeriods: Platform.OS === 'ios' });
+      const snapshot = buildWidgetSnapshot(
+        persisted,
+        widget.settings,
+        new Date(),
+        {
+          theme: isDark ? 'dark' : 'light',
+          accentColor: colors.tint,
+          themeMode: appSettings.settings.themeMode,
+          accentLight: POINT_COLOR.light,
+          accentDark: POINT_COLOR.dark,
+        },
+        { allPeriods: Platform.OS === 'ios' },
+      );
       // 안드로이드 홈 화면 위젯에 스냅샷을 넘긴다 (위젯이 없는 빌드에서는 no-op).
       pushWidgetSnapshot(snapshot)
         .then(() => setSyncedAt(clockLabel(new Date())))
@@ -131,7 +139,15 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     }, 180);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [todayDateKey, store.state, widget.isReady, widget.settings, isDark, colors.tint, appSettings.settings.themeMode]);
+  }, [
+    todayDateKey,
+    store.state,
+    widget.isReady,
+    widget.settings,
+    isDark,
+    colors.tint,
+    appSettings.settings.themeMode,
+  ]);
 
   /**
    * 안드로이드 홈 화면 위젯에서 누른 체크를 앱 기록에 합친다.
@@ -248,6 +264,17 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     };
   }, [store.routines, store.counts]);
 
+  /** 달성률 칸 실패 표시 — 하루 목표를 못 지킨 날 */
+  const targetFailed = useMemo<TargetFailedFn>(() => {
+    const byId = new Map(store.routines.map((routine) => [routine.id, routine]));
+    const counts = store.counts;
+    return (routineId, dateKey) => {
+      const routine = byId.get(routineId);
+      if (!routine) return false;
+      return isTargetFailed(routine, counts[`${dateKey}#${routineId}`] ?? 0, dateKey, todayDateKey);
+    };
+  }, [store.routines, store.counts, todayDateKey]);
+
   /** 길게 눌러 연 기록 시트 (메모·수치) */
   const [record, setRecord] = useState<{ routine: Routine; dateKey: string } | null>(null);
   const openRecord = useCallback((routine: Routine, dateKey: string) => {
@@ -353,13 +380,15 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
             />
           ) : tab === 'stats' ? (
             <DoneIntensityContext.Provider value={doneIntensity}>
-              <StatsScreen
-                routines={store.routines}
-                completions={store.completions}
-                todayDateKey={todayDateKey}
-                bottomPadding={bottomPadding}
-                onEdit={openEditSheet}
-              />
+              <TargetFailedContext.Provider value={targetFailed}>
+                <StatsScreen
+                  routines={store.routines}
+                  completions={store.completions}
+                  todayDateKey={todayDateKey}
+                  bottomPadding={bottomPadding}
+                  onEdit={openEditSheet}
+                />
+              </TargetFailedContext.Provider>
             </DoneIntensityContext.Provider>
           ) : tab === 'widget' ? (
             <WidgetScreen
@@ -393,9 +422,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
 
       <TabBar active={tab} bottomInset={insets.bottom} onChange={handleTabChange} />
       {/* + 버튼은 루틴 탭에서만 */}
-      {tab === 'today' ? (
-        <AddFab bottomInset={insets.bottom} onPress={openCreateSheet} />
-      ) : null}
+      {tab === 'today' ? <AddFab bottomInset={insets.bottom} onPress={openCreateSheet} /> : null}
 
       <DatePickerSheet
         visible={isDatePickerVisible}

@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "23",
+          "date": "2026-11-29T15:14:11Z",
+          "size": 20928586,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b23.ipa",
+          "localizedDescription": "빌드 23 · 7f9853c · feat: 토스페이스 이모지 서체 적용(노션 1-8), 위젯 탭 Expo Go 문구 제거",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "22",
           "date": "2026-11-29T14:56:24Z",
           "size": 9018686,
@@ -31,15 +40,6 @@
           "size": 9015764,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b21.ipa",
           "localizedDescription": "빌드 21 · 335f585 · feat: 하루 목표 횟수(이상/이하) — 누를 때마다 +1, 기록 시트에서 조정, 넘길수록 달성률 칸 진하게, 위젯 탭도 +1 (노션 1-9)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "20",
-          "date": "2026-11-29T14:29:50Z",
-          "size": 9009881,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b20.ipa",
-          "localizedDescription": "빌드 20 · bddbab4 · feat: 카드 편집 모드 — 카드 아무 데나 눌러 끌어서 자리 이동, 톡 누르면 선택 (≡ 핸들 제거)",
           "minOSVersion": "17.0"
         }
       ],

@@ -9,6 +9,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+
+import { emojiFont } from '../constants/emojiFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Routine, RoutineEntry } from '../models/types';
@@ -92,7 +94,7 @@ export function RecordSheet({
             {date.getMonth() + 1}월 {date.getDate()}일 {WEEKDAY_LABELS[weekdayIndex(date)]}
           </Text>
           <Text numberOfLines={1} style={[styles.title, { color: colors.label }]}>
-            {routine.emoji} {routine.title}
+            <Text style={emojiFont()}>{routine.emoji}</Text> {routine.title}
           </Text>
 
           {target ? (

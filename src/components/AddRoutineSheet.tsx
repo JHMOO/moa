@@ -12,6 +12,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+
+import { emojiFont } from '../constants/emojiFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { routinePointColor } from '../constants/emojiPalette';
@@ -265,7 +267,7 @@ export function AddRoutineSheet({
               maxLength={40}
               accessibilityLabel="루틴 이모지 직접 입력"
               accessibilityHint="아이폰 이모지 키보드로 어떤 이모지든 입력할 수 있어요."
-              style={[styles.inputEmoji, { color: colors.label }]}
+              style={[styles.inputEmoji, { color: colors.label }, emojiFont()]}
             />
             <TextInput
               ref={titleRef}
@@ -343,7 +345,7 @@ export function AddRoutineSheet({
                       },
                     ]}
                   >
-                    <Text style={styles.suggestEmoji}>{candidate}</Text>
+                    <Text style={[styles.suggestEmoji, emojiFont()]}>{candidate}</Text>
                     {index === 0 && !selected ? (
                       <View style={[styles.rankDot, { backgroundColor: colors.tint }]} />
                     ) : null}
@@ -378,7 +380,7 @@ export function AddRoutineSheet({
                     },
                   ]}
                 >
-                  <Text style={styles.emojiChoice}>{choice}</Text>
+                  <Text style={[styles.emojiChoice, emojiFont()]}>{choice}</Text>
                 </Pressable>
               );
             })}
@@ -668,7 +670,7 @@ export function AddRoutineSheet({
             오늘 화면 미리보기
           </Text>
           <View style={[styles.previewRow, { borderBottomColor: colors.separator }]}>
-            <Text style={styles.previewEmoji}>{emoji}</Text>
+            <Text style={[styles.previewEmoji, emojiFont()]}>{emoji}</Text>
             <View style={styles.previewText}>
               <Text
                 numberOfLines={1}

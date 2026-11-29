@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
@@ -33,6 +34,11 @@ import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWid
 import { buildWidgetSnapshot } from './src/storage/widgetSnapshot';
 import { FAB_SIZE, ThemeProvider, fabBottom, floatingBottomPadding, useTheme } from './src/theme';
 import { UndoToast } from './src/components/UndoToast';
+import {
+  EMOJI_FONT_FAMILY,
+  EMOJI_FONT_SOURCE,
+  setEmojiFontAvailable,
+} from './src/constants/emojiFont';
 import { addDays, fromDateKey, toDateKey } from './src/utils/date';
 
 /**
@@ -79,6 +85,11 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const todayDateKey = useTodayKey();
+
+  // 토스페이스 이모지 서체 — 불러온 뒤에 화면을 그린다 (실패하면 시스템 이모지)
+  const [emojiFontLoaded, emojiFontError] = useFonts({ [EMOJI_FONT_FAMILY]: EMOJI_FONT_SOURCE });
+  setEmojiFontAvailable(emojiFontLoaded);
+  const fontsReady = emojiFontLoaded || emojiFontError != null;
 
   const store = useRoutineStore({
     hapticsEnabled: appSettings.settings.haptics,
@@ -356,7 +367,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {store.isReady ? (
+      {store.isReady && fontsReady ? (
         <View style={[styles.body, { paddingTop: insets.top }]}>
           {tab === 'today' ? (
             <RoutineScreen

@@ -12,6 +12,8 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { emojiFont } from '../constants/emojiFont';
+
 import { routinePointColor } from '../constants/emojiPalette';
 import type { CompletionLog, CountLog, EntryLog, Routine } from '../models/types';
 import { countLabel, isTargetFailed } from '../utils/targets';
@@ -507,7 +509,7 @@ export function RoutineScreen({
                           { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
                         ]}
                       >
-                        <Text style={styles.suggestionEmoji}>{draft.emoji}</Text>
+                        <Text style={[styles.suggestionEmoji, emojiFont()]}>{draft.emoji}</Text>
                         <Text style={[styles.suggestionTitle, { color: colors.label }]}>
                           {draft.title}
                         </Text>

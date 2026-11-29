@@ -17,7 +17,8 @@
           "color": "#2C7FF9"
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "expo-font"
     ],
     "ios": {
       "supportsTablet": true,

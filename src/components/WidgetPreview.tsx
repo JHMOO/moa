@@ -10,6 +10,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { emojiFont } from '../constants/emojiFont';
+
 import type {
   WidgetMonthCell,
   WidgetRoutineItem,
@@ -295,9 +297,7 @@ export function TodayWidgetPreview({ payload, dateLabel, onToggle }: TodayWidget
       )}
 
       {payload.hiddenCount > 0 ? (
-        <Text
-          style={[styles.footer, { color: colors.secondaryLabel, fontSize: metrics.subtitle }]}
-        >
+        <Text style={[styles.footer, { color: colors.secondaryLabel, fontSize: metrics.subtitle }]}>
           +{payload.hiddenCount}개 더 있어요
         </Text>
       ) : null}
@@ -346,7 +346,7 @@ const TodayWidgetItem = memo(function TodayWidgetItem({
         },
       ]}
     >
-      <Text style={{ fontSize: emojiSize, width: emojiWidth, textAlign: 'center' }}>
+      <Text style={[{ fontSize: emojiSize, width: emojiWidth, textAlign: 'center' }, emojiFont()]}>
         {item.emoji}
       </Text>
       <Text
@@ -404,8 +404,7 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
     : undefined;
   const fallbackHeight = (boxWidth - metrics.padding * 2) * 0.72;
   const cellHeight = isGrid
-    ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) - gridRowGap * (rows - 1)) /
-      rows
+    ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) - gridRowGap * (rows - 1)) / rows
     : undefined;
 
   return (
@@ -547,8 +546,7 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
       (rowHeight - 4 - monthGap * (monthLayout.rows - 1)) / monthLayout.rows,
     ),
   );
-  const monthWidth =
-    monthCell * monthLayout.columns + monthGap * (monthLayout.columns - 1);
+  const monthWidth = monthCell * monthLayout.columns + monthGap * (monthLayout.columns - 1);
 
   // 연간 잔디는 남는 가로 폭을 정확히 나눠 쓴다 (제목 폭은 고정).
   const yearWidth = Math.max(
@@ -564,10 +562,7 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
   // 주간 도트도 규격에 맞는 크기로 (작은 위젯에서 제목 자리를 뺏지 않게)
   const weekDot = Math.max(
     4,
-    Math.min(
-      size === 'small' ? 6.5 : size === 'medium' ? 8.5 : 10,
-      (rowHeight - 12) * 0.5,
-    ),
+    Math.min(size === 'small' ? 6.5 : size === 'medium' ? 8.5 : 10, (rowHeight - 12) * 0.5),
   );
 
   return (
@@ -593,7 +588,7 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
           },
         ]}
       >
-        <Text style={{ fontSize: metrics.emoji }}>{item.emoji}</Text>
+        <Text style={[{ fontSize: metrics.emoji }, emojiFont()]}>{item.emoji}</Text>
       </View>
 
       <Text
@@ -611,9 +606,7 @@ const StatsWidgetItem = memo(function StatsWidgetItem({
         {item.title}
       </Text>
 
-      {period === 'week' && item.completedDays ? (
-        <WeekDots item={item} dot={weekDot} />
-      ) : null}
+      {period === 'week' && item.completedDays ? <WeekDots item={item} dot={weekDot} /> : null}
       {period === 'month' && item.monthCells ? (
         <MonthDots
           cells={item.monthCells}
@@ -707,10 +700,7 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
         </Text>
         <Text
           numberOfLines={1}
-          style={[
-            styles.itemTitle,
-            { flex: 1, color: colors.label, fontSize: roomy ? 12 : 11.5 },
-          ]}
+          style={[styles.itemTitle, { flex: 1, color: colors.label, fontSize: roomy ? 12 : 11.5 }]}
         >
           {item.title}
         </Text>
@@ -732,9 +722,7 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
       </View>
 
       <View style={[styles.cellViz, period === 'month' ? styles.cellVizLeft : null]}>
-        {period === 'week' && item.completedDays ? (
-          <WeekDots item={item} dot={weekDot} />
-        ) : null}
+        {period === 'week' && item.completedDays ? <WeekDots item={item} dot={weekDot} /> : null}
         {period === 'month' && item.monthCells ? (
           <MonthDots
             cells={item.monthCells}
@@ -816,7 +804,10 @@ const MonthDots = memo(function MonthDots({
   const { colors } = useTheme();
 
   /** 달 시작 전 빈칸(null)은 빼고 1~말일만 날짜 순서대로 */
-  const days = useMemo(() => cells.filter((cell): cell is WidgetMonthCell => cell !== null), [cells]);
+  const days = useMemo(
+    () => cells.filter((cell): cell is WidgetMonthCell => cell !== null),
+    [cells],
+  );
 
   const gap = 1;
   const cell = Math.max(
@@ -842,7 +833,12 @@ const MonthDots = memo(function MonthDots({
           {Array.from({ length: columns }, (_, columnIndex) => {
             const day = days[rowIndex * columns + columnIndex];
             if (!day) {
-              return <View key={`empty-${rowIndex}-${columnIndex}`} style={{ width: cell, height: cell }} />;
+              return (
+                <View
+                  key={`empty-${rowIndex}-${columnIndex}`}
+                  style={{ width: cell, height: cell }}
+                />
+              );
             }
             return (
               <View

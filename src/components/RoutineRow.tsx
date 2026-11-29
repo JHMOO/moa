@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { emojiFont } from '../constants/emojiFont';
+
 import type { Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { CheckCircle } from './CheckCircle';
@@ -87,14 +89,14 @@ export function RoutineRow({
           >
             {selected ? <Text style={styles.selectCheck}>✓</Text> : null}
           </View>
-          <Text style={styles.emoji}>{routine.emoji}</Text>
+          <Text style={[styles.emoji, emojiFont()]}>{routine.emoji}</Text>
           <Text numberOfLines={1} style={[styles.title, { color: colors.label }]}>
             {routine.title}
           </Text>
         </Pressable>
       ) : (
         <>
-          <Text style={styles.emoji}>{routine.emoji}</Text>
+          <Text style={[styles.emoji, emojiFont()]}>{routine.emoji}</Text>
           <View style={styles.titleColumn}>
             <Text
               numberOfLines={1}

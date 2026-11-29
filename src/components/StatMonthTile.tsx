@@ -1,6 +1,8 @@
 import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { emojiFont } from '../constants/emojiFont';
+
 import type { CompletionLog, Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { isRoutineDone, type MonthCell, type RoutinePeriodStat } from '../utils/periods';
@@ -43,16 +45,14 @@ export const StatMonthTile = memo(function StatMonthTile({
     const rows: Array<Array<{ cell: MonthCell; done: boolean } | null>> = [];
     for (let index = 0; index < monthGrid.length; index += 7) {
       rows.push(
-        monthGrid
-          .slice(index, index + 7)
-          .map((day) =>
-            day
-              ? {
-                  cell: day,
-                  done: isRoutineDone(completions, day.dateKey, stat.routine.id),
-                }
-              : null,
-          ),
+        monthGrid.slice(index, index + 7).map((day) =>
+          day
+            ? {
+                cell: day,
+                done: isRoutineDone(completions, day.dateKey, stat.routine.id),
+              }
+            : null,
+        ),
       );
     }
     return rows;
@@ -75,7 +75,7 @@ export const StatMonthTile = memo(function StatMonthTile({
     >
       <View style={styles.headRow}>
         <Text numberOfLines={1} style={[styles.title, { color: colors.label }]}>
-          {stat.routine.emoji} {stat.routine.title}
+          <Text style={emojiFont()}>{stat.routine.emoji}</Text> {stat.routine.title}
         </Text>
         <Text
           style={[

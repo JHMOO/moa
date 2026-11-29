@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { emojiFont } from '../constants/emojiFont';
+
 import { withAlpha } from '../constants/emojiPalette';
 import type { Routine } from '../models/types';
 import { useTheme } from '../theme';
@@ -94,7 +96,7 @@ export function RoutineCard({
             {selected ? <Text style={styles.selectCheck}>✓</Text> : null}
           </View>
         ) : (
-          <Text style={styles.emoji}>{routine.emoji}</Text>
+          <Text style={[styles.emoji, emojiFont()]}>{routine.emoji}</Text>
         )}
         {editing ? null : showFail ? (
           <FailMark size={22} />
@@ -104,7 +106,7 @@ export function RoutineCard({
       </View>
 
       <View style={styles.bottom}>
-        {editing ? <Text style={styles.emojiSmall}>{routine.emoji}</Text> : null}
+        {editing ? <Text style={[styles.emojiSmall, emojiFont()]}>{routine.emoji}</Text> : null}
         <Text
           numberOfLines={2}
           style={[styles.title, { color: tinted ? colors.secondaryLabel : colors.label }]}

@@ -487,7 +487,11 @@ function WeekSection({
                     style={[
                       styles.weekCircle,
                       {
-                        borderColor: done ? 'transparent' : failed ? colors.danger : colors.hairline,
+                        borderColor: done
+                          ? 'transparent'
+                          : failed
+                            ? colors.danger
+                            : colors.hairline,
                         backgroundColor: done ? routineStat.color : 'transparent',
                         opacity: done
                           ? intensity(routineStat.routine.id, day.dateKey)
@@ -643,32 +647,32 @@ function PeriodSummary({ stat, scopeLabel }: { stat: PeriodStat; scopeLabel: str
   const { colors } = useTheme();
   const percent = Math.round(stat.ratio * 100);
   return (
-      <View style={styles.summaryRow}>
-        <View style={styles.summaryCell}>
-          <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
-            {scopeLabel} 습관 달성률
-          </Text>
-          <Text style={[styles.summaryNumber, { color: colors.label }]}>
-            <CountUp value={percent} />
-            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>%</Text>
-          </Text>
-          <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
-            총 {stat.totalDenominator}건 중 {stat.totalCompleted}건 완료
-          </Text>
-        </View>
-        <View style={styles.summaryCell}>
-          <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
-            {scopeLabel} 목표 달성
-          </Text>
-          <Text style={[styles.summaryNumber, { color: colors.label }]}>
-            <CountUp value={stat.routinesAchieved} />
-            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>개</Text>
-          </Text>
-          <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
-            루틴 {stat.routines.length}개 중 {stat.routinesAchieved}개 달성
-          </Text>
-        </View>
+    <View style={styles.summaryRow}>
+      <View style={styles.summaryCell}>
+        <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
+          {scopeLabel} 습관 달성률
+        </Text>
+        <Text style={[styles.summaryNumber, { color: colors.label }]}>
+          <CountUp value={percent} />
+          <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>%</Text>
+        </Text>
+        <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
+          총 {stat.totalDenominator}건 중 {stat.totalCompleted}건 완료
+        </Text>
       </View>
+      <View style={styles.summaryCell}>
+        <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
+          {scopeLabel} 목표 달성
+        </Text>
+        <Text style={[styles.summaryNumber, { color: colors.label }]}>
+          <CountUp value={stat.routinesAchieved} />
+          <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>개</Text>
+        </Text>
+        <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
+          루틴 {stat.routines.length}개 중 {stat.routinesAchieved}개 달성
+        </Text>
+      </View>
+    </View>
   );
 }
 

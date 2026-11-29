@@ -1,14 +1,13 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { emojiFont } from '../constants/emojiFont';
+
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
 import type { CompletionLog, Routine } from '../models/types';
 import { isAndroidWidgetAvailable, isIOSWidgetAvailable } from '../storage/androidWidget';
-import {
-  buildStatsWidgetPayload,
-  buildTodayWidgetPayload,
-} from '../storage/widgetSnapshot';
+import { buildStatsWidgetPayload, buildTodayWidgetPayload } from '../storage/widgetSnapshot';
 import {
   WIDGET_PERIOD_OPTIONS,
   WIDGET_SIZE_OPTIONS,
@@ -121,32 +120,26 @@ export function WidgetScreen({
       </View>
 
       <Text style={[styles.note, { color: colors.secondaryLabel }]}>
-        Expo Go에서는 실제 홈 화면 위젯 대신 이 미리보기로 확인해요.{' '}
-        <Text style={{ color: colors.label, fontWeight: '600' }}>
-          체크를 누르면 실제 기록도 함께 바뀝니다.
-        </Text>
+        미리보기에서 체크를 누르면 실제 기록도 함께 바뀌어요.
       </Text>
 
       {isAndroidWidgetAvailable ? (
         <Text style={[styles.note, { color: colors.secondaryLabel }]}>
-          안드로이드 빌드에서는 홈 화면에 위젯을 두 개까지 올릴 수 있어요{': '}
-          ① 오늘 루틴 체크 ② 달성률. 위젯을 누르면 앱을 열지 않아도 체크가 바뀌고,
-          앱으로 돌아오면 기록이 자동으로 합쳐집니다.
+          안드로이드 빌드에서는 홈 화면에 위젯을 두 개까지 올릴 수 있어요{': '}① 오늘 루틴 체크 ②
+          달성률. 위젯을 누르면 앱을 열지 않아도 체크가 바뀌고, 앱으로 돌아오면 기록이 자동으로
+          합쳐집니다.
         </Text>
       ) : null}
 
       {isIOSWidgetAvailable ? (
         <Text style={[styles.note, { color: colors.secondaryLabel }]}>
-          홈 화면을 길게 누르고 + 에서 '모아'를 찾으면 위젯 두 개를 올릴 수 있어요{': '}
-          ① 오늘 루틴 체크 ② 달성률. 위젯에서 바로 체크할 수 있고, 앱으로 돌아오면
-          기록이 자동으로 합쳐집니다.
+          홈 화면을 길게 누르고 + 에서 '모아'를 찾으면 위젯 두 개를 올릴 수 있어요{': '}① 오늘 루틴
+          체크 ② 달성률. 위젯에서 바로 체크할 수 있고, 앱으로 돌아오면 기록이 자동으로 합쳐집니다.
         </Text>
       ) : null}
 
       <View style={styles.sectionHead}>
-        <Text style={[styles.sectionTitle, { color: colors.label }]}>
-          ① 오늘 루틴 체크
-        </Text>
+        <Text style={[styles.sectionTitle, { color: colors.label }]}>① 오늘 루틴 체크</Text>
         <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
           {SIZE_CAPTION[settings.todaySize]} · 최대 {WIDGET_TODAY_CAPACITY[settings.todaySize]}개
         </Text>
@@ -212,9 +205,7 @@ export function WidgetScreen({
 
       <View style={styles.block}>
         <View style={styles.rowBetween}>
-          <Text style={[styles.sectionTitle, { color: colors.label }]}>
-            위젯에 표시할 루틴
-          </Text>
+          <Text style={[styles.sectionTitle, { color: colors.label }]}>위젯에 표시할 루틴</Text>
           <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
             {selectedCount} / {routines.length}개
           </Text>
@@ -236,7 +227,7 @@ export function WidgetScreen({
                   },
                 ]}
               >
-                <Text style={styles.chipEmoji}>{routine.emoji}</Text>
+                <Text style={[styles.chipEmoji, emojiFont()]}>{routine.emoji}</Text>
                 <Text
                   numberOfLines={1}
                   style={[
@@ -262,9 +253,7 @@ export function WidgetScreen({
                 { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <Text style={[styles.chipText, { color: colors.secondaryLabel }]}>
-                전체 선택
-              </Text>
+              <Text style={[styles.chipText, { color: colors.secondaryLabel }]}>전체 선택</Text>
             </Pressable>
           )}
         </View>
@@ -274,9 +263,7 @@ export function WidgetScreen({
 
       <View style={styles.rowBetween}>
         <View style={styles.block}>
-          <Text style={[styles.sectionTitle, { color: colors.label }]}>
-            완료한 항목 표시
-          </Text>
+          <Text style={[styles.sectionTitle, { color: colors.label }]}>완료한 항목 표시</Text>
           <Text style={[styles.caption, { color: colors.tertiaryLabel }]}>
             끄면 오늘 이미 끝낸 루틴은 위젯에서 숨겨요.
           </Text>
@@ -292,7 +279,8 @@ export function WidgetScreen({
 
       <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
         크기·기간을 고르면 미리보기와 위젯 스냅샷이 바로 함께 바뀌어요.{'\n'}
-        대형은 체크 18개(2열 × 9줄), 달성률은 주간·연간 8개(2열 × 4줄) · 월간 18개(3열 × 6줄)까지 보여요.
+        대형은 체크 18개(2열 × 9줄), 달성률은 주간·연간 8개(2열 × 4줄) · 월간 18개(3열 × 6줄)까지
+        보여요.
       </Text>
     </ScrollView>
   );
@@ -402,4 +390,3 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 });
-

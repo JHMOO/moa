@@ -1,6 +1,8 @@
 import { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
+import { emojiFont } from '../constants/emojiFont';
+
 import type { CompletionLog, Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { startOfDay, toDateKey } from '../utils/date';
@@ -51,9 +53,7 @@ export const YearRoutineRow = memo(function YearRoutineRow({
   const percent = Math.round(stat.ratio * 100);
 
   const dot =
-    width > 0
-      ? Math.max(2.5, Math.floor((width - LABEL_WIDTH - GAP * COLUMNS) / COLUMNS))
-      : 0;
+    width > 0 ? Math.max(2.5, Math.floor((width - LABEL_WIDTH - GAP * COLUMNS) / COLUMNS)) : 0;
 
   /** 이 루틴의 완료 날짜만 모은 집합 — 372번의 키 조회를 한 번의 Set 조회로 */
   const doneDays = useMemo(() => {
@@ -101,7 +101,7 @@ export const YearRoutineRow = memo(function YearRoutineRow({
     >
       <View style={styles.head}>
         <Text numberOfLines={1} style={[styles.title, { color: colors.label }]}>
-          {stat.routine.emoji} {stat.routine.title}
+          <Text style={emojiFont()}>{stat.routine.emoji}</Text> {stat.routine.title}
         </Text>
         <Text style={[styles.meta, { color: colors.secondaryLabel }]}>
           <Text
@@ -121,7 +121,9 @@ export const YearRoutineRow = memo(function YearRoutineRow({
         {dot > 0 ? (
           <>
             <View style={styles.dayHeader}>
-              <Text style={[styles.dayHeaderText, { left: LABEL_WIDTH, color: colors.tertiaryLabel }]}>
+              <Text
+                style={[styles.dayHeaderText, { left: LABEL_WIDTH, color: colors.tertiaryLabel }]}
+              >
                 1
               </Text>
               <Text
@@ -164,10 +166,7 @@ export const YearRoutineRow = memo(function YearRoutineRow({
                       }}
                     />
                   ) : (
-                    <View
-                      key={dayIndex}
-                      style={{ width: dot, height: dot, marginRight: GAP }}
-                    />
+                    <View key={dayIndex} style={{ width: dot, height: dot, marginRight: GAP }} />
                   ),
                 )}
               </View>

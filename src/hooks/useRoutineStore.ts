@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { createRoutineId, createTestRoutines } from '../constants/routines';
 import type {
   CompletionLog,
+  CountLog,
   EntryLog,
   PersistedState,
   Routine,
@@ -12,6 +13,8 @@ import type {
 import type { WidgetToggle } from '../storage/androidWidget';
 import { loadState, saveState } from '../storage/routineStorage';
 import { fromDateKey, todayKey } from '../utils/date';
+import { hasTarget, isTargetMet, resolveCompletions } from '../utils/targets';
+import type { TargetMode } from '../models/types';
 import {
   completionKey,
   getRoutineWeekProgress,
@@ -27,6 +30,9 @@ export interface RoutineDraft {
   reminderTime?: string | null;
   /** 수치 단위 — 빈 문자열이면 지운다 (생략하면 그대로 둔다) */
   unit?: string;
+  /** 하루 목표 횟수 — null 이면 끔 (생략하면 그대로 둔다) */
+  dailyTarget?: number | null;
+  targetMode?: TargetMode;
 }
 
 /** 초안의 선택 필드(알림·단위)를 루틴에 반영한다 */
@@ -40,6 +46,15 @@ function applyOptional(routine: Routine, draft: RoutineDraft): Routine {
     const unit = draft.unit.trim().slice(0, 6);
     if (unit) next.unit = unit;
     else delete next.unit;
+  }
+  if (draft.dailyTarget !== undefined) {
+    if (draft.dailyTarget && draft.dailyTarget >= 1) {
+      next.dailyTarget = Math.max(1, Math.min(20, Math.round(draft.dailyTarget)));
+      next.targetMode = draft.targetMode === 'atMost' ? 'atMost' : 'atLeast';
+    } else {
+      delete next.dailyTarget;
+      delete next.targetMode;
+    }
   }
   return next;
 }
@@ -62,8 +77,10 @@ export interface RemovedRoutines {
   routines: Routine[];
   completions: CompletionLog;
   entries?: EntryLog;
+  counts?: CountLog;
 }
 
+const NO_COUNTS: CountLog = {};
 const NO_ROUTINES: Routine[] = [];
 const NO_COMPLETIONS: CompletionLog = {};
 const NO_ENTRIES: EntryLog = {};
@@ -76,13 +93,15 @@ function clampGoal(goal: number): number {
 export interface RoutineStoreOptions {
   /** 설정 › 햅틱 진동. false 면 스토어의 모든 진동을 끈다. */
   hapticsEnabled: boolean;
+  /** 오늘 (`YYYY-MM-DD`) — '이하' 목표 루틴의 달성 계산에 쓴다 */
+  todayDateKey?: string;
 }
 
 /**
  * 루틴 상태 + AsyncStorage 저장을 한 곳에서 관리하는 훅.
  * 화면은 이 훅이 주는 값과 액션만 쓰고, 저장 시점은 신경 쓰지 않는다.
  */
-export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
+export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOptions) {
   const [state, setState] = useState<PersistedState | null>(null);
   const stateRef = useRef<PersistedState | null>(null);
   const loadedRef = useRef<PersistedState | null>(null);
@@ -138,6 +157,13 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
       if (!prev) return;
 
       const key = completionKey(dateKey, routineId);
+      const target = prev.routines.find((item) => item.id === routineId);
+      if (target && hasTarget(target)) {
+        // 목표 횟수가 있는 루틴은 누를 때마다 +1
+        const before = prev.counts?.[key] ?? 0;
+        applyCountRef.current(prev, target, dateKey, Math.min(99, before + 1));
+        return;
+      }
       const wasCompleted = prev.completions[key] !== undefined;
       const completions = { ...prev.completions };
       if (wasCompleted) {
@@ -174,6 +200,50 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     },
     [commit, haptic],
   );
+
+  /** 목표 횟수 루틴의 그날 횟수를 정하고, '이상' 루틴은 달성 여부를 완료 로그에 맞춘다 */
+  const applyCount = (prev: PersistedState, routine: Routine, dateKey: string, count: number) => {
+    const key = completionKey(dateKey, routine.id);
+    const before = prev.counts?.[key] ?? 0;
+    if (count === before) return;
+    const counts = { ...prev.counts };
+    if (count > 0) counts[key] = count;
+    else delete counts[key];
+
+    let completions = prev.completions;
+    if (routine.targetMode !== 'atMost') {
+      const met = isTargetMet(routine, count);
+      const had = completions[key] !== undefined;
+      if (met !== had) {
+        completions = { ...completions };
+        if (met) completions[key] = Date.now();
+        else delete completions[key];
+      }
+    }
+    commit({ ...prev, counts, completions, updatedAt: Date.now() });
+
+    const wasMet = isTargetMet(routine, before);
+    const nowMet = isTargetMet(routine, count);
+    if (!wasMet && nowMet) {
+      haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+    } else if (wasMet && !nowMet && count > before) {
+      // '이하' 목표를 넘긴 순간
+      haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
+    } else {
+      haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+    }
+  };
+  const applyCountRef = useRef(applyCount);
+  applyCountRef.current = applyCount;
+
+  /** 기록 시트의 −/+ — 그날 횟수를 직접 정한다 */
+  const setCount = useCallback((routineId: string, dateKey: string, count: number) => {
+    const prev = stateRef.current;
+    if (!prev) return;
+    const routine = prev.routines.find((item) => item.id === routineId);
+    if (!routine || !hasTarget(routine)) return;
+    applyCountRef.current(prev, routine, dateKey, Math.max(0, Math.min(99, Math.round(count))));
+  }, []);
 
   const addRoutine = useCallback(
     (draft: RoutineDraft) => {
@@ -248,12 +318,14 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
       const ids = new Set([routineId]);
       const completions = splitByRoutine(prev.completions, ids).kept;
       const entries = splitByRoutine(prev.entries ?? {}, ids).kept;
+      const counts = splitByRoutine(prev.counts ?? {}, ids).kept;
 
       commit({
         ...prev,
         routines: prev.routines.filter((routine) => routine.id !== routineId),
         completions,
         entries,
+        counts,
         updatedAt: Date.now(),
       });
       haptic(() =>
@@ -274,16 +346,19 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
       const ids = new Set(routineIds);
       const splitCompletions = splitByRoutine(prev.completions, ids);
       const splitEntries = splitByRoutine(prev.entries ?? {}, ids);
+      const splitCounts = splitByRoutine(prev.counts ?? {}, ids);
       const removed: RemovedRoutines = {
         routines: prev.routines.filter((routine) => ids.has(routine.id)),
         completions: splitCompletions.removed,
         entries: splitEntries.removed,
+        counts: splitCounts.removed,
       };
       commit({
         ...prev,
         routines: prev.routines.filter((routine) => !ids.has(routine.id)),
         completions: splitCompletions.kept,
         entries: splitEntries.kept,
+        counts: splitCounts.kept,
         updatedAt: Date.now(),
       });
       haptic(() =>
@@ -310,6 +385,7 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
         routines,
         completions: { ...prev.completions, ...removed.completions },
         entries: { ...prev.entries, ...removed.entries },
+        counts: { ...prev.counts, ...removed.counts },
         updatedAt: Date.now(),
       });
     },
@@ -399,14 +475,25 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
       if (!prev || toggles.length === 0) return;
 
       const completions = { ...prev.completions };
+      const counts = { ...prev.counts };
       let changed = false;
 
       for (const toggle of toggles) {
         // 위젯이 만든 뒤 앱에서 지운 루틴은 건너뜁니다.
-        if (!prev.routines.some((routine) => routine.id === toggle.routineId)) {
+        const routine = prev.routines.find((item) => item.id === toggle.routineId);
+        if (!routine) continue;
+        const key = completionKey(toggle.dateKey, toggle.routineId);
+        if (hasTarget(routine)) {
+          // 목표 횟수 루틴은 위젯에서 한 번 누를 때마다 +1
+          const count = Math.min(99, (counts[key] ?? 0) + 1);
+          counts[key] = count;
+          if (routine.targetMode !== 'atMost') {
+            if (isTargetMet(routine, count)) completions[key] = completions[key] ?? toggle.at;
+            else delete completions[key];
+          }
+          changed = true;
           continue;
         }
-        const key = completionKey(toggle.dateKey, toggle.routineId);
         const wasCompleted = completions[key] !== undefined;
         if (toggle.done && !wasCompleted) {
           completions[key] = toggle.at;
@@ -418,7 +505,7 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
       }
 
       if (!changed) return;
-      commit({ ...prev, completions, updatedAt: Date.now() });
+      commit({ ...prev, completions, counts, updatedAt: Date.now() });
     },
     [commit, haptic],
   );
@@ -442,7 +529,10 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
       else entries[key] = { ...(value !== undefined && { value }), ...(memo && { memo }) };
 
       let completions = prev.completions;
-      const markDone = value !== undefined && completions[key] === undefined;
+      const routine = prev.routines.find((item) => item.id === routineId);
+      // 목표 횟수 루틴은 횟수로만 달성을 정한다
+      const markDone =
+        value !== undefined && completions[key] === undefined && !(routine && hasTarget(routine));
       if (markDone) completions = { ...completions, [key]: Date.now() };
 
       commit({ ...prev, entries, completions, updatedAt: Date.now() });
@@ -455,12 +545,24 @@ export function useRoutineStore({ hapticsEnabled }: RoutineStoreOptions) {
     [commit, haptic],
   );
 
+  /** 화면·위젯이 읽는 달성 로그 — '이하' 목표 루틴은 횟수로 채운다 */
+  const resolvedToday = todayDateKey ?? todayKey();
+  const resolved = useMemo(
+    () =>
+      state
+        ? resolveCompletions(state.routines, state.completions, state.counts, resolvedToday)
+        : NO_COMPLETIONS,
+    [state, resolvedToday],
+  );
+
   return {
     isReady: state !== null,
     /** 위젯 스냅샷 등 원본 상태가 필요한 곳에 그대로 넘긴다 */
     state,
     routines: state?.routines ?? NO_ROUTINES,
-    completions: state?.completions ?? NO_COMPLETIONS,
+    completions: resolved,
+    counts: state?.counts ?? NO_COUNTS,
+    setCount,
     entries: state?.entries ?? NO_ENTRIES,
     setEntry,
     toggleCompletion,

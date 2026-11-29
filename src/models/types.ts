@@ -27,7 +27,16 @@ export interface Routine {
   reminderTime?: string;
   /** 수치 기록 단위 (예: `잔`, `쪽`, `분`). 있으면 기록 시트에서 숫자를 남길 수 있다. */
   unit?: string;
+  /**
+   * 하루 목표 횟수 (1~20). 있으면 누를 때마다 횟수가 1씩 오른다.
+   * - `atLeast`: 그날 N회 이상이면 달성 — 넘길수록 달성률 칸 색이 진해진다
+   * - `atMost` : 그날 N회 이하면 달성 (0회도 달성) — 예: 커피 한 잔 이하
+   */
+  dailyTarget?: number;
+  targetMode?: TargetMode;
 }
+
+export type TargetMode = 'atLeast' | 'atMost';
 
 /**
  * 완료 로그 키: `${YYYY-MM-DD}#${routineId}`
@@ -53,6 +62,9 @@ export interface RoutineEntry {
 
 export type EntryLog = Record<CompletionKey, RoutineEntry>;
 
+/** 그날 그 루틴을 누른 횟수 */
+export type CountLog = Record<CompletionKey, number>;
+
 /** AsyncStorage에 저장하는 최상위 상태 */
 export interface PersistedState {
   /** 저장 스키마 버전. 구조를 바꿀 때 마이그레이션 지점으로 쓴다. */
@@ -61,6 +73,8 @@ export interface PersistedState {
   completions: CompletionLog;
   /** 메모·수치 기록 (없을 수 있다 — 예전 저장본·백업 호환) */
   entries?: EntryLog;
+  /** 하루 목표 횟수가 있는 루틴의 그날 횟수 (키는 완료 로그와 같은 `${날짜}#${id}`) */
+  counts?: CountLog;
   /** 마지막으로 저장한 시각 (epoch ms) */
   updatedAt: number;
 }

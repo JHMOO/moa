@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 
 import { routinePointColor } from '../constants/emojiPalette';
-import type { CompletionLog, EntryLog, Routine } from '../models/types';
+import type { CompletionLog, CountLog, EntryLog, Routine } from '../models/types';
+import { countLabel } from '../utils/targets';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { WEEKDAY_LABELS, addDays, fromDateKey, toDateKey, weekdayIndex } from '../utils/date';
 import { completionKey, getDayProgress, isCompleted } from '../utils/week';
@@ -31,6 +32,8 @@ interface RoutineScreenProps {
   routines: Routine[];
   completions: CompletionLog;
   entries: EntryLog;
+  /** 하루 목표 횟수 루틴의 그날 횟수 */
+  counts?: CountLog;
   /** 지금 보고 있는 날짜 (`YYYY-MM-DD`) — 오늘이 아닌 과거일 수 있다 */
   dateKey: string;
   /** 오늘 (`YYYY-MM-DD`) */
@@ -80,6 +83,7 @@ export function RoutineScreen({
   routines,
   completions,
   entries,
+  counts,
   dateKey,
   todayDateKey,
   bottomPadding,
@@ -114,9 +118,12 @@ export function RoutineScreen({
 
   /** 그날 남긴 수치·메모를 이름 아래 한 줄로 */
   const subtitleOf = (routine: Routine): string | null => {
-    const entry = entries[completionKey(dateKey, routine.id)];
-    if (!entry) return null;
+    const key = completionKey(dateKey, routine.id);
+    const entry = entries[key];
     const parts: string[] = [];
+    const counted = countLabel(routine, counts?.[key] ?? 0);
+    if (counted) parts.push(counted);
+    if (!entry) return parts.join(' · ') || null;
     if (entry.value !== undefined) parts.push(`${entry.value}${routine.unit ?? ''}`);
     if (entry.memo) parts.push(entry.memo.replace(/\s+/g, ' '));
     return parts.join(' · ') || null;

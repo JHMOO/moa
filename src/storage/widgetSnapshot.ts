@@ -217,6 +217,11 @@ export interface WidgetSnapshot {
    * (안드로이드는 `stats` 하나만 쓴다)
    */
   periods?: Partial<Record<WidgetStatsPeriod, WidgetStatsPayload>>;
+  /**
+   * 하루 목표 횟수가 있는 루틴 — 위젯에서 누르면 체크 대신 횟수 +1 로 처리한다.
+   * `day` 날짜의 횟수가 `today`. 날짜가 바뀌었으면 0 부터 센다.
+   */
+  counted?: Record<string, { target: number; mode: 'atLeast' | 'atMost'; day: ISODateKey; today: number }>;
 }
 
 function toItem(
@@ -431,7 +436,22 @@ export function buildWidgetSnapshot(
     today: buildTodayWidgetPayload(state.routines, state.completions, settings, reference),
     stats: buildStatsWidgetPayload(state.routines, state.completions, settings, reference),
     ...(periods ? { periods } : {}),
+    ...countedFor(state, toDateKey(reference)),
   };
+}
+
+function countedFor(state: PersistedState, dateKey: ISODateKey): Pick<WidgetSnapshot, 'counted'> {
+  const counted: NonNullable<WidgetSnapshot['counted']> = {};
+  for (const routine of state.routines) {
+    if (typeof routine.dailyTarget !== 'number' || routine.dailyTarget < 1) continue;
+    counted[routine.id] = {
+      target: routine.dailyTarget,
+      mode: routine.targetMode === 'atMost' ? 'atMost' : 'atLeast',
+      day: dateKey,
+      today: state.counts?.[`${dateKey}#${routine.id}`] ?? 0,
+    };
+  }
+  return Object.keys(counted).length > 0 ? { counted } : {};
 }
 
 /**

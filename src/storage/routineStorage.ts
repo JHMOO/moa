@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { createSeedRoutines } from '../constants/routines';
-import type { CompletionLog, EntryLog, PersistedState, Routine } from '../models/types';
+import type { CompletionLog, CountLog, EntryLog, PersistedState, Routine } from '../models/types';
 
 /**
  * 로컬 영속화 계층.
@@ -50,13 +50,30 @@ function normalizeCompletions(value: unknown): CompletionLog {
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** 알림 시각·단위 같은 선택 필드를 검사해 남긴다 (잘못된 값은 버린다) */
-function normalizeOptional(routine: Routine): Pick<Routine, 'reminderTime' | 'unit'> {
-  const result: Pick<Routine, 'reminderTime' | 'unit'> = {};
+function normalizeOptional(
+  routine: Routine,
+): Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode'> {
+  const result: Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode'> = {};
+  if (typeof routine.dailyTarget === 'number' && Number.isFinite(routine.dailyTarget)) {
+    result.dailyTarget = Math.max(1, Math.min(20, Math.round(routine.dailyTarget)));
+    result.targetMode = routine.targetMode === 'atMost' ? 'atMost' : 'atLeast';
+  }
   if (typeof routine.reminderTime === 'string' && TIME_PATTERN.test(routine.reminderTime)) {
     result.reminderTime = routine.reminderTime;
   }
   if (typeof routine.unit === 'string' && routine.unit.trim()) {
     result.unit = routine.unit.trim().slice(0, 6);
+  }
+  return result;
+}
+
+export function normalizeCounts(value: unknown): CountLog {
+  if (typeof value !== 'object' || value === null) return {};
+  const result: CountLog = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!key.includes('#') || typeof raw !== 'number' || !Number.isFinite(raw)) continue;
+    const count = Math.max(0, Math.min(99, Math.round(raw)));
+    if (count > 0) result[key] = count;
   }
   return result;
 }
@@ -111,6 +128,7 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
       routines: routines.sort((a, b) => a.sortOrder - b.sortOrder),
       completions: normalizeCompletions(candidate.completions),
       entries: normalizeEntries(candidate.entries),
+    counts: normalizeCounts(candidate.counts),
       updatedAt:
         typeof candidate.updatedAt === 'number'
           ? candidate.updatedAt
@@ -163,6 +181,7 @@ export function normalizeState(value: unknown, now: Date = new Date()): Persiste
     routines: routines.sort((a, b) => a.sortOrder - b.sortOrder),
     completions: normalizeCompletions(candidate.completions),
     entries: normalizeEntries(candidate.entries),
+    counts: normalizeCounts(candidate.counts),
     updatedAt: now.getTime(),
   };
 }

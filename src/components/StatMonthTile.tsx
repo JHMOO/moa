@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CompletionLog, Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { isRoutineDone, type MonthCell, type RoutinePeriodStat } from '../utils/periods';
+import { useDoneIntensity } from './DoneIntensity';
 
 interface StatMonthTileProps {
   stat: RoutinePeriodStat;
@@ -33,6 +34,7 @@ export const StatMonthTile = memo(function StatMonthTile({
   onEdit,
 }: StatMonthTileProps) {
   const { colors } = useTheme();
+  const intensity = useDoneIntensity();
   const percent = Math.round(stat.ratio * 100);
   const cell = Math.max(8, Math.floor((width - PADDING * 2 - GAP * 6) / 7));
 
@@ -104,7 +106,11 @@ export const StatMonthTile = memo(function StatMonthTile({
                     height: cell,
                     borderRadius: 2.5,
                     backgroundColor: day.done ? stat.color : colors.track,
-                    opacity: !day.done && day.cell.isFuture ? 0.4 : 1,
+                    opacity: day.done
+                      ? intensity(stat.routine.id, day.cell.dateKey)
+                      : day.cell.isFuture
+                        ? 0.4
+                        : 1,
                   }}
                 />
               );

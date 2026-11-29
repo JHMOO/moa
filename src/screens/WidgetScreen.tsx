@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
 function readIOSWidgetDebug(): string {
   try {
     // 앞의 빌드 표시로 지금 설치된 앱이 어느 빌드인지 확인한다.
-    return `[앱 w9] ${MoaWidget?.debugInfo?.() ?? ''}`;
+    return `[앱 w10] ${MoaWidget?.debugInfo?.() ?? ''}`;
   } catch {
     return ''
   }

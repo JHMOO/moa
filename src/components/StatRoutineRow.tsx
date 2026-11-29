@@ -5,6 +5,7 @@ import type { CompletionLog, Routine } from '../models/types';
 import { useTheme } from '../theme';
 import { startOfDay, toDateKey } from '../utils/date';
 import type { RoutinePeriodStat } from '../utils/periods';
+import { useDoneIntensity } from './DoneIntensity';
 
 interface YearRoutineRowProps {
   stat: RoutinePeriodStat;
@@ -41,6 +42,7 @@ export const YearRoutineRow = memo(function YearRoutineRow({
   onEdit,
 }: YearRoutineRowProps) {
   const { colors } = useTheme();
+  const intensity = useDoneIntensity();
   const [width, setWidth] = useState(0);
 
   const year = reference.getFullYear();
@@ -149,7 +151,11 @@ export const YearRoutineRow = memo(function YearRoutineRow({
                         borderRadius: dot / 2,
                         marginRight: GAP,
                         backgroundColor: day.done ? stat.color : colors.track,
-                        opacity: day.isFuture ? 0.35 : 1,
+                        opacity: day.isFuture
+                          ? 0.35
+                          : day.done
+                            ? intensity(stat.routine.id, day.dateKey)
+                            : 1,
                       }}
                     />
                   ) : (

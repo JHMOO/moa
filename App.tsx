@@ -19,6 +19,8 @@ import { useTodayKey } from './src/hooks/useTodayKey';
 import { useWidgetSettings } from './src/hooks/useWidgetSettings';
 import type { Routine } from './src/models/types';
 import { RoutineScreen } from './src/screens/RoutineScreen';
+import { DoneIntensityContext, type DoneIntensityFn } from './src/components/DoneIntensity';
+import { doneIntensity as computeIntensity } from './src/utils/targets';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -73,7 +75,10 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   const insets = useSafeAreaInsets();
   const todayDateKey = useTodayKey();
 
-  const store = useRoutineStore({ hapticsEnabled: appSettings.settings.haptics });
+  const store = useRoutineStore({
+    hapticsEnabled: appSettings.settings.haptics,
+    todayDateKey,
+  });
   const widget = useWidgetSettings();
 
   const [tab, setTab] = useState<TabKey>('today');
@@ -97,7 +102,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   // 루틴/설정이 바뀌면 위젯 스냅샷을 다시 만든다. (연속 변경은 180ms로 묶는다)
   useEffect(() => {
     if (!store.state || !widget.isReady) return;
-    const persisted = store.state;
+    // '이하' 목표 루틴의 달성은 횟수로 계산된 로그를 써야 위젯에도 맞게 보인다
+    const persisted = { ...store.state, completions: store.completions };
     const applyToggles = store.applyWidgetToggles;
     const timer = setTimeout(async () => {
       // 위젯에서 누른 체크가 아직 앱에 안 들어왔다면 먼저 합친다.
@@ -231,6 +237,17 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     setSheetVisible(true);
   }, []);
 
+  /** 달성률 칸 진하기 — 하루 목표를 넘긴 만큼 진해진다 */
+  const doneIntensity = useMemo<DoneIntensityFn>(() => {
+    const byId = new Map(store.routines.map((routine) => [routine.id, routine]));
+    const counts = store.counts;
+    return (routineId, dateKey) => {
+      const routine = byId.get(routineId);
+      if (!routine) return 1;
+      return computeIntensity(routine, counts[`${dateKey}#${routineId}`] ?? 0);
+    };
+  }, [store.routines, store.counts]);
+
   /** 길게 눌러 연 기록 시트 (메모·수치) */
   const [record, setRecord] = useState<{ routine: Routine; dateKey: string } | null>(null);
   const openRecord = useCallback((routine: Routine, dateKey: string) => {
@@ -319,6 +336,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               routines={store.routines}
               completions={store.completions}
               entries={store.entries}
+              counts={store.counts}
               dateKey={selectedDateKey}
               todayDateKey={todayDateKey}
               bottomPadding={bottomPadding}
@@ -334,13 +352,15 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               layout={appSettings.settings.routineLayout}
             />
           ) : tab === 'stats' ? (
-            <StatsScreen
-              routines={store.routines}
-              completions={store.completions}
-              todayDateKey={todayDateKey}
-              bottomPadding={bottomPadding}
-              onEdit={openEditSheet}
-            />
+            <DoneIntensityContext.Provider value={doneIntensity}>
+              <StatsScreen
+                routines={store.routines}
+                completions={store.completions}
+                todayDateKey={todayDateKey}
+                bottomPadding={bottomPadding}
+                onEdit={openEditSheet}
+              />
+            </DoneIntensityContext.Provider>
           ) : tab === 'widget' ? (
             <WidgetScreen
               routines={store.routines}
@@ -403,6 +423,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
           routine={record.routine}
           dateKey={record.dateKey}
           entry={store.entries[`${record.dateKey}#${record.routine.id}`]}
+          count={store.counts[`${record.dateKey}#${record.routine.id}`] ?? 0}
+          onSaveCount={(count) => store.setCount(record.routine.id, record.dateKey, count)}
           onSave={(entry) => store.setEntry(record.routine.id, record.dateKey, entry)}
           onEditRoutine={() => {
             const routine = record.routine;

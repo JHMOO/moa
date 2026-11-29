@@ -33,6 +33,7 @@ import {
 import { getWeekDays, type WeekDay } from '../utils/week';
 import { CountUp } from '../components/CountUp';
 import { FadeIn } from '../components/FadeIn';
+import { useDoneIntensity } from '../components/DoneIntensity';
 
 interface StatsScreenProps {
   routines: Routine[];
@@ -390,6 +391,7 @@ function WeekSection({
   onEdit: (routine: Routine) => void;
 }) {
   const { colors } = useTheme();
+  const intensity = useDoneIntensity();
   const first = days[0];
   const last = days[days.length - 1];
   // 주의 가운데(목요일)가 속한 달을 기준으로 "11월 넷째주"를 만든다 — 달을 넘는 주도 자연스럽다.
@@ -485,7 +487,11 @@ function WeekSection({
                       {
                         borderColor: done ? 'transparent' : colors.hairline,
                         backgroundColor: done ? routineStat.color : 'transparent',
-                        opacity: !done && day.isFuture ? 0.4 : 1,
+                        opacity: done
+                          ? intensity(routineStat.routine.id, day.dateKey)
+                          : day.isFuture
+                            ? 0.4
+                            : 1,
                       },
                     ]}
                   >

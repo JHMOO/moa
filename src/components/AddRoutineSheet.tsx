@@ -23,6 +23,7 @@ import { SCREEN_PADDING, useTheme } from '../theme';
 import { suggestEmojis } from '../utils/emoji';
 import { lastEmoji } from '../utils/emojiText';
 import { PrimaryButton } from './PrimaryButton';
+import type { TargetMode } from '../models/types';
 import { ensureReminderPermission, formatReminderTime } from '../storage/reminders';
 
 interface AddRoutineSheetProps {
@@ -81,6 +82,9 @@ export function AddRoutineSheet({
   const [reminderTime, setReminderTime] = useState<string | null>(editing?.reminderTime ?? null);
   const [reminderNote, setReminderNote] = useState<string | null>(null);
   const [unit, setUnit] = useState(editing?.unit ?? '');
+  /** 하루 목표 횟수 (null = 끔) */
+  const [dailyTarget, setDailyTarget] = useState<number | null>(editing?.dailyTarget ?? null);
+  const [targetMode, setTargetMode] = useState<TargetMode>(editing?.targetMode ?? 'atLeast');
 
   const toggleReminder = async (on: boolean) => {
     if (!on) {
@@ -164,6 +168,8 @@ export function AddRoutineSheet({
         weeklyGoal,
         reminderTime,
         unit,
+        dailyTarget,
+        targetMode,
       });
       onClose();
     } catch (cause) {
@@ -185,7 +191,6 @@ export function AddRoutineSheet({
     onDelete(editing.id);
     onClose();
   };
-
 
   const emojiColor = routinePointColor({ id: 'sheet', emoji });
 
@@ -210,9 +215,7 @@ export function AddRoutineSheet({
             hitSlop={12}
             style={styles.headerButton}
           >
-            <Text style={[styles.headerButtonText, { color: colors.secondaryLabel }]}>
-              취소
-            </Text>
+            <Text style={[styles.headerButtonText, { color: colors.secondaryLabel }]}>취소</Text>
           </Pressable>
 
           <Text style={[styles.headerTitle, { color: colors.label }]}>
@@ -274,9 +277,7 @@ export function AddRoutineSheet({
 
           {/* 추천 이모지 */}
           <View style={styles.sectionRow}>
-            <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>
-              추천 이모지
-            </Text>
+            <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>추천 이모지</Text>
             {suggestions.length > 0 ? (
               <Pressable onPress={useSuggestionMode} hitSlop={8} accessibilityRole="button">
                 <Text
@@ -467,6 +468,78 @@ export function AddRoutineSheet({
             <Text style={[styles.keyboardHint, { color: colors.danger }]}>{reminderNote}</Text>
           ) : null}
 
+          {/* 하루 목표 횟수 */}
+          <View style={[styles.sectionRow, { marginTop: 10 }]}>
+            <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>
+              하루 목표 횟수
+            </Text>
+            <Switch
+              value={dailyTarget !== null}
+              onValueChange={(on) => setDailyTarget(on ? (dailyTarget ?? 1) : null)}
+              accessibilityLabel="하루 목표 횟수"
+              trackColor={{ true: colors.tint, false: colors.fill }}
+            />
+          </View>
+          {dailyTarget !== null ? (
+            <View style={styles.goalRow}>
+              {(['atLeast', 'atMost'] as const).map((mode) => {
+                const selected = mode === targetMode;
+                return (
+                  <Pressable
+                    key={mode}
+                    onPress={() => setTargetMode(mode)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    style={[
+                      styles.goalChip,
+                      { backgroundColor: selected ? colors.label : colors.fill },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.goalChipText,
+                        { color: selected ? colors.background : colors.secondaryLabel },
+                      ]}
+                    >
+                      {mode === 'atLeast' ? '이상' : '이하'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                onPress={() => setDailyTarget(Math.max(1, dailyTarget - 1))}
+                accessibilityRole="button"
+                accessibilityLabel="목표 횟수 줄이기"
+                style={[styles.goalChip, { backgroundColor: colors.fill }]}
+              >
+                <Text style={[styles.goalChipText, { color: colors.label }]}>−</Text>
+              </Pressable>
+              <Text
+                style={[
+                  styles.goalChipText,
+                  { color: colors.label, minWidth: 40, textAlign: 'center' },
+                ]}
+              >
+                {dailyTarget}회
+              </Text>
+              <Pressable
+                onPress={() => setDailyTarget(Math.min(20, dailyTarget + 1))}
+                accessibilityRole="button"
+                accessibilityLabel="목표 횟수 늘리기"
+                style={[styles.goalChip, { backgroundColor: colors.fill }]}
+              >
+                <Text style={[styles.goalChipText, { color: colors.label }]}>+</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          <Text style={[styles.keyboardHint, { color: colors.tertiaryLabel }]}>
+            {dailyTarget === null
+              ? '켜면 누를 때마다 횟수가 1씩 올라요 (예: 물 8잔 이상, 커피 1잔 이하).'
+              : targetMode === 'atLeast'
+                ? `하루 ${dailyTarget}회를 채우면 달성, 더 할수록 달성률 칸이 진해져요.`
+                : `하루 ${dailyTarget}회 이하면 달성 (안 한 날도 달성), 넘기면 달성이 풀려요.`}
+          </Text>
+
           {/* 수치 기록 단위 */}
           <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
             수치 기록 (선택)
@@ -508,7 +581,8 @@ export function AddRoutineSheet({
                 styles.goalChip,
                 styles.unitInput,
                 {
-                  backgroundColor: unit && !UNIT_PRESETS.includes(unit) ? colors.tintSoft : colors.fill,
+                  backgroundColor:
+                    unit && !UNIT_PRESETS.includes(unit) ? colors.tintSoft : colors.fill,
                   color: colors.label,
                 },
               ]}
@@ -540,13 +614,15 @@ export function AddRoutineSheet({
                 {weeklyGoal >= 7 ? '매일' : `주 ${weeklyGoal}회`} · 주간 목표
               </Text>
             </View>
-            <View
-              style={[styles.previewCheck, { borderColor: emojiColor, borderWidth: 1.5 }]}
-            />
+            <View style={[styles.previewCheck, { borderColor: emojiColor, borderWidth: 1.5 }]} />
           </View>
 
           {editing ? (
-            <Pressable onPress={handleDelete} style={styles.deleteButton} accessibilityRole="button">
+            <Pressable
+              onPress={handleDelete}
+              style={styles.deleteButton}
+              accessibilityRole="button"
+            >
               <Text style={[styles.deleteText, { color: colors.danger }]}>루틴 삭제</Text>
             </Pressable>
           ) : null}
@@ -564,7 +640,10 @@ export function AddRoutineSheet({
           ]}
         >
           {error ? (
-            <Text style={[styles.errorText, { color: colors.danger }]} accessibilityLiveRegion="polite">
+            <Text
+              style={[styles.errorText, { color: colors.danger }]}
+              accessibilityLiveRegion="polite"
+            >
               {error}
             </Text>
           ) : null}

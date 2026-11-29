@@ -68,7 +68,7 @@ export function RoutineCard({
   const { colors, isDark } = useTheme();
   const tinted = completed && !editing;
   const background = tinted ? withAlpha(color, isDark ? 0.24 : 0.14) : colors.fill;
-  const meta = streak ?? subtitle ?? null;
+  const meta = [subtitle, streak].filter(Boolean).join(' · ') || null;
 
   const body = (
     <>

@@ -335,7 +335,7 @@ enum MoaStore {
 
   /// 위젯에서 체크를 누르면: 스냅샷을 바로 고쳐 위젯에 반영하고, 앱이 합칠 기록을 한 건 남긴다.
   static func toggle(routineId: String) {
-    guard let defaults else { return }
+    guard defaults != nil else { return }
     let now = Date()
     let dateKey = MoaDate.key(for: now)
     let weekday = MoaDate.mondayIndex(now)
@@ -348,6 +348,27 @@ enum MoaStore {
     var changed = false
     var foundInStats = false
 
+    // 하루 목표 횟수 루틴: 누를 때마다 +1, 달성 여부가 바뀔 때만 체크 표시를 바꾼다
+    var forced: Bool? = nil
+    if var counted = root["counted"] as? [String: Any], var info = counted[routineId] as? [String: Any] {
+      let target = (info["target"] as? Int) ?? 1
+      let atMost = (info["mode"] as? String) == "atMost"
+      let before = (info["day"] as? String) == dateKey ? ((info["today"] as? Int) ?? 0) : 0
+      let after = min(99, before + 1)
+      info["today"] = after
+      info["day"] = dateKey
+      counted[routineId] = info
+      root["counted"] = counted
+      let wasDone = atMost ? before <= target : before >= target
+      let nowDone = atMost ? after <= target : after >= target
+      if wasDone == nowDone {
+        save(raw: root)
+        writePending(routineId: routineId, dateKey: dateKey, done: nowDone, now: now)
+        return
+      }
+      forced = nowDone
+    }
+
     if var today = root["today"] as? [String: Any] {
       let names = ["items", "allItems"]
       for name in names {
@@ -355,7 +376,7 @@ enum MoaStore {
           let item = list.first(where: { ($0["id"] as? String) == routineId })
         {
           let current = staleDay ? false : ((item["isCompletedToday"] as? Bool) ?? false)
-          newDone = !current
+          newDone = forced ?? !current
           changed = true
           break
         }
@@ -391,7 +412,7 @@ enum MoaStore {
       root["today"] = today
       // 오늘 목록에 없는 루틴(달성률 위젯에서 누른 경우)은 달성률 데이터에서 지금 상태를 읽는다.
       if !changed, let current = currentDoneInStats(root, routineId: routineId, dateKey: dateKey, weekday: weekday, staleDay: staleDay, staleWeek: staleWeek) {
-        newDone = !current
+        newDone = forced ?? !current
         foundInStats = true
       }
       if changed || foundInStats {
@@ -412,10 +433,16 @@ enum MoaStore {
       save(raw: root)
     }
 
+    writePending(routineId: routineId, dateKey: dateKey, done: newDone, now: now)
+  }
+
+  /// 앱이 다음에 열릴 때 합칠 기록 한 건을 남긴다
+  private static func writePending(routineId: String, dateKey: String, done: Bool, now: Date) {
+    guard let defaults else { return }
     let toggle: [String: Any] = [
       "routineId": routineId,
       "dateKey": dateKey,
-      "done": newDone,
+      "done": done,
       "at": Int(now.timeIntervalSince1970 * 1000),
     ]
     if let data = try? JSONSerialization.data(withJSONObject: toggle) {

@@ -20,6 +20,9 @@ interface RecordSheetProps {
   dateKey: string;
   entry: RoutineEntry | undefined;
   onSave: (entry: RoutineEntry) => void;
+  /** 하루 목표 횟수가 있는 루틴 — 그날 횟수와, 저장할 때 바뀐 횟수를 넘길 곳 */
+  count?: number;
+  onSaveCount?: (count: number) => void;
   /** '루틴 수정' — 이름·목표·알림을 바꾸는 시트로 넘어간다 */
   onEditRoutine: () => void;
   onClose: () => void;
@@ -36,9 +39,13 @@ export function RecordSheet({
   dateKey,
   entry,
   onSave,
+  count,
+  onSaveCount,
   onEditRoutine,
   onClose,
 }: RecordSheetProps) {
+  const target = routine.dailyTarget;
+  const [countValue, setCountValue] = useState(count ?? 0);
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [memo, setMemo] = useState(entry?.memo ?? '');
@@ -55,6 +62,7 @@ export function RecordSheet({
   };
 
   const save = () => {
+    if (target && onSaveCount && countValue !== (count ?? 0)) onSaveCount(countValue);
     onSave({ memo, value: unit ? value : entry?.value });
     onClose();
   };
@@ -86,6 +94,39 @@ export function RecordSheet({
           <Text numberOfLines={1} style={[styles.title, { color: colors.label }]}>
             {routine.emoji} {routine.title}
           </Text>
+
+          {target ? (
+            <View style={styles.valueRow}>
+              <Pressable
+                onPress={() => setCountValue((n) => Math.max(0, n - 1))}
+                accessibilityRole="button"
+                accessibilityLabel="횟수 1 줄이기"
+                style={({ pressed }) => [
+                  styles.stepButton,
+                  { backgroundColor: colors.fill, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Text style={[styles.stepText, { color: colors.label }]}>−</Text>
+              </Pressable>
+              <View style={styles.valueBox}>
+                <Text style={[styles.valueInput, { color: colors.label }]}>{countValue}</Text>
+                <Text style={[styles.unit, { color: colors.secondaryLabel }]}>
+                  / {target}회 {routine.targetMode === 'atMost' ? '이하' : '이상'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setCountValue((n) => Math.min(99, n + 1))}
+                accessibilityRole="button"
+                accessibilityLabel="횟수 1 늘리기"
+                style={({ pressed }) => [
+                  styles.stepButton,
+                  { backgroundColor: colors.fill, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Text style={[styles.stepText, { color: colors.label }]}>+</Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           {unit ? (
             <View style={styles.valueRow}>

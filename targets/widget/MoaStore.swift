@@ -89,6 +89,20 @@ struct MoaYearDay: Decodable {
   let isFuture: Bool
 }
 
+extension MoaStatsItem {
+  /// 오늘 칸의 완료 여부 (월간·연간은 오늘 칸, 주간은 오늘 요일)
+  func doneToday(weekday: Int) -> Bool {
+    if let cells = monthCells {
+      for case let cell? in cells where cell.isToday { return cell.done }
+    }
+    if let weeks = yearWeeks {
+      for week in weeks { for day in week.days where day.isToday { return day.done } }
+    }
+    if let days = completedDays, weekday < days.count { return days[weekday] }
+    return false
+  }
+}
+
 // MARK: - 자정 이후 표시
 
 extension MoaSnapshot {

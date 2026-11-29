@@ -88,6 +88,10 @@ struct MoaPalette {
   var secondary: Color { isDark ? Color(hex: "#A6AAB3") : Color(hex: "#7A756C") }
   var track: Color { isDark ? Color(hex: "#2C2E33") : Color(hex: "#EFECE6") }
   var hairline: Color { isDark ? Color(hex: "#43474F") : Color(hex: "#D8D2C7") }
+  /// 아직 안 한 칸. 다크에서는 iOS 가 위젯 위에 얹는 유리 그라데이션에 묻히지 않도록 흰색을 섞는다.
+  var emptyCell: Color { isDark ? Color.white.opacity(0.22) : track }
+  /// 아직 오지 않은 날 칸
+  var futureCell: Color { isDark ? Color.white.opacity(0.09) : track.opacity(0.45) }
 
   init(snapshot: MoaSnapshot?, scheme: ColorScheme) {
     switch snapshot?.themeMode {
@@ -446,6 +450,7 @@ struct StatsWidgetView: View {
       let total = max(stats.items.count + (stats.hiddenCount ?? 0), all.count)
       let percent = Int((stats.ratio * 100).rounded())
       let columns = MoaCapacity.statsColumns(family, period: period)
+      let weekday = MoaDate.mondayIndex(entry.date)
 
       VStack(alignment: .leading, spacing: 7) {
         MoaHeader(
@@ -467,7 +472,7 @@ struct StatsWidgetView: View {
               .foregroundStyle(palette.label)
           }
         }
-        MoaProgressBar(ratio: stats.ratio, color: palette.accent, track: palette.track, height: metrics.barHeight)
+        MoaProgressBar(ratio: stats.ratio, color: palette.accent, track: palette.emptyCell, height: metrics.barHeight)
 
         if shown.isEmpty {
           Text("표시할 루틴이 없어요.")
@@ -480,12 +485,9 @@ struct StatsWidgetView: View {
             ForEach(Array(chunked(shown, columns).enumerated()), id: \.offset) { _, row in
               HStack(alignment: .top, spacing: 8) {
                 ForEach(row) { item in
-                  Button(intent: ToggleRoutineIntent(routineId: item.id)) {
-                    StatsCell(item: item, period: period, unit: stats.unit ?? "", palette: palette)
-                      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                      .contentShape(Rectangle())
-                  }
-                  .buttonStyle(.plain)
+                  StatsCell(item: item, period: period, unit: stats.unit ?? "",
+                            doneToday: item.doneToday(weekday: weekday), palette: palette)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 ForEach(0..<(columns - row.count), id: \.self) { _ in
                   Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
@@ -497,13 +499,9 @@ struct StatsWidgetView: View {
         } else {
           VStack(alignment: .leading, spacing: metrics.rowGap) {
             ForEach(shown) { item in
-              Button(intent: ToggleRoutineIntent(routineId: item.id)) {
-                StatsRow(item: item, period: period, unit: stats.unit ?? "", metrics: metrics,
-                         family: family, palette: palette)
-                  .frame(maxHeight: .infinity)
-                  .contentShape(Rectangle())
-              }
-              .buttonStyle(.plain)
+              StatsRow(item: item, period: period, unit: stats.unit ?? "", metrics: metrics,
+                       family: family, doneToday: item.doneToday(weekday: weekday), palette: palette)
+                .frame(maxHeight: .infinity)
             }
           }
           .frame(maxHeight: .infinity)
@@ -525,6 +523,7 @@ struct StatsRow: View {
   let unit: String
   let metrics: MoaMetrics
   let family: WidgetFamily
+  let doneToday: Bool
   let palette: MoaPalette
 
   var body: some View {
@@ -548,6 +547,9 @@ struct StatsRow: View {
           .lineLimit(1)
           .frame(minWidth: 44, alignment: .trailing)
       }
+      // 오늘 체크 — 누르면 앱을 열지 않고 오늘 기록이 올라간다 (오늘 위젯과 같은 버튼)
+      MoaStatsCheck(routineId: item.id, done: doneToday, color: color,
+                    size: family == .systemSmall ? 14 : 17, palette: palette)
     }
     .padding(.horizontal, 4)
   }
@@ -564,7 +566,7 @@ struct StatsRow: View {
       YearGrass(weeks: weeks, color: color, palette: palette)
         .frame(maxWidth: .infinity)
     } else {
-      MoaProgressBar(ratio: item.ratio, color: color, track: palette.track, height: 5)
+      MoaProgressBar(ratio: item.ratio, color: color, track: palette.emptyCell, height: 5)
     }
   }
 }
@@ -574,6 +576,7 @@ struct StatsCell: View {
   let item: MoaStatsItem
   let period: String
   let unit: String
+  let doneToday: Bool
   let palette: MoaPalette
 
   var body: some View {
@@ -593,6 +596,7 @@ struct StatsCell: View {
             .foregroundStyle(item.isGoalReached == true ? color : palette.secondary)
             .lineLimit(1)
         }
+        MoaStatsCheck(routineId: item.id, done: doneToday, color: color, size: 15, palette: palette)
       }
       if period == "week", let days = item.completedDays {
         WeekDots(days: days, color: color, dot: 10, palette: palette)
@@ -608,6 +612,24 @@ struct StatsCell: View {
   }
 }
 
+/// 달성률 위젯의 오늘 체크 버튼
+struct MoaStatsCheck: View {
+  let routineId: String
+  let done: Bool
+  let color: Color
+  let size: CGFloat
+  let palette: MoaPalette
+
+  var body: some View {
+    Button(intent: ToggleRoutineIntent(routineId: routineId)) {
+      MoaCheck(done: done, color: color, size: size, palette: palette)
+        .padding(3)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+}
+
 struct WeekDots: View {
   let days: [Bool]
   let color: Color
@@ -618,8 +640,8 @@ struct WeekDots: View {
     HStack(spacing: max(1.5, dot * 0.28)) {
       ForEach(Array(days.enumerated()), id: \.offset) { _, done in
         RoundedRectangle(cornerRadius: dot * 0.35)
-          .strokeBorder(done ? color : palette.hairline, lineWidth: 1)
-          .background(RoundedRectangle(cornerRadius: dot * 0.35).fill(done ? color : Color.clear))
+          .strokeBorder(done ? color : (palette.isDark ? Color.clear : palette.hairline), lineWidth: 1)
+          .background(RoundedRectangle(cornerRadius: dot * 0.35).fill(done ? color : (palette.isDark ? palette.emptyCell : Color.clear)))
           .frame(width: dot, height: dot)
       }
     }
@@ -685,14 +707,11 @@ struct MonthTiles: View {
 
   var body: some View {
     let gap: CGFloat = 1
-    // 다크·투명(글래스)·틴트 홈 화면에서는 배경 그라데이션에 빈 칸이 묻혀서, 빈 칸에 테두리를 둘러 보이게 한다.
-    let outline = palette.isDark || renderingMode != .fullColor
+    // 틴트·투명 홈 화면은 색이 한 가지로 바뀌므로 빈 칸을 흰색 섞인 칸으로 둔다.
+    let tinted = renderingMode != .fullColor
     ZStack(alignment: .topLeading) {
-      shape { !$0.done && !$0.isFuture }.fill(palette.track)
-      shape { !$0.done && $0.isFuture }.fill(palette.track.opacity(0.45))
-      if outline {
-        shape { !$0.done }.stroke(palette.hairline.opacity(0.9), lineWidth: 0.6)
-      }
+      shape { !$0.done && !$0.isFuture }.fill(tinted ? Color.white.opacity(0.25) : palette.emptyCell)
+      shape { !$0.done && $0.isFuture }.fill(tinted ? Color.white.opacity(0.1) : palette.futureCell)
       shape { $0.done }.fill(color)
       shape { $0.isToday }.stroke(color, lineWidth: 1)
     }
@@ -721,11 +740,10 @@ struct YearGrass: View {
   @Environment(\.widgetRenderingMode) private var renderingMode
 
   var body: some View {
-    let strong = palette.isDark || renderingMode != .fullColor
+    let tinted = renderingMode != .fullColor
     ZStack(alignment: .topLeading) {
-      // 다크·글래스 배경에서는 빈 칸을 조금 더 밝게 (그라데이션에 묻히지 않게)
-      shape { !$0.done && !$0.isFuture }.fill(strong ? palette.hairline.opacity(0.75) : palette.track)
-      shape { !$0.done && $0.isFuture }.fill((strong ? palette.hairline : palette.track).opacity(0.4))
+      shape { !$0.done && !$0.isFuture }.fill(tinted ? Color.white.opacity(0.25) : palette.emptyCell)
+      shape { !$0.done && $0.isFuture }.fill(tinted ? Color.white.opacity(0.1) : palette.futureCell)
       shape { $0.done }.fill(color)
     }
     .frame(height: 7 * 5 + 6 * 1.1)

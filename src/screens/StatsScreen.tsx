@@ -397,40 +397,31 @@ function WeekSection({
   const ordinal = WEEK_ORDINALS[Math.min(5, Math.ceil(middle.dayOfMonth / 7) - 1)];
   const monthOfWeek = Number(middle.dateKey.slice(5, 7));
   const yearOfWeek = Number(middle.dateKey.slice(0, 4));
-  const todayDay = days.find((day) => day.isToday);
 
   if (part === 'header') {
     return (
       <View style={styles.section}>
-        <View style={styles.weekHeader}>
-          <View style={styles.weekHeaderLeft}>
-            <View style={styles.eyebrowRow}>
-              <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>
-                {isCurrent ? '이번 주' : '지난 기록'}
-              </Text>
-              {isCurrent ? null : <BackToCurrentPill label="이번 주로" onPress={onGoToCurrent} />}
-            </View>
-            <Text style={[styles.weekTitle, { color: colors.label }]}>
-              {monthOfWeek}월 {ordinal}주
-            </Text>
-          </View>
-          <View style={styles.weekHeaderRight}>
-            <Text style={[styles.weekRange, { color: colors.secondaryLabel }]}>
-              {month(first)}.{first.dayOfMonth} — {month(last)}.{last.dayOfMonth}
-            </Text>
-            <Text style={[styles.weekToday, { color: colors.tertiaryLabel }]}>
-              {todayDay
-                ? `오늘 · ${todayDay.dayOfMonth}일 ${todayDay.weekdayLabel}`
-                : `${yearOfWeek}년`}
-            </Text>
-          </View>
+        {/* 월간과 같은 배치: 작은 머리글 + 큰 제목 */}
+        <View style={styles.eyebrowRow}>
+          <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>
+            {isCurrent ? '이번 주' : '지난 기록'} · {month(first)}.{first.dayOfMonth} —{' '}
+            {month(last)}.{last.dayOfMonth}
+          </Text>
+          {isCurrent ? null : <BackToCurrentPill label="이번 주로" onPress={onGoToCurrent} />}
         </View>
+        <Text style={[styles.bigTitle, { color: colors.label }]}>
+          {yearOfWeek}년 {monthOfWeek}월 {ordinal}주
+        </Text>
       </View>
     );
   }
 
   return (
     <View style={styles.section}>
+      <PeriodSummary
+        stat={stat}
+        scopeLabel={isCurrent ? '이번 주' : `${monthOfWeek}월 ${ordinal}주`}
+      />
       <View style={styles.weekHead}>
         <View style={{ width: WEEK_TITLE_WIDTH }} />
         {days.map((day) => (
@@ -534,7 +525,6 @@ function MonthSection({
   onEdit: (routine: Routine) => void;
 }) {
   const { colors } = useTheme();
-  const percent = Math.round(stat.ratio * 100);
   const monthNumber = anchor.getMonth() + 1;
   const year = anchor.getFullYear();
   const scopeLabel = isCurrent ? '이번 달' : `${monthNumber}월`;
@@ -557,32 +547,7 @@ function MonthSection({
 
   return (
     <View style={styles.section}>
-      <View style={styles.summaryRow}>
-        <View style={styles.summaryCell}>
-          <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
-            {scopeLabel} 습관 달성률
-          </Text>
-          <Text style={[styles.summaryNumber, { color: colors.label }]}>
-            <CountUp value={percent} />
-            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>%</Text>
-          </Text>
-          <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
-            총 {stat.totalDenominator}건 중 {stat.totalCompleted}건 완료
-          </Text>
-        </View>
-        <View style={styles.summaryCell}>
-          <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
-            {scopeLabel} 목표 달성
-          </Text>
-          <Text style={[styles.summaryNumber, { color: colors.label }]}>
-            <CountUp value={stat.routinesAchieved} />
-            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>개</Text>
-          </Text>
-          <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
-            루틴 {stat.routines.length}개 중 {stat.routinesAchieved}개 달성
-          </Text>
-        </View>
-      </View>
+      <PeriodSummary stat={stat} scopeLabel={scopeLabel} />
 
       <View style={[styles.tileGrid, { gap: TILE_GAP }]}>
         {stat.routines.map((routineStat, index) => (
@@ -623,7 +588,6 @@ function YearSection({
   onEdit: (routine: Routine) => void;
 }) {
   const { colors } = useTheme();
-  const percent = Math.round(stat.ratio * 100);
   const year = reference.getFullYear();
 
   if (part === 'header') {
@@ -635,25 +599,14 @@ function YearSection({
           </Text>
           {isCurrent ? null : <BackToCurrentPill label="올해로" onPress={onGoToCurrent} />}
         </View>
-        <View style={styles.yearHead}>
-          <Text style={[styles.yearTitle, { color: colors.label }]}>{year}</Text>
-        </View>
+        <Text style={[styles.bigTitle, { color: colors.label }]}>{year}년</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.section}>
-      <View style={styles.yearSummary}>
-        <Text style={[styles.yearSummaryText, { color: colors.secondaryLabel }]}>
-          {isCurrent
-            ? `올해 ${stat.totalCompleted}일 완료`
-            : `${year}년 ${stat.totalCompleted}일 완료`}
-        </Text>
-        <Text style={[styles.yearSummaryText, { color: colors.secondaryLabel }]}>
-          루틴 {stat.routines.length}개 · 평균 {percent}%
-        </Text>
-      </View>
+      <PeriodSummary stat={stat} scopeLabel={isCurrent ? '올해' : `${year}년`} />
 
       <View>
         {stat.routines.map((routineStat, index) => (
@@ -670,6 +623,40 @@ function YearSection({
         ))}
       </View>
     </View>
+  );
+}
+
+/** 기간 요약 두 칸 (달성률 % · 목표 달성 개수) — 주간·월간·연간 공통 */
+function PeriodSummary({ stat, scopeLabel }: { stat: PeriodStat; scopeLabel: string }) {
+  const { colors } = useTheme();
+  const percent = Math.round(stat.ratio * 100);
+  return (
+      <View style={styles.summaryRow}>
+        <View style={styles.summaryCell}>
+          <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
+            {scopeLabel} 습관 달성률
+          </Text>
+          <Text style={[styles.summaryNumber, { color: colors.label }]}>
+            <CountUp value={percent} />
+            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>%</Text>
+          </Text>
+          <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
+            총 {stat.totalDenominator}건 중 {stat.totalCompleted}건 완료
+          </Text>
+        </View>
+        <View style={styles.summaryCell}>
+          <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
+            {scopeLabel} 목표 달성
+          </Text>
+          <Text style={[styles.summaryNumber, { color: colors.label }]}>
+            <CountUp value={stat.routinesAchieved} />
+            <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>개</Text>
+          </Text>
+          <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
+            루틴 {stat.routines.length}개 중 {stat.routinesAchieved}개 달성
+          </Text>
+        </View>
+      </View>
   );
 }
 

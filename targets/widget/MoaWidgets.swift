@@ -7,6 +7,8 @@ import WidgetKit
 struct MoaEntry: TimelineEntry {
   let date: Date
   let snapshot: MoaSnapshot?
+  /// 달성률 위젯에서 고른 기간 (nil = 앱 설정을 따른다)
+  var period: String? = nil
 }
 
 struct MoaProvider: TimelineProvider {
@@ -25,6 +27,52 @@ struct MoaProvider: TimelineProvider {
     // 자정이 지나면 '오늘' 체크를 비운 화면으로 넘어가고, 다음 자정에 다시 묻는다.
     let entries = [MoaEntry(date: now, snapshot: snapshot), MoaEntry(date: midnight, snapshot: snapshot)]
     completion(Timeline(entries: entries, policy: .atEnd))
+  }
+}
+
+// MARK: - 달성률 위젯 기간 선택 (위젯을 길게 눌러 '위젯 편집')
+
+enum StatsPeriodOption: String, AppEnum {
+  case app, week, month, year
+
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "기간"
+  static let caseDisplayRepresentations: [StatsPeriodOption: DisplayRepresentation] = [
+    .app: "앱 설정 따르기",
+    .week: "주간",
+    .month: "월간",
+    .year: "연간",
+  ]
+
+  var period: String? { self == .app ? nil : rawValue }
+}
+
+struct StatsConfigIntent: WidgetConfigurationIntent {
+  static let title: LocalizedStringResource = "달성률 기간"
+  static let description = IntentDescription("이 위젯에 보여 줄 기간을 골라요.")
+
+  @Parameter(title: "기간", default: .app)
+  var period: StatsPeriodOption
+}
+
+struct MoaStatsProvider: AppIntentTimelineProvider {
+  func placeholder(in context: Context) -> MoaEntry {
+    MoaEntry(date: Date(), snapshot: nil)
+  }
+
+  func snapshot(for configuration: StatsConfigIntent, in context: Context) async -> MoaEntry {
+    MoaEntry(date: Date(), snapshot: MoaStore.load(), period: configuration.period.period)
+  }
+
+  func timeline(for configuration: StatsConfigIntent, in context: Context) async -> Timeline<MoaEntry> {
+    let now = Date()
+    let snapshot = MoaStore.loadAndRecord(family: String(describing: context.family))
+    let midnight = MoaDate.nextMidnight(after: now)
+    let period = configuration.period.period
+    return Timeline(
+      entries: [MoaEntry(date: now, snapshot: snapshot, period: period),
+                MoaEntry(date: midnight, snapshot: snapshot, period: period)],
+      policy: .atEnd
+    )
   }
 }
 
@@ -273,7 +321,6 @@ struct TodayWidgetView: View {
             .padding(.horizontal, 2)
           Spacer(minLength: 0)
         } else {
-          Spacer(minLength: 0)
           VStack(alignment: .leading, spacing: isGrid ? 3 : metrics.rowGap) {
             ForEach(Array(chunked(shown, isGrid ? 2 : 1).enumerated()), id: \.offset) { _, row in
               HStack(spacing: 8) {
@@ -388,7 +435,9 @@ struct StatsWidgetView: View {
 
   @ViewBuilder
   private func content(palette: MoaPalette) -> some View {
-    if let stats = entry.snapshot?.stats {
+    // 작은 위젯은 연간 대신 주간 (앱 설정과 같은 규칙)
+    let picked = (family == .systemSmall && entry.period == "year") ? "week" : entry.period
+    if let stats = entry.snapshot?.statsForDisplay(at: entry.date, period: picked) {
       let metrics = MoaMetrics.of(family)
       // 작은 위젯은 연간 대신 주간 (앱 설정과 같은 규칙). 주간 데이터가 없으면 막대로 그린다.
       let period = stats.period
@@ -431,8 +480,12 @@ struct StatsWidgetView: View {
             ForEach(Array(chunked(shown, columns).enumerated()), id: \.offset) { _, row in
               HStack(alignment: .top, spacing: 8) {
                 ForEach(row) { item in
-                  StatsCell(item: item, period: period, unit: stats.unit ?? "", palette: palette)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                  Button(intent: ToggleRoutineIntent(routineId: item.id)) {
+                    StatsCell(item: item, period: period, unit: stats.unit ?? "", palette: palette)
+                      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                      .contentShape(Rectangle())
+                  }
+                  .buttonStyle(.plain)
                 }
                 ForEach(0..<(columns - row.count), id: \.self) { _ in
                   Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
@@ -444,9 +497,13 @@ struct StatsWidgetView: View {
         } else {
           VStack(alignment: .leading, spacing: metrics.rowGap) {
             ForEach(shown) { item in
-              StatsRow(item: item, period: period, unit: stats.unit ?? "", metrics: metrics,
-                       family: family, palette: palette)
-                .frame(maxHeight: .infinity)
+              Button(intent: ToggleRoutineIntent(routineId: item.id)) {
+                StatsRow(item: item, period: period, unit: stats.unit ?? "", metrics: metrics,
+                         family: family, palette: palette)
+                  .frame(maxHeight: .infinity)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
             }
           }
           .frame(maxHeight: .infinity)
@@ -624,11 +681,18 @@ struct MonthTiles: View {
     return TileGridShape(positions: positions, columns: columns, rows: rows, maxSide: cell, gapRatio: 0, minGap: 1)
   }
 
+  @Environment(\.widgetRenderingMode) private var renderingMode
+
   var body: some View {
     let gap: CGFloat = 1
+    // 다크·투명(글래스)·틴트 홈 화면에서는 배경 그라데이션에 빈 칸이 묻혀서, 빈 칸에 테두리를 둘러 보이게 한다.
+    let outline = palette.isDark || renderingMode != .fullColor
     ZStack(alignment: .topLeading) {
       shape { !$0.done && !$0.isFuture }.fill(palette.track)
       shape { !$0.done && $0.isFuture }.fill(palette.track.opacity(0.45))
+      if outline {
+        shape { !$0.done }.stroke(palette.hairline.opacity(0.9), lineWidth: 0.6)
+      }
       shape { $0.done }.fill(color)
       shape { $0.isToday }.stroke(color, lineWidth: 1)
     }
@@ -654,10 +718,14 @@ struct YearGrass: View {
     return TileGridShape(positions: positions, columns: max(weeks.count, 1), rows: 7, maxSide: 5, gapRatio: 0.22, minGap: 0.5)
   }
 
+  @Environment(\.widgetRenderingMode) private var renderingMode
+
   var body: some View {
+    let strong = palette.isDark || renderingMode != .fullColor
     ZStack(alignment: .topLeading) {
-      shape { !$0.done && !$0.isFuture }.fill(palette.track)
-      shape { !$0.done && $0.isFuture }.fill(palette.track.opacity(0.4))
+      // 다크·글래스 배경에서는 빈 칸을 조금 더 밝게 (그라데이션에 묻히지 않게)
+      shape { !$0.done && !$0.isFuture }.fill(strong ? palette.hairline.opacity(0.75) : palette.track)
+      shape { !$0.done && $0.isFuture }.fill((strong ? palette.hairline : palette.track).opacity(0.4))
       shape { $0.done }.fill(color)
     }
     .frame(height: 7 * 5 + 6 * 1.1)
@@ -668,11 +736,11 @@ struct MoaStatsWidget: Widget {
   let kind = "MoaStats"
 
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: kind, provider: MoaProvider()) { entry in
+    AppIntentConfiguration(kind: kind, intent: StatsConfigIntent.self, provider: MoaStatsProvider()) { entry in
       StatsWidgetView(entry: entry)
     }
     .configurationDisplayName("달성률")
-    .description("앱의 위젯 탭에서 고른 기간(주·월·연)의 달성률을 보여 줘요.")
+    .description("주·월·연 중 기간을 위젯마다 고를 수 있어요. 루틴을 누르면 오늘 체크가 올라가요.")
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     .contentMarginsDisabled()
   }

@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddRoutineSheet } from './src/components/AddRoutineSheet';
@@ -115,7 +115,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         themeMode: appSettings.settings.themeMode,
         accentLight: POINT_COLOR.light,
         accentDark: POINT_COLOR.dark,
-      });
+      }, { allPeriods: Platform.OS === 'ios' });
       // 안드로이드 홈 화면 위젯에 스냅샷을 넘긴다 (위젯이 없는 빌드에서는 no-op).
       pushWidgetSnapshot(snapshot)
         .then(() => setSyncedAt(clockLabel(new Date())))

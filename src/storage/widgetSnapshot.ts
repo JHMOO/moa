@@ -212,6 +212,11 @@ export interface WidgetSnapshot {
   config: WidgetSettings;
   today: WidgetTodayPayload;
   stats: WidgetStatsPayload;
+  /**
+   * iOS 전용: 주·월·연 세 기간 모두 — 달성률 위젯마다 기간을 따로 고를 수 있게 한다.
+   * (안드로이드는 `stats` 하나만 쓴다)
+   */
+  periods?: Partial<Record<WidgetStatsPeriod, WidgetStatsPayload>>;
 }
 
 function toItem(
@@ -396,7 +401,22 @@ export function buildWidgetSnapshot(
   settings: WidgetSettings,
   reference: Date = new Date(),
   appearance: WidgetAppearance = DEFAULT_WIDGET_APPEARANCE,
+  options: { allPeriods?: boolean } = {},
 ): WidgetSnapshot {
+  const periods = options.allPeriods
+    ? Object.fromEntries(
+        (['week', 'month', 'year'] as const).map((period) => [
+          period,
+          buildStatsWidgetPayload(
+            state.routines,
+            state.completions,
+            // 기간마다 대형 기준으로 만든다 (위젯 크기는 홈 화면에서 정해진다)
+            { ...settings, statsSize: 'large', statsPeriod: period },
+            reference,
+          ),
+        ]),
+      )
+    : undefined;
   return {
     version: 3,
     generatedAt: Date.now(),
@@ -410,6 +430,7 @@ export function buildWidgetSnapshot(
     config: settings,
     today: buildTodayWidgetPayload(state.routines, state.completions, settings, reference),
     stats: buildStatsWidgetPayload(state.routines, state.completions, settings, reference),
+    ...(periods ? { periods } : {}),
   };
 }
 

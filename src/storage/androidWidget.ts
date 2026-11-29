@@ -114,16 +114,19 @@ function requestWidgetRefresh(): void {
  */
 const IOS_STATS_MAX: Record<string, number> = { week: 8, month: 18, year: 8 };
 
-function trimForIOS(snapshot: WidgetSnapshot): WidgetSnapshot {
-  const stats = snapshot.stats;
+function trimStats(stats: WidgetSnapshot['stats']): WidgetSnapshot['stats'] {
   const max = IOS_STATS_MAX[stats.period] ?? 18;
-  if (!stats.allItems || stats.allItems.length <= max) return snapshot;
-  const total = stats.items.length + (stats.hiddenCount ?? 0);
-  const allItems = stats.allItems.slice(0, max);
-  return {
-    ...snapshot,
-    stats: { ...stats, allItems, hiddenCount: Math.max(0, total - stats.items.length) },
-  };
+  if (!stats.allItems || stats.allItems.length <= max) return stats;
+  return { ...stats, allItems: stats.allItems.slice(0, max) };
+}
+
+function trimForIOS(snapshot: WidgetSnapshot): WidgetSnapshot {
+  const periods = snapshot.periods
+    ? Object.fromEntries(
+        Object.entries(snapshot.periods).map(([key, value]) => [key, value && trimStats(value)]),
+      )
+    : undefined;
+  return { ...snapshot, stats: trimStats(snapshot.stats), ...(periods ? { periods } : {}) };
 }
 
 export async function pushWidgetSnapshot(snapshot: WidgetSnapshot): Promise<void> {

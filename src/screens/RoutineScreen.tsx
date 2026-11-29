@@ -572,7 +572,7 @@ export function RoutineScreen({
                 <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
                   {isEditing
                     ? isCard
-                      ? '카드를 눌러 골라 삭제하고, ≡ 를 끌어 자리를 바꾼 뒤 완료를 누르면 위젯에도 반영돼요'
+                      ? '카드를 톡 눌러 골라 삭제하고, 누른 채 끌어 자리를 바꾼 뒤 완료를 누르면 위젯에도 반영돼요'
                       : '왼쪽 동그라미로 골라 삭제하고, 오른쪽 ≡ 를 끌어 순서를 바꾼 뒤 완료를 누르면 위젯에도 반영돼요'
                     : isToday
                       ? '길게 누르면 메모·수치를 남기거나 수정해요 · 좌우로 밀면 날짜가 바뀌어요'

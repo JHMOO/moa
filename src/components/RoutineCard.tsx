@@ -39,12 +39,10 @@ interface RoutineCardProps {
   onEdit: () => void;
   subtitle?: string | null;
   streak?: string | null;
-  /** 편집 모드 — 체크 대신 왼쪽 위 선택 원, 오른쪽 위 ≡ 핸들 */
+  /** 편집 모드 — 체크 대신 왼쪽 위 선택 원 */
   editing?: boolean;
   dragging?: boolean;
-  dragHandlers?: Record<string, unknown>;
   selected?: boolean;
-  onSelect?: () => void;
 }
 
 /**
@@ -52,7 +50,7 @@ interface RoutineCardProps {
  * 위: 이모지 + 체크 원, 아래: 이름 두 줄 + 연속 기록/기록 한 줄.
  * 완료하면 카드 바탕이 루틴 색으로 옅게 물든다.
  * - 누르면 완료/해제, 길게 누르면 메모·수치 기록 시트 (리스트 방식과 같다)
- * - 편집 모드에서는 카드를 누르면 삭제 선택, ≡ 핸들을 끌면 자리 이동
+ * - 편집 모드에서는 카드를 톡 누르면 삭제 선택, 누른 채 끌면 자리 이동
  */
 export function RoutineCard({
   routine,
@@ -65,9 +63,7 @@ export function RoutineCard({
   streak,
   editing = false,
   dragging = false,
-  dragHandlers,
   selected = false,
-  onSelect,
 }: RoutineCardProps) {
   const { colors, isDark } = useTheme();
   const tinted = completed && !editing;
@@ -91,30 +87,7 @@ export function RoutineCard({
         ) : (
           <Text style={styles.emoji}>{routine.emoji}</Text>
         )}
-        {editing ? (
-          <View
-            {...dragHandlers}
-            accessibilityRole="adjustable"
-            accessibilityLabel={`${routine.title} 자리 바꾸기`}
-            accessibilityHint="잡고 끌어 자리를 바꿉니다."
-            hitSlop={8}
-            style={[
-              styles.handle,
-              { backgroundColor: dragging ? colors.label : colors.background },
-            ]}
-          >
-            <Text
-              style={[
-                styles.handleGlyph,
-                { color: dragging ? colors.background : colors.tertiaryLabel },
-              ]}
-            >
-              ≡
-            </Text>
-          </View>
-        ) : (
-          <CheckCircle completed={completed} color={color} size={22} />
-        )}
+        {editing ? null : <CheckCircle completed={completed} color={color} size={22} />}
       </View>
 
       <View style={styles.bottom}>
@@ -148,17 +121,18 @@ export function RoutineCard({
     },
   ];
 
+  // 편집 중 터치(톡 = 선택, 누르고 끌기 = 자리 이동)는 감싸는 SortableRoutineGrid 가 받는다.
   if (editing) {
     return (
-      <Pressable
-        onPress={onSelect}
+      <View
         accessibilityRole="checkbox"
         accessibilityState={{ checked: selected }}
         accessibilityLabel={`${routine.title} 선택`}
+        accessibilityHint="누르고 끌면 자리를 바꿉니다."
         style={frame}
       >
         {body}
-      </Pressable>
+      </View>
     );
   }
 
@@ -225,17 +199,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     lineHeight: 14,
-  },
-  handle: {
-    width: 34,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  handleGlyph: {
-    fontSize: 16,
-    fontWeight: '700',
-    lineHeight: 18,
   },
 });

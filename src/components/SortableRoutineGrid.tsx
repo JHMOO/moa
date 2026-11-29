@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -19,6 +20,10 @@ import {
   gridHeightFor,
 } from './RoutineCard';
 
+/** 카드를 집기까지 누르고 있어야 하는 시간 (ms) — 짧게 둬서 '아무 데나 잡아 끌기'처럼 느껴지게 */
+const HOLD_MS = 140;
+/** 이만큼(px) 넘게 움직이면 탭이 아니라 스크롤/드래그로 본다 */
+const MOVE_SLOP = 8;
 const AUTOSCROLL_EDGE = 110;
 const AUTOSCROLL_STEP = 14;
 const AUTOSCROLL_INTERVAL = 40;
@@ -47,7 +52,7 @@ interface DragState {
 
 /**
  * 카드 방식의 순서 편집 — SortableRoutineList 의 3열 그리드판.
- * 카드 오른쪽 위 ≡ 핸들을 잡아 끌면 카드가 손가락을 따라오고, 지나가는 자리의 카드들이
+ * 편집 모드에서 카드 아무 데나 누르고(0.14초) 끌면 카드가 손가락을 따라오고, 지나가는 자리의 카드들이
  * 스프링으로 비켜 준다. 카드들은 절대 위치 + translate 로만 움직여 레이아웃을 다시 계산하지 않는다.
  */
 export function SortableRoutineGrid({
@@ -258,28 +263,84 @@ function SortableCard({
   const idRef = useRef(routine.id);
   idRef.current = routine.id;
 
+  const selectRef = useRef(onSelect);
+  selectRef.current = onSelect;
+  /** 손가락을 대고 잠깐(HOLD_MS) 있으면 카드를 집는다 — 그 전에 크게 움직이면 스크롤에 양보 */
+  const gestureRef = useRef<{
+    timer: ReturnType<typeof setTimeout> | null;
+    lifted: boolean;
+    startX: number;
+    startY: number;
+    moved: number;
+  }>({ timer: null, lifted: false, startX: 0, startY: 0, moved: 0 });
+
+  const clearTimer = () => {
+    const g = gestureRef.current;
+    if (g.timer !== null) {
+      clearTimeout(g.timer);
+      g.timer = null;
+    }
+  };
+
+  useEffect(() => clearTimer, []);
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
+        onMoveShouldSetPanResponder: () => gestureRef.current.lifted,
+        // 집기 전이면 스크롤이 가져가도 된다
+        onPanResponderTerminationRequest: () => !gestureRef.current.lifted,
         onPanResponderGrant: (event: GestureResponderEvent) => {
-          api.current.onPointer(event.nativeEvent.pageX, event.nativeEvent.pageY);
-          api.current.onDragStart(idRef.current);
+          const { pageX, pageY } = event.nativeEvent;
+          const g = gestureRef.current;
+          g.lifted = false;
+          g.startX = pageX;
+          g.startY = pageY;
+          g.moved = 0;
+          api.current.onPointer(pageX, pageY);
+          clearTimer();
+          g.timer = setTimeout(() => {
+            g.timer = null;
+            if (g.moved > MOVE_SLOP) return;
+            g.lifted = true;
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+            api.current.onDragStart(idRef.current);
+          }, HOLD_MS);
         },
         onPanResponderMove: (event: GestureResponderEvent) => {
-          api.current.onPointer(event.nativeEvent.pageX, event.nativeEvent.pageY);
+          const { pageX, pageY } = event.nativeEvent;
+          const g = gestureRef.current;
+          g.moved = Math.max(g.moved, Math.hypot(pageX - g.startX, pageY - g.startY));
+          if (!g.lifted && g.moved > MOVE_SLOP) clearTimer();
+          api.current.onPointer(pageX, pageY);
         },
-        onPanResponderRelease: () => api.current.onDragEnd(),
-        onPanResponderTerminate: () => api.current.onDragEnd(),
+        onPanResponderRelease: () => {
+          const g = gestureRef.current;
+          clearTimer();
+          if (g.lifted) {
+            g.lifted = false;
+            api.current.onDragEnd();
+          } else if (g.moved <= MOVE_SLOP) {
+            // 짧게 톡 — 삭제할 카드로 고르기
+            selectRef.current();
+          }
+        },
+        onPanResponderTerminate: () => {
+          const g = gestureRef.current;
+          clearTimer();
+          if (g.lifted) {
+            g.lifted = false;
+            api.current.onDragEnd();
+          }
+        },
       }),
     [],
   );
 
   return (
     <Animated.View
-      pointerEvents="box-none"
+      {...panResponder.panHandlers}
       style={[
         styles.cell,
         {
@@ -298,9 +359,7 @@ function SortableCard({
         dragging={dragging}
         onToggle={noop}
         onEdit={noop}
-        dragHandlers={panResponder.panHandlers as unknown as Record<string, unknown>}
         selected={selected}
-        onSelect={onSelect}
       />
     </Animated.View>
   );

@@ -298,6 +298,17 @@ enum MoaStore {
     return snapshot
   }
 
+  /// 점검용: 위젯 버튼이 실제로 눌려 실행됐는지 `widget_debug.json` 의 `tap` 에 남긴다.
+  static func recordTap(routineId: String, source: String) {
+    guard let folder = container else { return }
+    let url = folder.appendingPathComponent("widget_debug.json")
+    var all = ((try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+    all["tap"] = ["at": ISO8601DateFormatter().string(from: Date()), "id": routineId, "from": source]
+    if let out = try? JSONSerialization.data(withJSONObject: all) {
+      try? out.write(to: url, options: .atomic)
+    }
+  }
+
   private static func loadRaw() -> [String: Any]? {
     guard let data = loadData() else { return nil }
     return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]

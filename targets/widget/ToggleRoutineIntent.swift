@@ -9,13 +9,19 @@ struct ToggleRoutineIntent: AppIntent {
   @Parameter(title: "루틴")
   var routineId: String
 
+  /// 어느 위젯에서 눌렀는지 (점검용)
+  @Parameter(title: "위치")
+  var source: String
+
   init() {}
 
-  init(routineId: String) {
+  init(routineId: String, source: String = "today") {
     self.routineId = routineId
+    self.source = source
   }
 
   func perform() async throws -> some IntentResult {
+    MoaStore.recordTap(routineId: routineId, source: source)
     MoaStore.toggle(routineId: routineId)
     WidgetCenter.shared.reloadAllTimelines()
     return .result()

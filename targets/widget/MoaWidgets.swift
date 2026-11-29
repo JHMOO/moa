@@ -82,16 +82,17 @@ struct MoaPalette {
   let isDark: Bool
   let accent: Color
 
-  var background: Color { isDark ? Color(hex: "#1F2126") : Color(hex: "#FFFFFF") }
+  // 다크: iOS 가 위젯 위에 유리 그라데이션을 얹으므로 배경을 더 깊게 두고 칸은 밝게 해서 대비를 키운다.
+  var background: Color { isDark ? Color(hex: "#121316") : Color(hex: "#FFFFFF") }
   var fill: Color { isDark ? Color(hex: "#2A2D33") : Color(hex: "#F4F2ED") }
   var label: Color { isDark ? Color(hex: "#F2F4F8") : Color(hex: "#111111") }
   var secondary: Color { isDark ? Color(hex: "#A6AAB3") : Color(hex: "#7A756C") }
   var track: Color { isDark ? Color(hex: "#2C2E33") : Color(hex: "#EFECE6") }
   var hairline: Color { isDark ? Color(hex: "#43474F") : Color(hex: "#D8D2C7") }
   /// 아직 안 한 칸. 다크에서는 iOS 가 위젯 위에 얹는 유리 그라데이션에 묻히지 않도록 흰색을 섞는다.
-  var emptyCell: Color { isDark ? Color.white.opacity(0.22) : track }
+  var emptyCell: Color { isDark ? Color.white.opacity(0.3) : track }
   /// 아직 오지 않은 날 칸
-  var futureCell: Color { isDark ? Color.white.opacity(0.09) : track.opacity(0.45) }
+  var futureCell: Color { isDark ? Color.white.opacity(0.13) : track.opacity(0.45) }
 
   init(snapshot: MoaSnapshot?, scheme: ColorScheme) {
     switch snapshot?.themeMode {
@@ -485,9 +486,15 @@ struct StatsWidgetView: View {
             ForEach(Array(chunked(shown, columns).enumerated()), id: \.offset) { _, row in
               HStack(alignment: .top, spacing: 8) {
                 ForEach(row) { item in
-                  StatsCell(item: item, period: period, unit: stats.unit ?? "",
-                            doneToday: item.doneToday(weekday: weekday), palette: palette)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                  // 칸 전체가 버튼: 누르면 앱을 열지 않고 오늘 체크가 바뀐다 (오늘 위젯과 같은 방식)
+                  Button(intent: ToggleRoutineIntent(routineId: item.id, source: "stats-\(period)")) {
+                    StatsCell(item: item, period: period, unit: stats.unit ?? "",
+                              doneToday: item.doneToday(weekday: weekday), palette: palette)
+                      .frame(maxWidth: .infinity, alignment: .topLeading)
+                      .contentShape(Rectangle())
+                  }
+                  .buttonStyle(.plain)
+                  .frame(maxWidth: .infinity)
                 }
                 ForEach(0..<(columns - row.count), id: \.self) { _ in
                   Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
@@ -499,9 +506,13 @@ struct StatsWidgetView: View {
         } else {
           VStack(alignment: .leading, spacing: metrics.rowGap) {
             ForEach(shown) { item in
-              StatsRow(item: item, period: period, unit: stats.unit ?? "", metrics: metrics,
-                       family: family, doneToday: item.doneToday(weekday: weekday), palette: palette)
-                .frame(maxHeight: .infinity)
+              Button(intent: ToggleRoutineIntent(routineId: item.id, source: "stats-\(period)")) {
+                StatsRow(item: item, period: period, unit: stats.unit ?? "", metrics: metrics,
+                         family: family, doneToday: item.doneToday(weekday: weekday), palette: palette)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .frame(maxHeight: .infinity)
             }
           }
           .frame(maxHeight: .infinity)
@@ -547,9 +558,6 @@ struct StatsRow: View {
           .lineLimit(1)
           .frame(minWidth: 44, alignment: .trailing)
       }
-      // 오늘 체크 — 누르면 앱을 열지 않고 오늘 기록이 올라간다 (오늘 위젯과 같은 버튼)
-      MoaStatsCheck(routineId: item.id, done: doneToday, color: color,
-                    size: family == .systemSmall ? 14 : 17, palette: palette)
     }
     .padding(.horizontal, 4)
   }
@@ -596,7 +604,6 @@ struct StatsCell: View {
             .foregroundStyle(item.isGoalReached == true ? color : palette.secondary)
             .lineLimit(1)
         }
-        MoaStatsCheck(routineId: item.id, done: doneToday, color: color, size: 15, palette: palette)
       }
       if period == "week", let days = item.completedDays {
         WeekDots(days: days, color: color, dot: 10, palette: palette)
@@ -609,24 +616,6 @@ struct StatsCell: View {
     }
     .padding(.horizontal, 4)
     .padding(.vertical, 2)
-  }
-}
-
-/// 달성률 위젯의 오늘 체크 버튼
-struct MoaStatsCheck: View {
-  let routineId: String
-  let done: Bool
-  let color: Color
-  let size: CGFloat
-  let palette: MoaPalette
-
-  var body: some View {
-    Button(intent: ToggleRoutineIntent(routineId: routineId)) {
-      MoaCheck(done: done, color: color, size: size, palette: palette)
-        .padding(3)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
   }
 }
 

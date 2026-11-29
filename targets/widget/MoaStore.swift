@@ -299,7 +299,7 @@ enum MoaStore {
   }
 
   /// 점검용 빌드 표시 — 위젯이 새 코드로 그려졌는지 확인한다.
-  static let build = "w6"
+  static let build = "w7"
 
   /// 점검용: 달성률 위젯이 마지막으로 그려진 시각을 `widget_debug.json` 의 `render` 에 남긴다.
   static func recordRender(family: String, period: String, dark: Bool) {

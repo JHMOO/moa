@@ -89,10 +89,12 @@ struct MoaPalette {
   var secondary: Color { isDark ? Color(hex: "#A6AAB3") : Color(hex: "#7A756C") }
   var track: Color { isDark ? Color(hex: "#2C2E33") : Color(hex: "#EFECE6") }
   var hairline: Color { isDark ? Color(hex: "#43474F") : Color(hex: "#D8D2C7") }
-  /// 아직 안 한 칸. 다크에서는 iOS 가 위젯 위에 얹는 유리 그라데이션에 묻히지 않도록 흰색을 섞는다.
-  var emptyCell: Color { isDark ? Color(hex: "#E4E6EB") : track }
+  /// 아직 안 한 칸. 다크에서는 유리 그라데이션에 묻히지 않으면서 배경과 톤이 맞는 중간 회색.
+  var emptyCell: Color { isDark ? Color(hex: "#6F737C") : track }
   /// 아직 오지 않은 날 칸
-  var futureCell: Color { isDark ? Color(hex: "#9A9DA4") : track.opacity(0.45) }
+  var futureCell: Color { isDark ? Color(hex: "#3F4249") : track.opacity(0.45) }
+  /// 진행 바 트랙: 다크에서는 미래 칸과 같은 톤
+  var barTrack: Color { isDark ? Color(hex: "#3F4249") : track }
 
   init(snapshot: MoaSnapshot?, scheme: ColorScheme) {
     switch snapshot?.themeMode {
@@ -312,6 +314,7 @@ struct TodayWidgetView: View {
         ) {
           Text("\(done)/\(total)")
             .font(.system(size: metrics.badge, weight: .bold).monospacedDigit())
+            .contentTransition(.numericText())
             .foregroundStyle(palette.label)
             .padding(.horizontal, family == .systemSmall ? 6 : 8)
             .frame(height: metrics.badge + 9.5)
@@ -371,9 +374,12 @@ struct MoaCheck: View {
         Image(systemName: "checkmark")
           .font(.system(size: size * 0.5, weight: .heavy))
           .foregroundStyle(.white)
+          .transition(.scale(scale: 0.4).combined(with: .opacity))
       }
     }
     .frame(width: size, height: size)
+    // 위젯 체크를 누른 뒤 반영될 때까지 살짝 흐려져 눌렸음을 알린다.
+    .invalidatableContent()
   }
 }
 
@@ -465,16 +471,18 @@ struct StatsWidgetView: View {
             if family != .systemSmall, let done = stats.completedTotal, let den = stats.denominatorTotal {
               Text("\(done)/\(den)")
                 .font(.system(size: metrics.count, weight: .bold).monospacedDigit())
+                .contentTransition(.numericText())
                 .foregroundStyle(palette.secondary)
                 .lineLimit(1)
             }
             Text("\(percent)%")
               .font(.system(size: metrics.percent, weight: .bold).monospacedDigit())
+              .contentTransition(.numericText())
               .tracking(-0.8)
               .foregroundStyle(palette.label)
           }
         }
-        MoaProgressBar(ratio: stats.ratio, color: palette.accent, track: palette.emptyCell, height: metrics.barHeight)
+        MoaProgressBar(ratio: stats.ratio, color: palette.accent, track: palette.barTrack, height: metrics.barHeight)
 
         if shown.isEmpty {
           Text("표시할 루틴이 없어요.")
@@ -555,6 +563,7 @@ struct StatsRow: View {
       if showCount {
         Text("\(item.count)/\(item.denominator)\(unit)")
           .font(.system(size: metrics.count, weight: .bold).monospacedDigit())
+          .contentTransition(.numericText())
           .foregroundStyle(item.isGoalReached == true ? color : palette.secondary)
           .lineLimit(1)
           .frame(minWidth: 44, alignment: .trailing)
@@ -575,7 +584,7 @@ struct StatsRow: View {
       YearGrass(weeks: weeks, color: color, palette: palette)
         .frame(maxWidth: .infinity)
     } else {
-      MoaProgressBar(ratio: item.ratio, color: color, track: palette.emptyCell, height: 5)
+      MoaProgressBar(ratio: item.ratio, color: color, track: palette.barTrack, height: 5)
     }
   }
 }
@@ -602,6 +611,7 @@ struct StatsCell: View {
         if period != "month" {
           Text("\(item.count)/\(item.denominator)\(unit)")
             .font(.system(size: 10, weight: .bold).monospacedDigit())
+            .contentTransition(.numericText())
             .foregroundStyle(item.isGoalReached == true ? color : palette.secondary)
             .lineLimit(1)
         }

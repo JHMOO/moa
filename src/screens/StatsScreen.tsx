@@ -8,6 +8,10 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import * as Sharing from 'expo-sharing';
+import { captureRef } from 'react-native-view-shot';
+
+type ScrollViewInstance = React.ComponentRef<typeof ScrollView>;
 
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatMonthTile } from '../components/StatMonthTile';
@@ -189,6 +193,39 @@ export function StatsScreen({
 
   const empty = routines.length === 0;
 
+  /** 달성 카드 공유 — 지금 보고 있는 기간 화면을 이미지로 찍어 공유 시트를 연다 */
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [capturing, setCapturing] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const shareCard = useCallback(async () => {
+    if (sharing) return;
+    setSharing(true);
+    setCapturing(true);
+    try {
+      // 공유 이미지에만 제목·로고 줄을 넣는다 — 한 프레임 그린 뒤 찍는다.
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const uri = await captureRef(scrollRef as Parameters<typeof captureRef>[0], {
+        format: 'png',
+        quality: 1,
+        result: 'tmpfile',
+        snapshotContentContainer: true,
+      });
+      setCapturing(false);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'image/png',
+          UTI: 'public.png',
+          dialogTitle: '달성 카드 공유',
+        });
+      }
+    } catch {
+      // 공유를 취소하거나 찍지 못해도 화면은 그대로 둔다.
+    } finally {
+      setCapturing(false);
+      setSharing(false);
+    }
+  }, [sharing]);
+
   const renderPreview = (reference: Date | null) => (
     <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
       {reference && !empty ? (
@@ -204,7 +241,22 @@ export function StatsScreen({
       <View style={styles.root} {...panHandlers}>
         {/* 헤더(이번 주 · 2026년 11월 …)는 고정 — 넘기면 글자만 바뀐다 */}
         {empty ? null : (
-          <View style={styles.fixedHeader}>{renderSection(anchor, 'header', true)}</View>
+          <View style={styles.fixedHeader}>
+            {renderSection(anchor, 'header', true)}
+            <Pressable
+              onPress={shareCard}
+              disabled={sharing}
+              accessibilityRole="button"
+              accessibilityLabel="달성 카드 공유"
+              hitSlop={10}
+              style={({ pressed }) => [
+                styles.shareButton,
+                { backgroundColor: colors.tintSoft, opacity: pressed || sharing ? 0.6 : 1 },
+              ]}
+            >
+              <Text style={[styles.currentPillText, { color: colors.tint }]}>공유</Text>
+            </Pressable>
+          </View>
         )}
 
         <View style={styles.pager}>
@@ -221,13 +273,19 @@ export function StatsScreen({
             {renderPreview(prevAnchor)}
             <View style={{ width: pageWidth }}>
               <ScrollView
+                ref={scrollRef}
                 onScroll={(event) => {
                   scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
                 }}
                 onScrollEndDrag={syncPreviewOffset}
                 onMomentumScrollEnd={syncPreviewOffset}
                 scrollEventThrottle={16}
-                contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
+                contentContainerStyle={[
+                  styles.content,
+                  capturing
+                    ? { paddingBottom: 28, backgroundColor: colors.background }
+                    : { paddingBottom: bottomPadding },
+                ]}
                 showsVerticalScrollIndicator={false}
               >
                 {empty ? (
@@ -240,7 +298,15 @@ export function StatsScreen({
                     </Text>
                   </View>
                 ) : (
-                  renderSection(anchor, 'body', true)
+                  <>
+                    {capturing ? renderSection(anchor, 'header', false) : null}
+                    {renderSection(anchor, 'body', true)}
+                    {capturing ? (
+                      <Text style={[styles.shareBrand, { color: colors.tertiaryLabel }]}>
+                        모아 · 매일의 루틴
+                      </Text>
+                    ) : null}
+                  </>
                 )}
               </ScrollView>
             </View>
@@ -638,6 +704,20 @@ const styles = StyleSheet.create({
   fixedHeader: {
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 8,
+  },
+  shareButton: {
+    position: 'absolute',
+    right: SCREEN_PADDING,
+    bottom: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  shareBrand: {
+    alignSelf: 'center',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 4,
   },
   pager: {
     flex: 1,

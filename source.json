@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "22",
+          "date": "2026-11-29T14:56:24Z",
+          "size": 9018686,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b22.ipa",
+          "localizedDescription": "빌드 22 · eccc206 · feat: 목표 횟수 UI 개선(안 씀/이상/이하 + 큰 스테퍼·빠른 선택), 목표 실패 빨간 표시, 이모지 두 줄+펼치기, 개발자 정보를 설정 탭으로",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "21",
           "date": "2026-11-29T14:38:05Z",
           "size": 9015764,
@@ -31,15 +40,6 @@
           "size": 9009881,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b20.ipa",
           "localizedDescription": "빌드 20 · bddbab4 · feat: 카드 편집 모드 — 카드 아무 데나 눌러 끌어서 자리 이동, 톡 누르면 선택 (≡ 핸들 제거)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "19",
-          "date": "2026-11-29T14:15:30Z",
-          "size": 9008792,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b19.ipa",
-          "localizedDescription": "빌드 19 · 8e65091 · feat: 루틴 탭 카드 방식(3열 그리드, 드래그 자리 바꾸기), 설정에서 카드/리스트 선택 (노션 1-5)",
           "minOSVersion": "17.0"
         }
       ],

@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "25",
+          "date": "2026-11-29T15:45:33Z",
+          "size": 32831490,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b25.ipa",
+          "localizedDescription": "빌드 25 · 48cf9f0 · feat: 쉬는 날 지정, 날짜 넘길 때 전날 체크 반짝임 수정, 뉴모피즘 그림자 약하게·완료 카드/체크 평면",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "24",
           "date": "2026-11-29T15:24:07Z",
           "size": 32829411,
@@ -31,15 +40,6 @@
           "size": 20928586,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b23.ipa",
           "localizedDescription": "빌드 23 · 7f9853c · feat: 토스페이스 이모지 서체 적용(노션 1-8), 위젯 탭 Expo Go 문구 제거",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "22",
-          "date": "2026-11-29T14:56:24Z",
-          "size": 9018686,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b22.ipa",
-          "localizedDescription": "빌드 22 · eccc206 · feat: 목표 횟수 UI 개선(안 씀/이상/이하 + 큰 스테퍼·빠른 선택), 목표 실패 빨간 표시, 이모지 두 줄+펼치기, 개발자 정보를 설정 탭으로",
           "minOSVersion": "17.0"
         }
       ],

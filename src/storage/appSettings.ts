@@ -32,11 +32,21 @@ export const POINT_COLOR = {
   onDark: '#111111',
 } as const;
 
+/** 루틴 탭 보기 방식 — 카드(3열 그리드, 기본) | 리스트 */
+export type RoutineLayout = 'card' | 'list';
+
+export const ROUTINE_LAYOUT_OPTIONS: ReadonlyArray<{ key: RoutineLayout; label: string }> = [
+  { key: 'card', label: '카드' },
+  { key: 'list', label: '리스트' },
+];
+
 export interface AppSettings {
   /** 시스템 | 라이트 | 다크 */
   themeMode: ThemeMode;
   /** 체크할 때 햅틱 진동 */
   haptics: boolean;
+  /** 루틴 탭 보기 방식 */
+  routineLayout: RoutineLayout;
 }
 
 export const APP_SETTINGS_KEY = 'daily-routine-app:app-settings';
@@ -44,6 +54,7 @@ export const APP_SETTINGS_KEY = 'daily-routine-app:app-settings';
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   themeMode: 'system',
   haptics: true,
+  routineLayout: 'card',
 };
 
 function isThemeMode(value: unknown): value is ThemeMode {
@@ -69,6 +80,10 @@ export async function loadAppSettings(): Promise<AppSettings> {
         : DEFAULT_APP_SETTINGS.themeMode,
       haptics:
         typeof candidate.haptics === 'boolean' ? candidate.haptics : DEFAULT_APP_SETTINGS.haptics,
+      routineLayout:
+        candidate.routineLayout === 'list' || candidate.routineLayout === 'card'
+          ? candidate.routineLayout
+          : DEFAULT_APP_SETTINGS.routineLayout,
     };
   } catch (error) {
     console.warn('[settings] 설정을 읽지 못했습니다. 기본값으로 시작합니다.', error);

@@ -5,7 +5,11 @@ import appConfig from '../../app.json';
 import { DEFAULT_ROUTINE_SEEDS } from '../constants/routines';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { PersistedState } from '../models/types';
-import { THEME_MODE_OPTIONS, type AppSettings } from '../storage/appSettings';
+import {
+  ROUTINE_LAYOUT_OPTIONS,
+  THEME_MODE_OPTIONS,
+  type AppSettings,
+} from '../storage/appSettings';
 import { exportBackup, pickBackup } from '../storage/backup';
 import { SCREEN_PADDING, useTheme } from '../theme';
 
@@ -101,6 +105,46 @@ export function SettingsScreen({
                 onPress={() => onUpdate({ themeMode: option.key })}
                 accessibilityRole="radio"
                 accessibilityLabel={`테마 ${option.label}`}
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.themeButton,
+                  {
+                    backgroundColor: selected ? colors.label : colors.fill,
+                    opacity: pressed ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.themeButtonText,
+                    {
+                      color: selected ? colors.background : colors.secondaryLabel,
+                      fontWeight: selected ? '700' : '600',
+                    },
+                  ]}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+
+      {/* 루틴 보기 방식 */}
+      <View style={styles.section}>
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>루틴 보기</Text>
+        <View style={styles.themeRow}>
+          {ROUTINE_LAYOUT_OPTIONS.map((option) => {
+            const selected = option.key === settings.routineLayout;
+            return (
+              <Pressable
+                key={option.key}
+                onPress={() => onUpdate({ routineLayout: option.key })}
+                accessibilityRole="radio"
+                accessibilityLabel={`루틴 보기 ${option.label}`}
                 accessibilityState={{ selected }}
                 style={({ pressed }) => [
                   styles.themeButton,

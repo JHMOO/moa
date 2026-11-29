@@ -22,6 +22,9 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { RoutineRow } from '../components/RoutineRow';
 import type { RoutineDraft } from '../hooks/useRoutineStore';
 import { SortableRoutineList } from '../components/SortableRoutineList';
+import { SortableRoutineGrid } from '../components/SortableRoutineGrid';
+import { CARD_GAP, RoutineCard, cardWidthFor } from '../components/RoutineCard';
+import type { RoutineLayout } from '../storage/appSettings';
 import { usePagerSwipe } from '../hooks/usePageSwipe';
 
 interface RoutineScreenProps {
@@ -50,6 +53,8 @@ interface RoutineScreenProps {
   onDeleteRoutines: (routineIds: string[]) => void;
   /** 첫 화면(루틴 없음)에서 추천 루틴을 바로 추가 */
   onAddSuggested: (drafts: RoutineDraft[]) => void;
+  /** 보기 방식 — 카드(3열 그리드) | 리스트 (설정에서 고른다) */
+  layout?: RoutineLayout;
 }
 
 /**
@@ -87,7 +92,9 @@ export function RoutineScreen({
   onShiftDate,
   onDeleteRoutines,
   onAddSuggested,
+  layout = 'card',
 }: RoutineScreenProps) {
+  const isCard = layout === 'card';
   const { colors } = useTheme();
   const date = useMemo(() => fromDateKey(dateKey), [dateKey]);
   const isToday = dateKey === todayDateKey;
@@ -253,6 +260,9 @@ export function RoutineScreen({
     enabled: !isEditing && !isDragging,
   });
 
+  /** 카드 방식에서 카드 한 장의 폭 (화면 폭 − 좌우 여백을 3등분) */
+  const cardWidth = cardWidthFor(pageWidth - SCREEN_PADDING * 2);
+
   // 날짜가 바뀌면(새 '지금' 화면이 가운데에 그려진 직후) 띠를 가운데로 되돌린다.
   useLayoutEffect(() => {
     settle();
@@ -269,19 +279,35 @@ export function RoutineScreen({
     return (
       <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
         <View style={[styles.content, { marginTop: -previewOffset }]}>
-          <View style={styles.list}>
-            {routines.map((routine, index) => (
-              <RoutineRow
-                key={routine.id}
-                routine={routine}
-                completed={isCompleted(completions, previewKey, routine.id)}
-                color={routinePointColor(routine)}
-                isFirst={index === 0}
-                onToggle={noop}
-                onEdit={noop}
-              />
-            ))}
-          </View>
+          {isCard ? (
+            <View style={styles.grid}>
+              {routines.map((routine) => (
+                <RoutineCard
+                  key={routine.id}
+                  routine={routine}
+                  completed={isCompleted(completions, previewKey, routine.id)}
+                  color={routinePointColor(routine)}
+                  width={cardWidth}
+                  onToggle={noop}
+                  onEdit={noop}
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.list}>
+              {routines.map((routine, index) => (
+                <RoutineRow
+                  key={routine.id}
+                  routine={routine}
+                  completed={isCompleted(completions, previewKey, routine.id)}
+                  color={routinePointColor(routine)}
+                  isFirst={index === 0}
+                  onToggle={noop}
+                  onEdit={noop}
+                />
+              ))}
+            </View>
+          )}
         </View>
       </View>
     );
@@ -487,6 +513,17 @@ export function RoutineScreen({
                     </Text>
                   </Pressable>
                 </View>
+              ) : isEditing && isCard ? (
+                <SortableRoutineGrid
+                  routines={orderedRoutines}
+                  cardWidth={cardWidth}
+                  onOrderChange={(ids) => setDraftOrder(ids)}
+                  onDragActiveChange={setDragging}
+                  getScrollOffset={() => scrollOffsetRef.current}
+                  onScrollBy={scrollBy}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelect}
+                />
               ) : isEditing ? (
                 <SortableRoutineList
                   routines={orderedRoutines}
@@ -497,6 +534,22 @@ export function RoutineScreen({
                   selectedIds={selectedIds}
                   onToggleSelect={toggleSelect}
                 />
+              ) : isCard ? (
+                <View style={styles.grid}>
+                  {orderedRoutines.map((routine) => (
+                    <RoutineCard
+                      key={routine.id}
+                      routine={routine}
+                      completed={isCompleted(completions, dateKey, routine.id)}
+                      color={routinePointColor(routine)}
+                      width={cardWidth}
+                      onToggle={() => onToggle(routine.id, dateKey)}
+                      onEdit={() => onOpenRecord(routine, dateKey)}
+                      subtitle={subtitleOf(routine)}
+                      streak={streaks.get(routine.id)}
+                    />
+                  ))}
+                </View>
               ) : (
                 <View style={styles.list}>
                   {orderedRoutines.map((routine, index) => (
@@ -518,7 +571,9 @@ export function RoutineScreen({
               {routines.length > 0 ? (
                 <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
                   {isEditing
-                    ? '왼쪽 동그라미로 골라 삭제하고, 오른쪽 ≡ 를 끌어 순서를 바꾼 뒤 완료를 누르면 위젯에도 반영돼요'
+                    ? isCard
+                      ? '카드를 눌러 골라 삭제하고, ≡ 를 끌어 자리를 바꾼 뒤 완료를 누르면 위젯에도 반영돼요'
+                      : '왼쪽 동그라미로 골라 삭제하고, 오른쪽 ≡ 를 끌어 순서를 바꾼 뒤 완료를 누르면 위젯에도 반영돼요'
                     : isToday
                       ? '길게 누르면 메모·수치를 남기거나 수정해요 · 좌우로 밀면 날짜가 바뀌어요'
                       : '과거 기록을 보고 있어요 · 체크를 누르면 그 날 기록이 바뀌어요'}
@@ -686,6 +741,12 @@ const styles = StyleSheet.create({
   },
   list: {
     marginTop: 2,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: CARD_GAP,
+    marginTop: 8,
   },
   suggestions: {
     alignSelf: 'stretch',

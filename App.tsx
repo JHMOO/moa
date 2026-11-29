@@ -331,6 +331,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               onShiftDate={shiftDate}
               onDeleteRoutines={deleteWithUndo}
               onAddSuggested={addSuggested}
+              layout={appSettings.settings.routineLayout}
             />
           ) : tab === 'stats' ? (
             <StatsScreen

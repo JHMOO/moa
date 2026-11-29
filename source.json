@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "19",
+          "date": "2026-11-29T14:15:30Z",
+          "size": 9008792,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b19.ipa",
+          "localizedDescription": "빌드 19 · 8e65091 · feat: 루틴 탭 카드 방식(3열 그리드, 드래그 자리 바꾸기), 설정에서 카드/리스트 선택 (노션 1-5)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "18",
           "date": "2026-11-29T14:08:05Z",
           "size": 9003106,

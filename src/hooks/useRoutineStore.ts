@@ -2,6 +2,7 @@ import { normalizeRestDays } from '../utils/targets';
 import { normalizeHealthLink } from '../storage/health';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { createRoutineId, createTestRoutines } from '../constants/routines';
 import type {
@@ -14,7 +15,7 @@ import type {
 } from '../models/types';
 import type { WidgetToggle } from '../storage/androidWidget';
 import { loadState, saveState } from '../storage/routineStorage';
-import { fromDateKey, todayKey } from '../utils/date';
+import { addDays, fromDateKey, toDateKey, todayKey } from '../utils/date';
 import { hasTarget, isTargetMet, resolveCompletions } from '../utils/targets';
 import type { HealthLink, HealthMetric, TargetMode } from '../models/types';
 import { completionKey, getRoutineWeekProgress, getWeekDays } from '../utils/week';
@@ -90,7 +91,11 @@ export interface RemovedRoutines {
   completions: CompletionLog;
   entries?: EntryLog;
   counts?: CountLog;
+  healthApplied?: CompletionLog;
 }
+
+/** 저장을 묶는 시간 — 연속 체크마다 전체 JSON 을 쓰지 않게 한다 */
+const SAVE_DEBOUNCE_MS = 300;
 
 const NO_COUNTS: CountLog = {};
 const NO_ROUTINES: Routine[] = [];
@@ -147,14 +152,47 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
     };
   }, []);
 
-  // 상태가 바뀔 때마다 저장 — 방금 읽어 온 상태는 다시 쓰지 않는다.
+  /**
+   * 저장 — 상태가 바뀌면 300ms 묶어서 마지막 상태 하나만 쓴다 (연속 체크 때 쓰기 폭주 방지).
+   * 쓰기는 한 줄로 세워 순서가 뒤바뀌지 않게 하고, 앱이 백그라운드로 가면 바로 쓴다.
+   */
+  const pendingSaveRef = useRef<PersistedState | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const flushSave = useCallback(() => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const next = pendingSaveRef.current;
+    if (!next) return;
+    pendingSaveRef.current = null;
+    saveChainRef.current = saveChainRef.current
+      .then(() => saveState(next))
+      .catch((error: unknown) => {
+        console.warn('[storage] 저장에 실패했습니다.', error);
+      });
+  }, []);
+
+  // 상태가 바뀔 때마다 저장 예약 — 방금 읽어 온 상태는 다시 쓰지 않는다.
   // (읽기가 실패해 빈 상태가 왔을 때, 사용자가 아무것도 안 했는데 원본을 덮어쓰지 않도록)
   useEffect(() => {
     if (!state || state === loadedRef.current) return;
-    saveState(state).catch((error: unknown) => {
-      console.warn('[storage] 저장에 실패했습니다.', error);
+    pendingSaveRef.current = state;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(flushSave, SAVE_DEBOUNCE_MS);
+  }, [state, flushSave]);
+
+  // 백그라운드로 가거나(앱 전환·잠금) 화면이 사라질 때는 기다리지 않고 바로 쓴다
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') flushSave();
     });
-  }, [state]);
+    return () => {
+      subscription.remove();
+      flushSave();
+    };
+  }, [flushSave]);
 
   /** 상태를 바꾸고 즉시 저장 대상으로 만든다. */
   const commit = useCallback((next: PersistedState) => {
@@ -325,6 +363,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
       const completions = splitByRoutine(prev.completions, ids).kept;
       const entries = splitByRoutine(prev.entries ?? {}, ids).kept;
       const counts = splitByRoutine(prev.counts ?? {}, ids).kept;
+      const healthApplied = splitByRoutine(prev.healthApplied ?? {}, ids).kept;
 
       commit({
         ...prev,
@@ -332,6 +371,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         completions,
         entries,
         counts,
+        healthApplied,
         updatedAt: Date.now(),
       });
       haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
@@ -351,11 +391,13 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
       const splitCompletions = splitByRoutine(prev.completions, ids);
       const splitEntries = splitByRoutine(prev.entries ?? {}, ids);
       const splitCounts = splitByRoutine(prev.counts ?? {}, ids);
+      const splitHealth = splitByRoutine(prev.healthApplied ?? {}, ids);
       const removed: RemovedRoutines = {
         routines: prev.routines.filter((routine) => ids.has(routine.id)),
         completions: splitCompletions.removed,
         entries: splitEntries.removed,
         counts: splitCounts.removed,
+        healthApplied: splitHealth.removed,
       };
       commit({
         ...prev,
@@ -363,6 +405,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         completions: splitCompletions.kept,
         entries: splitEntries.kept,
         counts: splitCounts.kept,
+        healthApplied: splitHealth.kept,
         updatedAt: Date.now(),
       });
       haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
@@ -388,6 +431,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         completions: { ...prev.completions, ...removed.completions },
         entries: { ...prev.entries, ...removed.entries },
         counts: { ...prev.counts, ...removed.counts },
+        healthApplied: { ...prev.healthApplied, ...removed.healthApplied },
         updatedAt: Date.now(),
       });
     },
@@ -459,8 +503,19 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
       const routineId = key.slice(key.indexOf('#') + 1);
       if (ids.has(routineId)) entries[key] = value;
     }
+    // 횟수·건강 자동 완료 기록도 지워진 루틴 것은 남기지 않는다
+    const counts = splitByRoutine(prev.counts ?? {}, ids).removed;
+    const healthApplied = splitByRoutine(prev.healthApplied ?? {}, ids).removed;
 
-    commit({ ...prev, routines, completions, entries, updatedAt: Date.now() });
+    commit({
+      ...prev,
+      routines,
+      completions,
+      entries,
+      counts,
+      healthApplied,
+      updatedAt: Date.now(),
+    });
     haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
   }, [commit, haptic]);
 
@@ -511,34 +566,44 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
 
   /**
    * 건강 앱 합계로 자동 완료 — 목표를 넘긴 연동 루틴을 그날 완료로 기록한다.
-   * 완료만 켜고 끄지는 않는다 (직접 해제한 기록을 건드리지 않도록 같은 날 한 번만 켠다).
+   * 완료만 켜고 끄지는 않는다. 적용한 날은 저장 상태(`healthApplied`)에 남겨
+   * 앱을 다시 켜도 같은 날 두 번 켜지 않는다 — 사용자가 직접 해제한 체크를 되살리지 않도록.
    */
-  const healthAppliedRef = useRef(new Set<string>());
   const applyHealthTotals = useCallback(
     (dateKey: string, totals: Partial<Record<HealthMetric, number>>) => {
       const prev = stateRef.current;
       if (!prev) return;
       const completions = { ...prev.completions };
       const counts = { ...prev.counts };
+      const applied: CompletionLog = { ...prev.healthApplied };
       let changed = false;
+      let completedAny = false;
       for (const routine of prev.routines) {
         if (!routine.health) continue;
         const value = totals[routine.health.metric] ?? 0;
         if (value < routine.health.goal) continue;
         const key = completionKey(dateKey, routine.id);
-        if (healthAppliedRef.current.has(key)) continue;
-        healthAppliedRef.current.add(key);
+        if (applied[key] !== undefined) continue;
+        applied[key] = Date.now();
+        changed = true;
         if (completions[key] !== undefined) continue;
         if (hasTarget(routine)) {
           if (routine.targetMode === 'atMost') continue;
           counts[key] = Math.max(counts[key] ?? 0, routine.dailyTarget ?? 1);
         }
         completions[key] = Date.now();
-        changed = true;
+        completedAny = true;
       }
       if (!changed) return;
-      commit({ ...prev, completions, counts, updatedAt: Date.now() });
-      haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+      // 일주일보다 오래된 적용 기록은 정리한다 (계속 쌓이지 않게)
+      const floor = toDateKey(addDays(fromDateKey(dateKey), -7));
+      for (const key of Object.keys(applied)) {
+        if (key.slice(0, 10) < floor) delete applied[key];
+      }
+      commit({ ...prev, completions, counts, healthApplied: applied, updatedAt: Date.now() });
+      if (completedAny) {
+        haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+      }
     },
     [commit, haptic],
   );

@@ -29,7 +29,7 @@ import type { HealthLink, HealthMetric, TargetMode } from '../models/types';
 import {
   HEALTH_METRICS,
   healthMetricInfo,
-  isHealthAvailable,
+  isHealthUsable,
   requestHealthAccessDetail,
 } from '../storage/health';
 import { SegmentedControl, type Segment } from './SegmentedControl';
@@ -118,7 +118,8 @@ export function AddRoutineSheet({
   const [dailyTarget, setDailyTarget] = useState<number | null>(editing?.dailyTarget ?? null);
   const [targetMode, setTargetMode] = useState<TargetMode>(editing?.targetMode ?? 'atLeast');
   const [restDays, setRestDays] = useState<number[]>(editing?.restDays ?? []);
-  const showHealth = useMemo(() => isHealthAvailable(), []);
+  // 건강 앱 권한이 실제로 있을 때만 보여 준다 (AltStore 무료 서명은 권한이 빠진다)
+  const showHealth = useMemo(() => isHealthUsable(), []);
   const [health, setHealth] = useState<HealthLink | null>(editing?.health ?? null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const healthInfo = health ? healthMetricInfo(health.metric) : null;
@@ -234,7 +235,8 @@ export function AddRoutineSheet({
         dailyTarget,
         targetMode,
         restDays,
-        health,
+        // 연동 칸이 숨겨져 있으면 기존 연동 값은 건드리지 않는다
+        ...(showHealth ? { health } : {}),
       });
       onClose();
     } catch (cause) {

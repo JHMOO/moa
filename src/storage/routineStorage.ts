@@ -136,6 +136,7 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
       completions: normalizeCompletions(candidate.completions),
       entries: normalizeEntries(candidate.entries),
       counts: normalizeCounts(candidate.counts),
+      healthApplied: normalizeCompletions(candidate.healthApplied),
       updatedAt: typeof candidate.updatedAt === 'number' ? candidate.updatedAt : now.getTime(),
     };
   } catch (error) {
@@ -186,6 +187,7 @@ export function normalizeState(value: unknown, now: Date = new Date()): Persiste
     completions: normalizeCompletions(candidate.completions),
     entries: normalizeEntries(candidate.entries),
     counts: normalizeCounts(candidate.counts),
+    healthApplied: normalizeCompletions(candidate.healthApplied),
     updatedAt: now.getTime(),
   };
 }

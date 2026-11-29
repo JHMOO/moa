@@ -91,6 +91,12 @@ export interface PersistedState {
   entries?: EntryLog;
   /** 하루 목표 횟수가 있는 루틴의 그날 횟수 (키는 완료 로그와 같은 `${날짜}#${id}`) */
   counts?: CountLog;
+  /**
+   * 건강 앱 자동 완료를 이미 적용한 날 (키는 완료 로그와 같은 `${날짜}#${id}`, 값은 적용 시각).
+   * 앱을 다시 켜도 같은 날 두 번 켜지 않게 — 사용자가 직접 해제한 체크를 되살리지 않는다.
+   * 없을 수 있다 (예전 저장본·백업 호환). 최근 며칠 것만 남긴다.
+   */
+  healthApplied?: CompletionLog;
   /** 마지막으로 저장한 시각 (epoch ms) */
   updatedAt: number;
 }

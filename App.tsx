@@ -32,7 +32,7 @@ import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWidget';
 import { buildWidgetSnapshot } from './src/storage/widgetSnapshot';
-import { isHealthAvailable, readHealthTotals, requestHealthAccess } from './src/storage/health';
+import { isHealthUsable, readHealthTotals, requestHealthAccess } from './src/storage/health';
 import { FAB_SIZE, ThemeProvider, fabBottom, floatingBottomPadding, useTheme } from './src/theme';
 import { UndoToast } from './src/components/UndoToast';
 import {
@@ -198,7 +198,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   const { applyHealthTotals } = store;
   const hasHealthRoutine = store.routines.some((routine) => routine.health);
   useEffect(() => {
-    if (!storeReady || !hasHealthRoutine || !isHealthAvailable()) return;
+    // 권한이 빠진 빌드(AltStore 무료 서명 등)에서는 읽지 않는다
+    if (!storeReady || !hasHealthRoutine || !isHealthUsable()) return;
     let cancelled = false;
     const sync = async () => {
       await requestHealthAccess();

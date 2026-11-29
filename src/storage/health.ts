@@ -89,6 +89,20 @@ export function isHealthAvailable(): boolean {
   }
 }
 
+/**
+ * 건강 앱 연동을 실제로 쓸 수 있는지 — iOS · 모듈 있음 · 서명에 HealthKit 권한이 빠지지 않았을 때만.
+ * AltStore 무료 서명은 HealthKit 권한을 지우므로, 그때는 연동 UI 와 자동 완료를 숨긴다.
+ * (권한 확인 함수가 없는 예전 모듈은 쓸 수 있는 것으로 본다)
+ */
+export function isHealthUsable(): boolean {
+  if (!isHealthAvailable() || !MoaHealth) return false;
+  try {
+    return MoaHealth.hasEntitlement?.() !== false;
+  } catch {
+    return false;
+  }
+}
+
 /** 처음 연동할 때 건강 앱 읽기 권한 창을 띄운다 (이미 답했으면 바로 끝난다) */
 export async function requestHealthAccess(): Promise<boolean> {
   return (await requestHealthAccessDetail()) === 'ok';

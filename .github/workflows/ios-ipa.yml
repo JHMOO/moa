@@ -117,6 +117,20 @@ jobs:
           ls -lh "$NAME"
           echo "IPA=$NAME" >> "$GITHUB_ENV"
 
+      # AltStore 소스(공개 repo JHMOO/moa-altstore)로 옮기기 위해 최신 IPA 를 altstore-ipa 브랜치에 올려 둔다.
+      # (Actions 아티팩트는 밖에서 바로 받기 어렵고, 이 브랜치는 최신 1개만 남긴다)
+      - name: Push IPA to altstore-ipa branch
+        run: |
+          mkdir -p /tmp/out && cp "$IPA" /tmp/out/moa.ipa
+          SIZE=$(stat -f%z "$IPA")
+          cat > /tmp/out/meta.json <<JSON
+          {"version":"$APP_VERSION","buildVersion":"$BUILD_NUMBER","sha":"$GITHUB_SHA","ref":"$GITHUB_REF_NAME","date":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","size":$SIZE,"message":$(git log -1 --format=%s | node -e 'process.stdout.write(JSON.stringify(require("fs").readFileSync(0,"utf8").trim()))')}
+          JSON
+          cat /tmp/out/meta.json
+          cd /tmp/out && git init -q -b altstore-ipa && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "IPA b$BUILD_NUMBER ($APP_VERSION, ${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" altstore-ipa
+
       - uses: actions/upload-artifact@v4
         with:
           name: ipa

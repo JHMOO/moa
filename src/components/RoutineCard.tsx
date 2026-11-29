@@ -71,14 +71,16 @@ export function RoutineCard({
   selected = false,
   failed = false,
 }: RoutineCardProps) {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, neu } = useTheme();
   const showFail = failed && !editing;
   const tinted = completed && !editing && !showFail;
   const background = showFail
     ? withAlpha(colors.danger, isDark ? 0.2 : 0.1)
     : tinted
       ? withAlpha(color, isDark ? 0.24 : 0.14)
-      : colors.fill;
+      : neu
+        ? colors.background
+        : colors.fill;
   const meta = [subtitle, streak].filter(Boolean).join(' · ') || null;
 
   const body = (
@@ -129,6 +131,8 @@ export function RoutineCard({
     styles.card,
     { width, backgroundColor: background },
     showFail && { borderWidth: 1.5, borderColor: withAlpha(colors.danger, 0.55) },
+    // 뉴모피즘: 할 일은 떠 있고, 끝낸 카드는 눌려 들어간다
+    neu && !dragging ? (tinted ? neu.inset : neu.raised) : null,
     dragging && {
       backgroundColor: colors.surface,
       shadowColor: '#000000',

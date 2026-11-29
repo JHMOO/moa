@@ -33,7 +33,7 @@ const ITEMS: ReadonlyArray<{ key: TabKey; label: string }> = [
  * 몇 번을 눌러도 오늘 날짜로 돌아가도록 처리한다.
  */
 export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, neu } = useTheme();
 
   return (
     <View
@@ -48,6 +48,7 @@ export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
             borderColor: colors.separator,
             shadowOpacity: isDark ? 0 : 0.06,
           },
+          neu && { ...neu.raised, borderWidth: 0, shadowOpacity: 0, elevation: 0 },
         ]}
       >
         {ITEMS.map((item) => {
@@ -61,15 +62,22 @@ export function TabBar({ active, bottomInset, onChange }: TabBarProps) {
               style={({ pressed }) => [
                 styles.item,
                 {
-                  backgroundColor: isActive ? colors.label : 'transparent',
+                  backgroundColor: isActive && !neu ? colors.label : 'transparent',
                   opacity: pressed ? 0.7 : 1,
                 },
+                neu && isActive ? neu.inset : null,
               ]}
             >
               <Text
                 style={[
                   styles.label,
-                  { color: isActive ? colors.background : colors.secondaryLabel },
+                  {
+                    color: isActive
+                      ? neu
+                        ? colors.tint
+                        : colors.background
+                      : colors.secondaryLabel,
+                  },
                 ]}
               >
                 {item.label}

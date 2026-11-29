@@ -1,5 +1,7 @@
 import AppIntents
+import CoreText
 import SwiftUI
+import UIKit
 import WidgetKit
 
 // MARK: - 타임라인
@@ -396,7 +398,7 @@ struct TodayRow: View {
     Button(intent: ToggleRoutineIntent(routineId: item.id)) {
       HStack(spacing: compact ? 4 : max(5, metrics.rowTitle * 0.55)) {
         Text(item.emoji)
-          .font(.system(size: compact ? 12 : metrics.emoji))
+          .font(MoaEmoji.font(size: compact ? 12 : metrics.emoji))
           .frame(width: compact ? 18 : metrics.emoji + 9)
         Text(item.title)
           .font(.system(size: titleSize, weight: .bold))
@@ -551,7 +553,7 @@ struct StatsRow: View {
     let showCount = family != .systemSmall && period != "month"
     HStack(spacing: max(3, metrics.rowTitle * 0.4)) {
       Text(item.emoji)
-        .font(.system(size: metrics.emoji))
+        .font(MoaEmoji.font(size: metrics.emoji))
         .frame(width: metrics.emoji + 9)
       Text(item.title)
         .font(.system(size: metrics.rowTitle, weight: .bold))
@@ -601,7 +603,7 @@ struct StatsCell: View {
     let color = Color(hex: item.color)
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 4) {
-        Text(item.emoji).font(.system(size: 13)).frame(width: 18)
+        Text(item.emoji).font(MoaEmoji.font(size: 13)).frame(width: 18)
         Text(item.title)
           .font(.system(size: 12, weight: .bold))
           .tracking(-0.2)
@@ -771,5 +773,27 @@ struct MoaWidgetBundle: WidgetBundle {
   var body: some Widget {
     MoaTodayWidget()
     MoaStatsWidget()
+  }
+}
+
+
+/// 토스페이스 이모지 서체 (노션 1-8) — 위젯 번들의 TossFaceFontMac.ttf 를 한 번 등록해 쓴다.
+/// 등록에 실패하면 시스템(애플) 이모지로 그린다.
+/// 저작권 안내: https://toss.im/tossface/copyright
+enum MoaEmoji {
+  private static let postScriptName = "TossFaceFontMac"
+
+  private static let registered: Bool = {
+    guard let url = Bundle.main.url(forResource: "TossFaceFontMac", withExtension: "ttf") else {
+      return false
+    }
+    var error: Unmanaged<CFError>?
+    if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) { return true }
+    // 이미 등록돼 있으면(같은 프로세스에서 두 번째) 오류가 나도 쓸 수 있다
+    return UIFont(name: postScriptName, size: 12) != nil
+  }()
+
+  static func font(size: CGFloat) -> Font {
+    registered ? .custom(postScriptName, fixedSize: size) : .system(size: size)
   }
 }

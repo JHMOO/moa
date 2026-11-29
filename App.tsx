@@ -70,7 +70,7 @@ export default function App() {
 function AppRoot() {
   const appSettings = useAppSettings();
   return (
-    <ThemeProvider mode={appSettings.settings.themeMode}>
+    <ThemeProvider mode={appSettings.settings.themeMode} design={appSettings.settings.designStyle}>
       <RoutineApp appSettings={appSettings} />
     </ThemeProvider>
   );

@@ -35,7 +35,7 @@ export const StatMonthTile = memo(function StatMonthTile({
   width,
   onEdit,
 }: StatMonthTileProps) {
-  const { colors } = useTheme();
+  const { colors, neu } = useTheme();
   const intensity = useDoneIntensity();
   const isFailed = useTargetFailed();
   const percent = Math.round(stat.ratio * 100);
@@ -71,6 +71,7 @@ export const StatMonthTile = memo(function StatMonthTile({
           borderColor: colors.separator,
           opacity: pressed ? 0.8 : 1,
         },
+        neu && { ...neu.raised, borderWidth: 0 },
       ]}
     >
       <View style={styles.headRow}>

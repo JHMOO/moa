@@ -7,6 +7,7 @@ import { DEFAULT_ROUTINE_SEEDS } from '../constants/routines';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { PersistedState } from '../models/types';
 import {
+  DESIGN_STYLE_OPTIONS,
   ROUTINE_LAYOUT_OPTIONS,
   THEME_MODE_OPTIONS,
   type AppSettings,
@@ -29,7 +30,7 @@ interface SettingsScreenProps {
 
 const APP_VERSION = appConfig.expo.version;
 /** 지금 설치된 빌드 표시 (점검용) */
-const BUILD_MARK = '[앱 w11]';
+const BUILD_MARK = '[앱 w12]';
 
 /** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
 function readWidgetDebug(): string {
@@ -158,6 +159,46 @@ export function SettingsScreen({
                 onPress={() => onUpdate({ routineLayout: option.key })}
                 accessibilityRole="radio"
                 accessibilityLabel={`루틴 보기 ${option.label}`}
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.themeButton,
+                  {
+                    backgroundColor: selected ? colors.label : colors.fill,
+                    opacity: pressed ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.themeButtonText,
+                    {
+                      color: selected ? colors.background : colors.secondaryLabel,
+                      fontWeight: selected ? '700' : '600',
+                    },
+                  ]}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+
+      {/* 디자인 스타일 */}
+      <View style={styles.section}>
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>디자인</Text>
+        <View style={styles.themeRow}>
+          {DESIGN_STYLE_OPTIONS.map((option) => {
+            const selected = option.key === settings.designStyle;
+            return (
+              <Pressable
+                key={option.key}
+                onPress={() => onUpdate({ designStyle: option.key })}
+                accessibilityRole="radio"
+                accessibilityLabel={`디자인 ${option.label}`}
                 accessibilityState={{ selected }}
                 style={({ pressed }) => [
                   styles.themeButton,

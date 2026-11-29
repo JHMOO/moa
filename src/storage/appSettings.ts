@@ -35,6 +35,14 @@ export const POINT_COLOR = {
 /** 루틴 탭 보기 방식 — 카드(3열 그리드, 기본) | 리스트 */
 export type RoutineLayout = 'card' | 'list';
 
+/** 디자인 — 뉴모피즘(기본, 노션 1-7) | 기본(평면) */
+export type DesignStyle = 'neu' | 'flat';
+
+export const DESIGN_STYLE_OPTIONS: ReadonlyArray<{ key: DesignStyle; label: string }> = [
+  { key: 'neu', label: '뉴모피즘' },
+  { key: 'flat', label: '기본' },
+];
+
 export const ROUTINE_LAYOUT_OPTIONS: ReadonlyArray<{ key: RoutineLayout; label: string }> = [
   { key: 'card', label: '카드' },
   { key: 'list', label: '리스트' },
@@ -47,6 +55,8 @@ export interface AppSettings {
   haptics: boolean;
   /** 루틴 탭 보기 방식 */
   routineLayout: RoutineLayout;
+  /** 디자인 스타일 */
+  designStyle: DesignStyle;
 }
 
 export const APP_SETTINGS_KEY = 'daily-routine-app:app-settings';
@@ -55,6 +65,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   themeMode: 'system',
   haptics: true,
   routineLayout: 'card',
+  designStyle: 'neu',
 };
 
 function isThemeMode(value: unknown): value is ThemeMode {
@@ -84,6 +95,10 @@ export async function loadAppSettings(): Promise<AppSettings> {
         candidate.routineLayout === 'list' || candidate.routineLayout === 'card'
           ? candidate.routineLayout
           : DEFAULT_APP_SETTINGS.routineLayout,
+      designStyle:
+        candidate.designStyle === 'neu' || candidate.designStyle === 'flat'
+          ? candidate.designStyle
+          : DEFAULT_APP_SETTINGS.designStyle,
     };
   } catch (error) {
     console.warn('[settings] 설정을 읽지 못했습니다. 기본값으로 시작합니다.', error);

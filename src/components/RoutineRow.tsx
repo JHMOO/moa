@@ -118,7 +118,9 @@ export const RoutineRow = memo(function RoutineRow({
             ) : null}
           </View>
           {streak ? (
-            <Text style={[styles.streak, { color: colors.secondaryLabel }]}>{streak}</Text>
+            <Text numberOfLines={1} style={[styles.streak, { color: colors.secondaryLabel }]}>
+              {streak}
+            </Text>
           ) : null}
         </>
       )}

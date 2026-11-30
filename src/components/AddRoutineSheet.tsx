@@ -955,7 +955,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   healthChip: {
-    height: 34,
+    // 다른 칩(주간 목표·쉬는 날)과 같은 높이
+    height: 36,
     paddingHorizontal: 11,
     borderRadius: 10,
     alignItems: 'center',

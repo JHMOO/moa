@@ -453,7 +453,12 @@ function WeekSection({
           </Text>
           {isCurrent ? null : <BackToCurrentPill label="이번 주로" onPress={onGoToCurrent} />}
         </View>
-        <Text style={[styles.bigTitle, { color: colors.label }]}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          style={[styles.bigTitle, { color: colors.label }]}
+        >
           {yearOfWeek}년 {monthOfWeek}월 {ordinal}주
         </Text>
       </View>
@@ -602,7 +607,12 @@ function MonthSection({
           </Text>
           {isCurrent ? null : <BackToCurrentPill label="이번 달로" onPress={onGoToCurrent} />}
         </View>
-        <Text style={[styles.bigTitle, { color: colors.label }]}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          style={[styles.bigTitle, { color: colors.label }]}
+        >
           {year}년 {monthNumber}월
         </Text>
       </View>
@@ -663,7 +673,14 @@ function YearSection({
           </Text>
           {isCurrent ? null : <BackToCurrentPill label="올해로" onPress={onGoToCurrent} />}
         </View>
-        <Text style={[styles.bigTitle, { color: colors.label }]}>{year}년</Text>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          style={[styles.bigTitle, { color: colors.label }]}
+        >
+          {year}년
+        </Text>
       </View>
     );
   }
@@ -704,7 +721,12 @@ function PeriodSummary({ stat, scopeLabel }: { stat: PeriodStat; scopeLabel: str
           <CountUp value={percent} />
           <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>%</Text>
         </Text>
-        <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+          style={[styles.summarySub, { color: colors.secondaryLabel }]}
+        >
           총 {stat.totalDenominator}건 중 {stat.totalCompleted}건 완료
         </Text>
       </View>
@@ -716,7 +738,12 @@ function PeriodSummary({ stat, scopeLabel }: { stat: PeriodStat; scopeLabel: str
           <CountUp value={stat.routinesAchieved} />
           <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>개</Text>
         </Text>
-        <Text style={[styles.summarySub, { color: colors.secondaryLabel }]}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+          style={[styles.summarySub, { color: colors.secondaryLabel }]}
+        >
           루틴 {stat.routines.length}개 중 {stat.routinesAchieved}개 달성
         </Text>
       </View>
@@ -897,6 +924,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -1.2,
     marginTop: 2,
+    // 오른쪽 아래 '공유' 버튼과 겹치지 않게 비워 둔다 (작은 화면에서 '…넷째주'가 길다)
+    marginRight: 56,
   },
   summaryRow: {
     flexDirection: 'row',

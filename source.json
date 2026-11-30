@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "29",
+          "date": "2026-11-30T00:05:45Z",
+          "size": 32860133,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b29.ipa",
+          "localizedDescription": "빌드 29 · 26713a6 · style: 달성률 큰 제목이 공유 버튼과 겹치지 않게·한 줄 맞춤, 요약 작은 글씨 한 줄, 건강 칩 높이를 다른 칩과 같게, 리스트 연속 기록 한 줄",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "28",
           "date": "2026-11-29T23:25:29Z",
           "size": 32855931,
@@ -31,15 +40,6 @@
           "size": 32855938,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b27.ipa",
           "localizedDescription": "빌드 27 · 2106fd5 · fix: 날짜 넘김 직후 옛 날짜가 비치던 프레임 제거, 건강 앱 연결 실패 이유 표시",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "26",
-          "date": "2026-11-29T15:50:17Z",
-          "size": 32854433,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b26.ipa",
-          "localizedDescription": "빌드 26 · 45fa647 · feat: 건강 앱 연동 자동 완료 (걸음·운동·물·스트레칭·마음챙김)",
           "minOSVersion": "17.0"
         }
       ],

@@ -130,10 +130,25 @@ function trimForIOS(snapshot: WidgetSnapshot): WidgetSnapshot {
   return { ...snapshot, stats: trimStats(snapshot.stats), ...(periods ? { periods } : {}) };
 }
 
+/**
+ * 마지막으로 보낸 스냅샷 (만든 시각은 빼고 비교한다).
+ * 내용이 같으면 다시 쓰지 않는다 — iOS 는 쓸 때마다 위젯 전체를 다시 그리는데(reloadAllTimelines),
+ * 위젯 새로고침에는 하루 횟수 제한이 있다. 위젯에서 체크가 들어오면(위젯이 파일을 직접 고쳤으므로) 비운다.
+ */
+let lastPushedKey: string | null = null;
+
+function contentKey(snapshot: WidgetSnapshot): string {
+  return JSON.stringify({ ...snapshot, generatedAt: 0 });
+}
+
 export async function pushWidgetSnapshot(snapshot: WidgetSnapshot): Promise<void> {
   if (iosWidget) {
     try {
-      iosWidget.setSnapshot(JSON.stringify(trimForIOS(snapshot)));
+      const trimmed = trimForIOS(snapshot);
+      const key = contentKey(trimmed);
+      if (key === lastPushedKey) return;
+      iosWidget.setSnapshot(JSON.stringify(trimmed));
+      lastPushedKey = key;
     } catch (error) {
       console.warn('[widget] iOS 위젯 스냅샷을 쓰지 못했습니다.', error);
     }
@@ -143,7 +158,10 @@ export async function pushWidgetSnapshot(snapshot: WidgetSnapshot): Promise<void
   const folder = await ensureFolder();
   if (!folder) return;
   try {
+    const key = contentKey(snapshot);
+    if (key === lastPushedKey) return;
     await FileSystem.writeAsStringAsync(`${folder}${SNAPSHOT_FILE}`, JSON.stringify(snapshot));
+    lastPushedKey = key;
     requestWidgetRefresh();
   } catch (error) {
     console.warn('[widget] 위젯 스냅샷을 쓰지 못했습니다.', error);
@@ -198,9 +216,15 @@ let drainInflight: Promise<WidgetToggle[]> | null = null;
  */
 export function drainWidgetToggles(): Promise<WidgetToggle[]> {
   if (drainInflight) return drainInflight.then(() => []);
-  const current = drainImpl().finally(() => {
-    drainInflight = null;
-  });
+  const current = drainImpl()
+    .then((toggles) => {
+      // 위젯이 스냅샷 파일을 직접 고쳤으니, 다음 스냅샷은 내용이 같아도 다시 쓴다
+      if (toggles.length > 0) lastPushedKey = null;
+      return toggles;
+    })
+    .finally(() => {
+      drainInflight = null;
+    });
   drainInflight = current;
   return current;
 }

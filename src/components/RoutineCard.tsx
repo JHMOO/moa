@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { emojiFont } from '../constants/emojiFont';
@@ -58,8 +59,10 @@ interface RoutineCardProps {
  * 완료하면 카드 바탕이 루틴 색으로 옅게 물든다.
  * - 누르면 완료/해제, 길게 누르면 메모·수치 기록 시트 (리스트 방식과 같다)
  * - 편집 모드에서는 카드를 톡 누르면 삭제 선택, 누른 채 끌면 자리 이동
+ *
+ * `memo` 로 감싸 다른 카드의 체크에 다시 그리지 않는다 (콜백은 부르는 쪽에서 고정해 넘긴다).
  */
-export function RoutineCard({
+export const RoutineCard = memo(function RoutineCard({
   routine,
   completed,
   color,
@@ -174,12 +177,13 @@ export function RoutineCard({
       accessibilityState={{ checked: completed }}
       accessibilityLabel={routine.title}
       accessibilityHint="두 번 탭하면 완료를 켜거나 끕니다. 길게 누르면 메모·수치를 남기거나 수정합니다."
-      style={({ pressed }) => [...frame, { opacity: pressed ? 0.6 : 1 }]}
+      // 쉬는 날 흐림이 누름 스타일에 덮이지 않게 여기서 함께 정한다
+      style={({ pressed }) => [...frame, { opacity: pressed ? 0.6 : resting ? 0.5 : 1 }]}
     >
       {body}
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { emojiFont } from '../constants/emojiFont';
@@ -42,7 +43,7 @@ interface RoutineRowProps {
  * - 길게 누르면 수정·삭제 시트
  * - 순서 편집 모드에서는 오른쪽 ≡ 핸들을 잡아 위아래로 끌어 순서를 바꾼다 (실수로 체크되지 않게).
  */
-export function RoutineRow({
+export const RoutineRow = memo(function RoutineRow({
   routine,
   completed,
   color,
@@ -190,7 +191,7 @@ export function RoutineRow({
       {content}
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

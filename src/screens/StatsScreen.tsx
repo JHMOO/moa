@@ -146,10 +146,30 @@ export function StatsScreen({
 
   const tileWidth = Math.floor((windowWidth - SCREEN_PADDING * 2 - TILE_GAP) / 2);
 
+  /**
+   * 기간 집계는 무겁다 (완료 기록 전체를 훑는다). 한 화면에 헤더·본문·양옆 미리보기로
+   * 같은 기간을 여러 번 그리므로, 기록·루틴·기간이 그대로면 기준 날짜별로 한 번만 계산한다.
+   */
+  const statCache = useMemo(
+    () => new Map<number, PeriodStat>(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [period, routines, completions, today],
+  );
+  const statFor = (reference: Date): PeriodStat => {
+    const key = reference.getTime();
+    let stat = statCache.get(key);
+    if (!stat) {
+      stat = getPeriodStat(period, routines, completions, reference, today);
+      statCache.set(key, stat);
+    }
+    return stat;
+  };
+
   /** 한 기간 화면의 헤더(고정) 또는 본문(넘겨짐) */
   const renderSection = (reference: Date, part: 'header' | 'body', interactive: boolean) => {
     const current = isCurrentPeriod(period, reference, today);
-    const stat = getPeriodStat(period, routines, completions, reference, today);
+    // 헤더는 집계가 필요 없다 — 본문만 계산한다
+    const stat = part === 'body' ? statFor(reference) : EMPTY_STAT;
     const edit = interactive ? onEdit : noop;
     if (period === 'week') {
       return (
@@ -352,6 +372,26 @@ function shiftAnchor(period: StatsPeriod, current: Date, direction: -1 | 1): Dat
 function noop() {
   /* 미리보기 화면은 누를 수 없다 */
 }
+
+/** 헤더만 그릴 때 넘기는 빈 집계 (헤더는 집계 값을 쓰지 않는다) */
+const EMPTY_STAT: PeriodStat = {
+  range: {
+    period: 'week',
+    startKey: '',
+    lastKey: '',
+    elapsedDays: 0,
+    totalDays: 0,
+    label: '',
+    year: 0,
+  },
+  unit: '회',
+  routines: [],
+  totalCompleted: 0,
+  totalDenominator: 0,
+  ratio: 0,
+  routinesAchieved: 0,
+  activeDays: 0,
+};
 
 /** 과거를 보고 있을 때 헤더에 붙는 '이번 주로 / 이번 달로 / 올해로' */
 function BackToCurrentPill({ label, onPress }: { label: string; onPress: () => void }) {

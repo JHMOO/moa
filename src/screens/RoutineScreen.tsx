@@ -118,6 +118,26 @@ export function RoutineScreen({
     return map;
   }, [routines, completions, date]);
 
+  /**
+   * 카드·줄마다 넘기는 누름 콜백 — 루틴·날짜가 그대로면 같은 함수를 넘겨
+   * memo 로 감싼 카드가 다른 카드의 체크에 다시 그려지지 않게 한다.
+   * 최신 onToggle·onOpenRecord 는 ref 로 읽는다.
+   */
+  const onToggleRef = useRef(onToggle);
+  onToggleRef.current = onToggle;
+  const onOpenRecordRef = useRef(onOpenRecord);
+  onOpenRecordRef.current = onOpenRecord;
+  const handlers = useMemo(() => {
+    const map = new Map<string, { toggle: () => void; record: () => void }>();
+    for (const routine of routines) {
+      map.set(routine.id, {
+        toggle: () => onToggleRef.current(routine.id, dateKey),
+        record: () => onOpenRecordRef.current(routine, dateKey),
+      });
+    }
+    return map;
+  }, [routines, dateKey]);
+
   /** 그날 남긴 수치·메모를 이름 아래 한 줄로 */
   const failedOf = (routine: Routine): boolean =>
     isTargetFailed(
@@ -590,8 +610,8 @@ export function RoutineScreen({
                       completed={isCompleted(completions, dateKey, routine.id)}
                       color={routinePointColor(routine)}
                       width={cardWidth}
-                      onToggle={() => onToggle(routine.id, dateKey)}
-                      onEdit={() => onOpenRecord(routine, dateKey)}
+                      onToggle={handlers.get(routine.id)?.toggle ?? noop}
+                      onEdit={handlers.get(routine.id)?.record ?? noop}
                       subtitle={subtitleOf(routine)}
                       failed={failedOf(routine)}
                       streak={streaks.get(routine.id)}
@@ -608,8 +628,8 @@ export function RoutineScreen({
                       completed={isCompleted(completions, dateKey, routine.id)}
                       color={routinePointColor(routine)}
                       isFirst={index === 0}
-                      onToggle={() => onToggle(routine.id, dateKey)}
-                      onEdit={() => onOpenRecord(routine, dateKey)}
+                      onToggle={handlers.get(routine.id)?.toggle ?? noop}
+                      onEdit={handlers.get(routine.id)?.record ?? noop}
                       subtitle={subtitleOf(routine)}
                       failed={failedOf(routine)}
                       streak={streaks.get(routine.id)}

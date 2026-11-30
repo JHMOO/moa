@@ -40,7 +40,7 @@ import {
   EMOJI_FONT_SOURCE,
   setEmojiFontAvailable,
 } from './src/constants/emojiFont';
-import { addDays, fromDateKey, toDateKey } from './src/utils/date';
+import { addDays, fromDateKey, toDateKey, todayKey } from './src/utils/date';
 
 /**
  * 모아 — 매일 루틴을 체크하는 미니멀 리스트 앱
@@ -124,10 +124,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       // 합치면 상태가 바뀌어 이 효과가 다시 돌고, 그때 체크가 담긴 스냅샷을 보낸다.
       // (먼저 보내면 위젯에 찍혀 있던 체크가 잠깐 풀려 보인다)
       const pending = await drainWidgetToggles().catch(() => []);
-      if (pending.length > 0) {
-        applyToggles(pending);
-        return;
-      }
+      // 실제로 바뀐 게 없으면(지운 루틴의 체크 등) 효과가 다시 돌지 않으므로 그대로 이어서 보낸다
+      if (pending.length > 0 && applyToggles(pending)) return;
       // 앱의 테마·포인트 컬러도 함께 실어 안드로이드 위젯이 같은 색으로 그려지게 한다.
       const snapshot = buildWidgetSnapshot(
         persisted,
@@ -203,7 +201,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     let cancelled = false;
     const sync = async () => {
       await requestHealthAccess();
-      const dateKey = todayDateKey;
+      // 자정이 지난 뒤 돌아왔을 때 옛 날짜에 적용하지 않도록 부르는 순간의 오늘을 쓴다
+      const dateKey = todayKey();
       const totals = await readHealthTotals(dateKey);
       if (!cancelled) applyHealthTotals(dateKey, totals);
     };

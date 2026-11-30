@@ -56,8 +56,20 @@ export async function ensureReminderPermission(): Promise<boolean> {
   }
 }
 
+/**
+ * 다시 걸기는 한 번에 하나씩만 — 앞의 작업이 알림을 거는 중에 다음 작업이 '모두 지우기'를 하면
+ * 앞 작업의 늦게 걸린 알림이 남아 같은 알림이 두 번 울릴 수 있다.
+ */
+let rescheduleChain: Promise<void> = Promise.resolve();
+
 /** 걸려 있는 알림을 모두 지우고, 지금 상태에 맞춰 다시 건다 */
-export async function rescheduleReminders(state: PersistedState, now: Date = new Date()) {
+export function rescheduleReminders(state: PersistedState, now?: Date): Promise<void> {
+  const run = rescheduleChain.then(() => rescheduleNow(state, now ?? new Date()));
+  rescheduleChain = run.catch(() => undefined);
+  return run;
+}
+
+async function rescheduleNow(state: PersistedState, now: Date) {
   configure();
   const withReminder = state.routines.filter((routine) => routine.reminderTime);
   try {

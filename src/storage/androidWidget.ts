@@ -172,9 +172,7 @@ function parseToggles(raw: string): WidgetToggle[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map(toToggle)
-      .filter((toggle): toggle is WidgetToggle => toggle !== null);
+    return parsed.map(toToggle).filter((toggle): toggle is WidgetToggle => toggle !== null);
   } catch (error) {
     console.warn('[widget] 위젯 체크 파일이 깨져 건너뜁니다.', error);
     return [];
@@ -193,12 +191,18 @@ function parseToggles(raw: string): WidgetToggle[] {
  */
 let drainInflight: Promise<WidgetToggle[]> | null = null;
 
-/** 동시에 두 번 불려도(앱 시작 + 포그라운드 복귀) 한 번만 읽는다 */
+/**
+ * 동시에 두 번 불려도(앱 시작 + 포그라운드 복귀) 한 번만 읽는다.
+ * 읽은 체크는 **먼저 부른 쪽에만** 돌려주고, 겹쳐 부른 쪽은 빈 배열을 받는다 —
+ * 같은 체크를 두 곳에서 합치면 목표 횟수 루틴은 +1 이 두 번 들어간다.
+ */
 export function drainWidgetToggles(): Promise<WidgetToggle[]> {
-  drainInflight ??= drainImpl().finally(() => {
+  if (drainInflight) return drainInflight.then(() => []);
+  const current = drainImpl().finally(() => {
     drainInflight = null;
   });
-  return drainInflight;
+  drainInflight = current;
+  return current;
 }
 
 async function drainImpl(): Promise<WidgetToggle[]> {

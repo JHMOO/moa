@@ -522,11 +522,12 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
   /**
    * 위젯(안드로이드 홈 화면)에서 누른 체크를 실제 기록에 합칩니다.
    * 여러 건을 한 번에 반영하고, 실제로 바뀐 게 없으면 저장하지 않아요.
+   * 상태가 바뀌었으면 true 를 돌려줍니다.
    */
   const applyWidgetToggles = useCallback(
-    (toggles: readonly WidgetToggle[]) => {
+    (toggles: readonly WidgetToggle[]): boolean => {
       const prev = stateRef.current;
-      if (!prev || toggles.length === 0) return;
+      if (!prev || toggles.length === 0) return false;
 
       const completions = { ...prev.completions };
       const counts = { ...prev.counts };
@@ -558,10 +559,11 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         }
       }
 
-      if (!changed) return;
+      if (!changed) return false;
       commit({ ...prev, completions, counts, updatedAt: Date.now() });
+      return true;
     },
-    [commit, haptic],
+    [commit],
   );
 
   /**

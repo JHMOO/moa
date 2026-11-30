@@ -197,6 +197,20 @@ private class Metrics(
     }
 }
 
+/**
+ * 달성률 위젯에서 루틴 칸이 그려진 자리 — Bitmap 위에 겹칠 투명 탭 칸을 같은 자리에 놓기 위해.
+ * 위치는 Bitmap 크기에 대한 비율(0~1)이라 Bitmap 을 줄여 그려도 그대로 맞는다.
+ */
+private data class StatsHitLayout(
+    /** 화면에 그려진 루틴 id (그린 순서) */
+    val ids: List<String>,
+    val columns: Int,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+)
+
 /** 오늘 체크 위젯 한 줄 */
 private data class TodayRow(
     val id: String,
@@ -204,6 +218,8 @@ private data class TodayRow(
     val title: String,
     val color: Int,
     val done: Boolean,
+    /** 오늘이 쉬는 날이고 아직 안 했는지 — 흐리게 그린다 (iOS 위젯과 같은 규칙) */
+    val resting: Boolean = false,
 )
 
 /**
@@ -265,6 +281,12 @@ internal object WidgetRender {
     private const val LITE_BITMAP_DENSITY = 2.0f
 
     private const val TAG = "RoutineWidget"
+
+    /** 쉬는 날(안 함) 루틴의 불투명도 — iOS 위젯의 opacity 0.45 와 같은 값 */
+    private const val RESTING_ALPHA = 115
+
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        (color and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
 
     // ---------------------------------------------------------------- 갱신 진입점
 
@@ -482,24 +504,28 @@ internal object WidgetRender {
             return views
         }
 
-        val generation = snapshot.optLong("generatedAt", 0L)
         val isToday = snapshot.optString("todayKey") == dateKey
+        // 쉬는 요일 판단은 스냅샷 날짜가 아니라 그리는 날의 요일로 한다 (자정이 지나 앱을 열기 전에도 맞게)
+        val todayWeekday = (WidgetDates.weekdayIndex() + 1) % 7
         val items = WidgetStore.itemsOf(payload, "allItems")
         val showCompleted = snapshot.optJSONObject("config")?.optBoolean("showCompleted", true) ?: true
 
         val rows = mutableListOf<TodayRow>()
-        var plannedDone = 0
         var shownDone = 0
+        var restingCount = 0
+        var listedCount = 0
         for (index in 0 until items.length()) {
             val item = items.optJSONObject(index) ?: continue
             val id = item.optString("id")
             if (id.isEmpty()) continue
-            val fromSnapshot = isToday && item.optBoolean("isCompletedToday", false)
-            if (fromSnapshot) plannedDone += 1
-            val done = WidgetStore.overlayDone(context, generation, dateKey, id) ?: fromSnapshot
+            listedCount += 1
+            // 위젯에서 누른 체크는 WidgetStore.toggle 이 스냅샷에 바로 고쳐 써 둔다
+            val done = isToday && item.optBoolean("isCompletedToday", false)
             if (done) shownDone += 1
+            val resting = !done && WidgetDates.containsWeekday(item.optJSONArray("restDays"), todayWeekday)
+            if (resting) restingCount += 1
             // '완료 숨기기' — 앱에서 이미 완료한 오늘 루틴만 뺀다 (위젯에서 방금 누른 건 체크된 채로 보인다)
-            if (!showCompleted && fromSnapshot && done) continue
+            if (!showCompleted && done && !WidgetStore.isWidgetToggled(snapshot, id)) continue
             rows.add(
                 TodayRow(
                     id = id,
@@ -507,23 +533,22 @@ internal object WidgetRender {
                     title = item.optString("title"),
                     color = WidgetStyle.parse(item.optString("color"), palette.label),
                     done = done,
+                    resting = resting,
                 ),
             )
         }
 
-        val total = max(payload.optInt("totalCount", rows.size), rows.size)
+        val total = max(payload.optInt("totalCount", listedCount), listedCount)
         // 스냅샷이 어제 것이면 어제 완료 수를 더하지 않는다 (자정 직후 '5/8' 인데 칸은 모두 빈 문제)
-        val doneCount = if (isToday) {
-            payload.optInt("completedToday", plannedDone) + (shownDone - plannedDone)
-        } else {
-            shownDone
-        }
+        val doneCount = if (isToday) payload.optInt("completedToday", shownDone) else shownDone
+        // 쉬는 날인데 안 한 루틴은 오늘 진행률의 분모에서 뺀다 (앱 루틴 화면·iOS 위젯과 같은 규칙)
+        val progressTotal = max(doneCount, total - restingCount)
 
         views.setTextViewText(
             R.id.rw_today_title,
             payload.optString("title", context.getString(R.string.routine_widget_today_title)),
         )
-        views.setTextViewText(R.id.rw_today_counter, "$doneCount/$total")
+        views.setTextViewText(R.id.rw_today_counter, "$doneCount/$progressTotal")
 
         if (rows.isEmpty()) {
             views.addView(
@@ -723,12 +748,25 @@ internal object WidgetRender {
         views.setTextViewText(emojiId, row.emoji)
         views.setTextViewTextSize(emojiId, TypedValue.COMPLEX_UNIT_PX, metrics.todayEmoji)
         views.setInt(emojiId, "setWidth", metrics.todayEmojiBox)
+        // 쉬는 날(안 함)은 줄 전체를 옅게 — View.setAlpha 는 RemoteViews 에서 못 쓰는 버전이 있어
+        // 글자색 알파·ImageView.setImageAlpha(모든 버전에서 원격 호출 가능)로 나눠 흐린다.
+        // 이모지(컬러 글리프)도 글자색의 알파를 따른다.
+        themedTextColor(views, emojiId, metrics.themed) {
+            if (row.resting) withAlpha(it.label, RESTING_ALPHA) else it.label
+        }
+        views.setInt(checkId, "setImageAlpha", if (row.resting) RESTING_ALPHA else 255)
 
         // 완료한 항목의 취소선은 `setPaintFlags` 대신 SpannableString 으로 넣는다
         // (Spannable 은 모든 안드로이드 버전의 RemoteViews 가 그대로 지원한다).
         views.setTextViewText(titleId, if (row.done) strikethrough(row.title) else row.title)
         views.setTextViewTextSize(titleId, TypedValue.COMPLEX_UNIT_PX, metrics.todayRowTitle)
-        themedTextColor(views, titleId, metrics.themed) { if (row.done) it.tertiary else it.label }
+        themedTextColor(views, titleId, metrics.themed) {
+            when {
+                row.done -> it.tertiary
+                row.resting -> withAlpha(it.label, RESTING_ALPHA)
+                else -> it.label
+            }
+        }
 
         themedBitmap(views, checkId, metrics.themed) { pal ->
             checkBitmap(Metrics(metrics.box, pal), row.done, row.color, metrics.todayCheck)
@@ -801,16 +839,70 @@ internal object WidgetRender {
             R.drawable.routine_widget_bg_dark,
             R.drawable.routine_widget_bg,
         )
+        var hit: StatsHitLayout? = null
         themedBitmap(views, R.id.rw_stats_image, themed) { pal ->
-            drawStatsCard(context, box, payload, pal, lite, themed.dual)
+            drawStatsCard(context, box, payload, pal, lite, themed.dual) { hit = it }
         }
         views.setViewVisibility(R.id.rw_stats_image, View.VISIBLE)
         // 폴백 문구는 Bitmap 위에 겹쳐 그려지므로 성공했을 때는 반드시 숨긴다.
         views.setViewVisibility(R.id.rw_stats_text, View.GONE)
+        // 머리·빈 곳을 누르면 앱이 열린다 (루틴 칸은 아래 투명 칸이 먼저 받는다)
         openAppPendingIntent(context)?.let {
             views.setOnClickPendingIntent(R.id.rw_stats_root, it)
         }
+        views.removeAllViews(R.id.rw_stats_grid)
+        hit?.let { bindStatsHits(context, views, appWidgetId, box, it) }
         return views
+    }
+
+    /**
+     * 달성률 칸 탭 = 오늘 체크 (iOS 의 Button(intent: ToggleRoutineIntent) 과 같은 동작).
+     *
+     * 달성률 카드는 Bitmap 한 장이라 칸마다 클릭을 걸 수 없어서, 같은 자리에 투명한
+     * FrameLayout 칸(줄 × 열)을 겹쳐 놓고 칸마다 오늘 위젯과 같은 토글 브로드캐스트를 건다.
+     * 그리드 바깥(머리·진행 막대·`+N개` 줄)은 칸이 없으므로 뒤의 카드가 받아 앱을 연다.
+     */
+    private fun bindStatsHits(
+        context: Context,
+        views: RemoteViews,
+        appWidgetId: Int,
+        box: WidgetBox,
+        hit: StatsHitLayout,
+    ) {
+        if (hit.ids.isEmpty()) return
+        val columns = max(1, hit.columns)
+        val widthPx = box.widthPx
+        val heightPx = box.heightPx
+        views.setViewPadding(
+            R.id.rw_stats_grid,
+            (hit.left * widthPx).roundToInt().coerceIn(0, widthPx),
+            (hit.top * heightPx).roundToInt().coerceIn(0, heightPx),
+            ((1f - hit.right) * widthPx).roundToInt().coerceIn(0, widthPx),
+            ((1f - hit.bottom) * heightPx).roundToInt().coerceIn(0, heightPx),
+        )
+        val dateKey = WidgetDates.todayKey()
+        val rows = (hit.ids.size + columns - 1) / columns
+        for (rowIndex in 0 until rows) {
+            val row = RemoteViews(context.packageName, R.layout.routine_widget_stats_row)
+            for (column in 0 until columns) {
+                val index = rowIndex * columns + column
+                if (index < hit.ids.size) {
+                    val cell = RemoteViews(context.packageName, R.layout.routine_widget_stats_cell)
+                    cell.setOnClickPendingIntent(
+                        R.id.rw_stats_cell,
+                        togglePendingIntent(context, appWidgetId, hit.ids[index], dateKey, "stats"),
+                    )
+                    row.addView(R.id.rw_stats_row, cell)
+                } else {
+                    // 마지막 줄의 빈 자리 — 클릭이 없어 뒤의 카드(앱 열기)가 받는다
+                    row.addView(
+                        R.id.rw_stats_row,
+                        RemoteViews(context.packageName, R.layout.routine_widget_stats_blank),
+                    )
+                }
+            }
+            views.addView(R.id.rw_stats_grid, row)
+        }
     }
 
     /**
@@ -830,6 +922,8 @@ internal object WidgetRender {
         palette: WidgetPalette,
         lite: Boolean = false,
         dual: Boolean = false,
+        /** 루틴 칸이 그려진 자리를 알려 준다 (투명 탭 칸을 겹치기 위해) */
+        onLayout: ((StatsHitLayout) -> Unit)? = null,
     ): Bitmap {
         val maxDensity = if (lite) LITE_BITMAP_DENSITY else MAX_BITMAP_DENSITY
         val maxSide = if (lite) LITE_BITMAP_SIDE_PX else MAX_BITMAP_SIDE_PX
@@ -991,6 +1085,23 @@ internal object WidgetRender {
             drawn = min(totalItems, capacity)
         }
         val hidden = max(0, totalItems - drawn)
+
+        if (drawn > 0 && onLayout != null) {
+            val ids = ArrayList<String>(drawn)
+            for (index in 0 until drawn) {
+                ids.add(items.optJSONObject(index)?.optString("id").orEmpty())
+            }
+            onLayout(
+                StatsHitLayout(
+                    ids = ids,
+                    columns = if (columns >= 2) columns else 1,
+                    left = left / w,
+                    top = cursorY / h,
+                    right = (left + innerWidth) / w,
+                    bottom = bottom / h,
+                ),
+            )
+        }
 
         if (drawn > 0) {
             drawStatsItems(
@@ -1408,11 +1519,18 @@ internal object WidgetRender {
         val radius = dot * 0.35f
         var x = right - (dot * count + gap * (count - 1))
         val half = dot / 2f
+        val restDays = item.optJSONArray("restDays")
         for (index in 0 until count) {
             val rect = RectF(x, centerY - half, x + dot, centerY + half)
             if (days.optBoolean(index, false)) {
                 fill.color = color
                 canvas.drawRoundRect(rect, radius, radius, fill)
+            } else if (WidgetDates.containsWeekday(restDays, (index + 1) % 7)) {
+                // 쉬는 날(안 함)은 테두리 없는 옅은 칸 (월=0 … 일=6 → 일=0 … 토=6)
+                fill.color = palette.track
+                fill.alpha = RESTING_ALPHA
+                canvas.drawRoundRect(rect, radius, radius, fill)
+                fill.alpha = 255
             } else {
                 canvas.drawRoundRect(rect, radius, radius, ring)
             }
@@ -1490,6 +1608,15 @@ internal object WidgetRender {
         // 오늘 칸 테두리는 그 루틴의 포인트 색
         ring.color = color
 
+        // 쉬는 요일: 1일의 요일을 한 번만 구하고 나머지는 날짜로 이어 센다
+        val restDays = item.optJSONArray("restDays")
+        val firstWeekday = if (restDays != null && restDays.length() > 0) {
+            WidgetDates.sundayWeekday(days[0].optString("dateKey"))
+        } else {
+            null
+        }
+        val firstDay = days[0].optInt("day", 1)
+
         for (index in days.indices) {
             val day = days[index]
             val x = startX + (index % columns) * (cell + gap)
@@ -1497,9 +1624,11 @@ internal object WidgetRender {
             val rect = RectF(x, y, x + cell, y + cell)
             val done = day.optBoolean("done", false)
             val isFuture = day.optBoolean("isFuture", false)
+            val resting = firstWeekday != null &&
+                WidgetDates.containsWeekday(restDays, (firstWeekday + day.optInt("day", 1) - firstDay + 70) % 7)
 
             paint.color = if (done) color else palette.track
-            paint.alpha = if (!done && isFuture) 115 else 255
+            paint.alpha = if (!done && (isFuture || resting)) 115 else 255
             canvas.drawRoundRect(rect, radius, radius, paint)
             paint.alpha = 255
 
@@ -1538,6 +1667,9 @@ internal object WidgetRender {
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.style = Paint.Style.FILL
+        val restDays = item.optJSONArray("restDays")
+        // 행 = 월~일 → 쉬는 요일 값(일=0 … 토=6)
+        val restRow = BooleanArray(7) { WidgetDates.containsWeekday(restDays, (it + 1) % 7) }
 
         for (weekIndex in 0 until count) {
             val week = weeks.optJSONObject(weekIndex) ?: continue
@@ -1550,7 +1682,7 @@ internal object WidgetRender {
                 val isFuture = day.optBoolean("isFuture", false)
                 val y = startY + dayIndex * (cell + gap)
                 paint.color = if (done) color else palette.track
-                paint.alpha = if (!done && isFuture) 102 else 255
+                paint.alpha = if (!done && (isFuture || restRow[dayIndex])) 102 else 255
                 canvas.drawRoundRect(
                     RectF(x, y, x + cell, y + cell),
                     radius,
@@ -1873,19 +2005,21 @@ internal object WidgetRender {
         appWidgetId: Int,
         routineId: String,
         dateKey: String,
+        /** 어느 위젯의 칸인지 — `today` / `stats` (같은 루틴이라도 다른 PendingIntent 가 되게) */
+        source: String = "today",
     ): PendingIntent {
         val intent = Intent(context, TodayWidgetProvider::class.java).apply {
             action = TodayWidgetProvider.ACTION_TOGGLE
-            // 루틴마다 다른 PendingIntent 가 되도록 data 를 붙인다.
+            // 위젯·루틴마다 다른 PendingIntent 가 되도록 data 를 붙인다 (data 가 다르면 서로 덮어쓰지 않는다).
             data = Uri.parse(
-                "dailyroutine://widget/today/$appWidgetId/${Uri.encode(routineId)}/$dateKey",
+                "dailyroutine://widget/$source/$appWidgetId/${Uri.encode(routineId)}/$dateKey",
             )
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             putExtra(TodayWidgetProvider.EXTRA_ROUTINE_ID, routineId)
         }
         return PendingIntent.getBroadcast(
             context,
-            appWidgetId * 197 + routineId.hashCode(),
+            (if (source == "stats") 0x5000_0000 else 0) xor (appWidgetId * 197 + routineId.hashCode()),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

@@ -264,13 +264,33 @@ async function drainImpl(): Promise<WidgetToggle[]> {
     const toggles: WidgetToggle[] = [];
     for (const name of names) {
       const path = `${folder}${name}`;
-      const raw = await FileSystem.readAsStringAsync(path);
-      toggles.push(...parseToggles(raw));
-      await FileSystem.deleteAsync(path, { idempotent: true });
+      // 파일 하나를 못 읽어도 이미 읽은 다른 파일의 체크는 버리지 않는다 (그 파일은 이미 지웠다)
+      try {
+        const raw = await FileSystem.readAsStringAsync(path);
+        await FileSystem.deleteAsync(path, { idempotent: true });
+        toggles.push(...parseToggles(raw));
+      } catch (error) {
+        console.warn('[widget] 위젯 체크 파일 하나를 읽지 못해 다음에 다시 봅니다.', error);
+      }
     }
-    return toggles;
+    return toggles.filter(firstTime);
   } catch (error) {
     console.warn('[widget] 위젯 체크를 읽지 못했습니다.', error);
     return [];
   }
+}
+
+/**
+ * 이번 실행에서 이미 합친 체크 — 파일 지우기가 실패해 같은 파일을 다음 drain 에서 다시 읽어도
+ * 목표 횟수 루틴(+1)이 두 번 오르지 않게 한다. 위젯은 체크마다 누른 시각(ms)을 남기므로
+ * (루틴 · 날짜 · 완료 · 시각)이 같으면 같은 체크다.
+ */
+const seenToggles = new Set<string>();
+
+function firstTime(toggle: WidgetToggle): boolean {
+  const key = `${toggle.routineId}|${toggle.dateKey}|${toggle.done ? 1 : 0}|${toggle.at}`;
+  if (seenToggles.has(key)) return false;
+  if (seenToggles.size > 500) seenToggles.clear();
+  seenToggles.add(key);
+  return true;
 }

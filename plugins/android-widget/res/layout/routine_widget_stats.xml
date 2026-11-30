@@ -36,4 +36,13 @@
         android:text="@string/routine_widget_loading"
         android:textColor="#7A756C"
         android:textSize="11sp" />
+
+    <!-- 루틴 칸 탭 영역 — Bitmap 의 루틴 그리드와 같은 자리에 투명한 칸(줄 × 열)을 겹친다.
+         WidgetRender.bindStatsHits 가 padding 으로 그리드 자리를 맞추고 칸마다 토글을 건다.
+         칸이 없는 곳(머리·빈 곳)은 뒤의 카드(rw_stats_root)가 받아 앱을 연다. -->
+    <LinearLayout
+        android:id="@+id/rw_stats_grid"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical" />
 </FrameLayout>

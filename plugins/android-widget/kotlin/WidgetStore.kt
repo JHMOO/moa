@@ -7,22 +7,26 @@ import org.json.JSONObject
 import java.io.File
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * 위젯이 읽고 쓰는 데이터 통로.
  *
  * 앱(React Native)은 `filesDir/widget/snapshot.json` 에 위젯 스냅샷 JSON(v3)을 그대로 써 둔다.
  * 위젯은 그 파일을 읽어 화면을 그리고, 탭으로 바뀐 체크는
- *   1) SharedPreferences 의 overlay (위젯 화면에 즉시 반영)
+ *   1) snapshot.json 자체를 고쳐 쓴다 — 오늘 목록·달성률(주·월·연)·하루 목표 횟수를 함께 고쳐
+ *      **두 위젯 모두** 앱을 열지 않아도 바로 바뀐다 (iOS MoaStore.toggle 과 같은 규칙)
  *   2) `filesDir/widget/pending.json` (앱이 다음 실행 때 읽어 실제 기록에 합침)
- * 두 곳에 남긴다. 앱은 pending.json 을 읽은 뒤 지우고, 새 스냅샷을 쓰면서 overlay 는
- * `generatedAt` 이 달라지는 순간 자동으로 무시된다.
+ * 두 곳에 남긴다. 앱은 pending.json 을 가져가 합친 뒤 새 스냅샷으로 덮어쓴다.
  */
 internal object WidgetStore {
 
     private const val PREFS_NAME = "routine_widget_prefs"
     private const val KEY_OVERLAY = "overlay"
     private const val KEY_CACHE = "snapshot_cache"
+    /** 스냅샷 안에 위젯에서 바꾼 루틴 id 를 적어 두는 키 (앱이 새 스냅샷을 쓰면 사라진다) */
+    private const val KEY_TOGGLED = "widgetToggled"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -78,71 +82,266 @@ internal object WidgetStore {
         return null
     }
 
-    /** 위젯에서 누른 체크 상태 (없으면 null → 스냅샷 값 사용) */
-    fun overlayDone(
-        context: Context,
-        generation: Long,
-        dateKey: String,
+    /** 예전 버전이 쓰던 탭 overlay 를 지운다 (이제는 스냅샷을 직접 고친다) */
+    private fun clearLegacyOverlay(context: Context) {
+        val prefs = prefs(context)
+        if (prefs.contains(KEY_OVERLAY)) prefs.edit().remove(KEY_OVERLAY).apply()
+    }
+
+    /** 고친 스냅샷을 파일과 캐시에 함께 쓴다 */
+    private fun writeSnapshot(context: Context, root: JSONObject) {
+        val text = root.toString()
+        writeAtomically(snapshotFile(context), text)
+        prefs(context).edit().putString(KEY_CACHE, text).apply()
+    }
+
+    /** 위젯에서 바꾼 루틴인지 — '완료 숨기기'에서도 방금 누른 항목은 체크된 채로 남긴다 */
+    fun isWidgetToggled(snapshot: JSONObject?, routineId: String): Boolean =
+        snapshot?.optJSONObject(KEY_TOGGLED)?.has(routineId) == true
+
+    /**
+     * 위젯에서 항목을 눌렀을 때 (오늘 위젯·달성률 위젯 공통).
+     * 지금 상태를 뒤집어 스냅샷(오늘 목록·달성률·횟수)을 바로 고치고, 앱에 넘길 기록을 한 건 남긴다.
+     *
+     * 하루 목표 횟수 루틴은 누를 때마다 +1 — 달성 여부가 바뀔 때만 체크 표시를 바꾼다.
+     * (`atMost` 는 0회부터 달성, 목표를 넘기는 순간 해제). 앱도 같은 기록을 +1 로 합친다.
+     */
+    fun toggle(context: Context, routineId: String) {
+        clearLegacyOverlay(context)
+        val dateKey = WidgetDates.todayKey()
+        val weekday = WidgetDates.weekdayIndex()
+        val weekStart = WidgetDates.weekStartKey()
+
+        val root = readSnapshot(context)
+        if (root == null) {
+            // 스냅샷이 없으면 그릴 것도 없다 — 앱이 합칠 기록만 남긴다.
+            appendPending(context, routineId, dateKey, true)
+            return
+        }
+        val staleDay = root.optString("todayKey") != dateKey
+        val staleWeek = root.optString("weekStart") != weekStart
+
+        // 하루 목표 횟수 루틴
+        var forced: Boolean? = null
+        val counted = root.optJSONObject("counted")?.optJSONObject(routineId)
+        if (counted != null) {
+            val target = max(1, counted.optInt("target", 1))
+            val atMost = counted.optString("mode") == "atMost"
+            val before = if (counted.optString("day") == dateKey) counted.optInt("today", 0) else 0
+            val after = min(99, before + 1)
+            counted.put("today", after)
+            counted.put("day", dateKey)
+            val wasDone = if (atMost) before <= target else before >= target
+            val nowDone = if (atMost) after <= target else after >= target
+            if (wasDone == nowDone) {
+                // 횟수만 올랐고 체크 표시는 그대로
+                writeSnapshot(context, root)
+                appendPending(context, routineId, dateKey, nowDone)
+                return
+            }
+            forced = nowDone
+        }
+
+        val today = root.optJSONObject("today")
+        if (staleDay) root.remove(KEY_TOGGLED)
+        if (today != null) normalizeToday(today, staleDay, staleWeek)
+
+        val inToday = findItem(today, routineId)?.optBoolean("isCompletedToday", false)
+        val current = inToday
+            ?: currentDoneInStats(root, routineId, dateKey, weekday, staleDay, staleWeek)
+            ?: false
+        val next = forced ?: !current
+
+        if (next != current) {
+            if (today != null && inToday != null) {
+                patchToday(today, routineId, weekday, next)
+                today.put("completedToday", max(0, today.optInt("completedToday", 0) + if (next) 1 else -1))
+            }
+            root.optJSONObject("stats")?.let {
+                patchStats(it, routineId, dateKey, weekday, next, staleWeek)
+            }
+            root.optJSONObject("periods")?.let { periods ->
+                val keys = periods.keys()
+                while (keys.hasNext()) {
+                    periods.optJSONObject(keys.next())?.let {
+                        patchStats(it, routineId, dateKey, weekday, next, staleWeek)
+                    }
+                }
+            }
+            val toggled = root.optJSONObject(KEY_TOGGLED) ?: JSONObject()
+            toggled.put(routineId, true)
+            root.put(KEY_TOGGLED, toggled)
+        }
+
+        root.put("todayKey", dateKey)
+        root.put("weekStart", weekStart)
+        writeSnapshot(context, root)
+        appendPending(context, routineId, dateKey, next)
+    }
+
+    /** 자정·새 주가 지난 스냅샷이면 오늘 체크·이번 주 기록을 비운다 */
+    private fun normalizeToday(today: JSONObject, staleDay: Boolean, staleWeek: Boolean) {
+        if (!staleDay && !staleWeek) return
+        if (staleDay) today.put("completedToday", 0)
+        forEachList(today) { item ->
+            if (staleDay) item.put("isCompletedToday", false)
+            if (staleWeek) {
+                item.put("completedDays", JSONArray(List(7) { false }))
+                item.put("completedCount", 0)
+                item.put("isGoalReached", false)
+            }
+        }
+    }
+
+    /** 오늘 목록(items·allItems)의 그 루틴 체크와 이번 주 칸을 고친다 */
+    private fun patchToday(today: JSONObject, routineId: String, weekday: Int, done: Boolean) {
+        forEachList(today) { item ->
+            if (item.optString("id") != routineId) return@forEachList
+            item.put("isCompletedToday", done)
+            // 쉬는 날 흐림은 '안 한 경우'에만 — 했으면 흐리지 않는다
+            if (item.has("isRestToday")) item.put("isRestToday", false)
+            val days = item.optJSONArray("completedDays") ?: JSONArray(List(7) { false })
+            if (weekday < days.length() && days.optBoolean(weekday, false) != done) {
+                days.put(weekday, done)
+                val count = max(0, item.optInt("completedCount", 0) + if (done) 1 else -1)
+                item.put("completedCount", count)
+                item.put("isGoalReached", count >= item.optInt("weeklyGoal", 7))
+            }
+            item.put("completedDays", days)
+        }
+    }
+
+    /** 달성률 데이터에서 이 루틴의 오늘 완료 여부 (오늘 목록에 없는 루틴을 달성률 위젯에서 누른 경우) */
+    private fun currentDoneInStats(
+        root: JSONObject,
         routineId: String,
+        dateKey: String,
+        weekday: Int,
+        staleDay: Boolean,
+        staleWeek: Boolean,
     ): Boolean? {
-        val overlay = readOverlay(context)
-        val key = overlayKey(generation, dateKey, routineId)
-        if (!overlay.has(key)) return null
-        return overlay.optBoolean(key, false)
-    }
-
-    private fun overlayKey(generation: Long, dateKey: String, routineId: String): String =
-        "$generation|$dateKey|$routineId"
-
-    private fun readOverlay(context: Context): JSONObject {
-        val raw = prefs(context).getString(KEY_OVERLAY, null) ?: return JSONObject()
-        return try {
-            JSONObject(raw)
-        } catch (error: Exception) {
-            JSONObject()
+        val sources = mutableListOf<JSONObject>()
+        root.optJSONObject("stats")?.let { sources.add(it) }
+        root.optJSONObject("periods")?.let { periods ->
+            val keys = periods.keys()
+            while (keys.hasNext()) periods.optJSONObject(keys.next())?.let { sources.add(it) }
         }
-    }
-
-    private fun setOverlay(
-        context: Context,
-        generation: Long,
-        dateKey: String,
-        routineId: String,
-        done: Boolean,
-    ) {
-        val overlay = readOverlay(context)
-        val prefix = "$generation|"
-        val stale = mutableListOf<String>()
-        val keys = overlay.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            if (!key.startsWith(prefix)) stale.add(key)
+        for (stats in sources) {
+            val item = findItem(stats, routineId) ?: continue
+            item.optJSONArray("monthCells")?.let { cells ->
+                for (index in 0 until cells.length()) {
+                    val cell = cells.optJSONObject(index) ?: continue
+                    if (cell.optString("dateKey") == dateKey) return cell.optBoolean("done", false)
+                }
+            }
+            item.optJSONArray("yearWeeks")?.let { weeks ->
+                for (w in 0 until weeks.length()) {
+                    val days = weeks.optJSONObject(w)?.optJSONArray("days") ?: continue
+                    for (d in 0 until days.length()) {
+                        val day = days.optJSONObject(d) ?: continue
+                        if (day.optString("dateKey") == dateKey) return day.optBoolean("done", false)
+                    }
+                }
+            }
+            item.optJSONArray("completedDays")?.let { days ->
+                if (staleDay || staleWeek) return false
+                if (weekday < days.length()) return days.optBoolean(weekday, false)
+            }
         }
-        for (key in stale) overlay.remove(key)
-        overlay.put(overlayKey(generation, dateKey, routineId), done)
-        prefs(context).edit().putString(KEY_OVERLAY, overlay.toString()).apply()
+        return null
     }
 
     /**
-     * 위젯에서 항목을 눌렀을 때. 지금 상태를 뒤집고, 앱에 넘길 기록을 남긴다.
+     * 달성률(주·월·연)의 오늘 칸 하나를 바로 고친다. 앱을 열면 앱이 다시 계산해 덮어쓴다.
+     * 월간·연간은 쉬는 날에 한 경우만 분모에 들어가므로(앱 getPeriodStat) 오늘이 그 루틴의 쉬는 날이면
+     * 분모도 함께 하나 늘리거나 줄인다.
      */
-    fun toggle(context: Context, routineId: String) {
-        val snapshot = readSnapshot(context)
-        val generation = snapshot?.optLong("generatedAt", 0L) ?: 0L
-        val dateKey = WidgetDates.todayKey()
-        val isToday = snapshot != null && snapshot.optString("todayKey") == dateKey
+    private fun patchStats(
+        stats: JSONObject,
+        routineId: String,
+        dateKey: String,
+        weekday: Int,
+        done: Boolean,
+        staleWeek: Boolean,
+    ) {
+        val period = stats.optString("period", "week")
+        // 지난주 스냅샷의 주간 기록은 손대지 않는다 (앱이 열리면 새 주로 다시 만든다)
+        if (period == "week" && staleWeek) return
+        var delta = 0
+        var denominatorDelta = 0
+        var counted = false
+        val step = if (done) 1 else -1
 
-        val fromSnapshot = if (isToday) {
-            findItem(snapshot?.optJSONObject("today"), routineId)
-                ?.optBoolean("isCompletedToday", false) ?: false
-        } else {
-            false
+        forEachList(stats) { item ->
+            if (item.optString("id") != routineId) return@forEachList
+            var flipped = false
+            when (period) {
+                "week" -> {
+                    val days = item.optJSONArray("completedDays") ?: JSONArray(List(7) { false })
+                    if (weekday < days.length() && days.optBoolean(weekday, false) != done) {
+                        days.put(weekday, done)
+                        flipped = true
+                    }
+                    item.put("completedDays", days)
+                }
+                "month" -> item.optJSONArray("monthCells")?.let { cells ->
+                    for (index in 0 until cells.length()) {
+                        val cell = cells.optJSONObject(index) ?: continue
+                        if (cell.optString("dateKey") != dateKey) continue
+                        if (cell.optBoolean("done", false) != done) {
+                            cell.put("done", done)
+                            flipped = true
+                        }
+                    }
+                }
+                else -> item.optJSONArray("yearWeeks")?.let { weeks ->
+                    for (w in 0 until weeks.length()) {
+                        val days = weeks.optJSONObject(w)?.optJSONArray("days") ?: continue
+                        for (d in 0 until days.length()) {
+                            val day = days.optJSONObject(d) ?: continue
+                            if (day.optString("dateKey") != dateKey) continue
+                            if (day.optBoolean("done", false) != done) {
+                                day.put("done", done)
+                                flipped = true
+                            }
+                        }
+                    }
+                }
+            }
+            if (!flipped) return@forEachList
+            val restCounts = period != "week" &&
+                WidgetDates.isRest(item.optJSONArray("restDays"), dateKey)
+            val count = max(0, item.optInt("count", 0) + step)
+            val denominator = max(0, item.optInt("denominator", 0) + if (restCounts) step else 0)
+            item.put("count", count)
+            item.put("denominator", denominator)
+            item.put("ratio", if (denominator > 0) min(1.0, count.toDouble() / denominator) else 0.0)
+            item.put("isGoalReached", denominator > 0 && count >= denominator)
+            // items 와 allItems 에 같은 루틴이 두 번 있으므로 합계는 한 번만 고친다
+            if (!counted) {
+                delta = step
+                if (restCounts) denominatorDelta = step
+                counted = true
+            }
         }
-        val current = overlayDone(context, generation, dateKey, routineId) ?: fromSnapshot
-        val next = !current
 
-        setOverlay(context, generation, dateKey, routineId, next)
-        appendPending(context, routineId, dateKey, next)
+        if (delta != 0) {
+            val total = max(0, stats.optInt("completedTotal", 0) + delta)
+            val denominator = max(0, stats.optInt("denominatorTotal", 0) + denominatorDelta)
+            stats.put("completedTotal", total)
+            stats.put("denominatorTotal", denominator)
+            stats.put("ratio", if (denominator > 0) min(1.0, total.toDouble() / denominator) else 0.0)
+        }
+    }
+
+    /** payload 의 items·allItems 두 목록의 항목을 모두 돈다 */
+    private inline fun forEachList(payload: JSONObject, action: (JSONObject) -> Unit) {
+        for (name in arrayOf("items", "allItems")) {
+            val list = payload.optJSONArray(name) ?: continue
+            for (index in 0 until list.length()) {
+                list.optJSONObject(index)?.let(action)
+            }
+        }
     }
 
     private fun appendPending(
@@ -217,4 +416,30 @@ internal object WidgetDates {
 
     /** 오늘이 주 안에서 몇 번째인지 (월=0 … 일=6) */
     fun weekdayIndex(): Int = (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) + 5) % 7
+
+    /** `YYYY-MM-DD` 의 요일 (0=일 ~ 6=토, 앱의 restDays 와 같은 값). 못 읽으면 null */
+    fun sundayWeekday(key: String): Int? {
+        val parts = key.split("-").mapNotNull { it.toIntOrNull() }
+        if (parts.size != 3) return null
+        val calendar = Calendar.getInstance()
+        calendar.clear()
+        calendar.set(parts[0], parts[1] - 1, parts[2])
+        return calendar.get(Calendar.DAY_OF_WEEK) - 1
+    }
+
+    /** 쉬는 요일 목록(0=일 ~ 6=토)에 이 요일이 들어 있는지 */
+    fun containsWeekday(restDays: JSONArray?, weekday: Int): Boolean {
+        if (restDays == null) return false
+        for (index in 0 until restDays.length()) {
+            if (restDays.optInt(index, -1) == weekday) return true
+        }
+        return false
+    }
+
+    /** 그날이 쉬는 날인지 */
+    fun isRest(restDays: JSONArray?, key: String): Boolean {
+        if (restDays == null || restDays.length() == 0) return false
+        val weekday = sundayWeekday(key) ?: return false
+        return containsWeekday(restDays, weekday)
+    }
 }

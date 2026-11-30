@@ -9,9 +9,9 @@ import android.os.Bundle
 /**
  * ① 오늘 루틴 체크 위젯.
  *
- * 위젯의 루틴을 누르면 이 리시버가 브로드캐스트를 받아
- * SharedPreferences(overlay)에 바뀐 체크를 남기고, 앱에 넘길 기록(pending.json)도 함께 남긴 뒤
- * 화면을 즉시 다시 그린다. 앱을 열면 pending.json 을 읽어 실제 기록에 합친다.
+ * 위젯의 루틴을 누르면(달성률 위젯의 루틴 칸도 같은 브로드캐스트) 이 리시버가 받아
+ * 스냅샷(snapshot.json)의 오늘 체크·달성률·횟수를 바로 고치고, 앱에 넘길 기록(pending.json)도
+ * 함께 남긴 뒤 **두 위젯을 모두** 즉시 다시 그린다. 앱을 열면 pending.json 을 읽어 실제 기록에 합친다.
  */
 class TodayWidgetProvider : AppWidgetProvider() {
 

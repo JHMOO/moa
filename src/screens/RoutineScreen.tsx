@@ -139,20 +139,17 @@ export function RoutineScreen({
   }, [routines, dateKey]);
 
   /** 그날 남긴 수치·메모를 이름 아래 한 줄로 */
-  const failedOf = (routine: Routine): boolean =>
-    isTargetFailed(
-      routine,
-      counts?.[completionKey(dateKey, routine.id)] ?? 0,
-      dateKey,
-      todayDateKey,
-    );
+  // 날짜를 받는 이유: 양옆 미리보기 화면도 가운데와 똑같은 글씨(연속 기록·횟수)를 그려야
+  // 넘긴 뒤 글씨가 "새로 나타나는" 일이 없다.
+  const failedOf = (routine: Routine, day: string = dateKey): boolean =>
+    isTargetFailed(routine, counts?.[completionKey(day, routine.id)] ?? 0, day, todayDateKey);
 
-  const restOf = (routine: Routine): boolean =>
-    isRestDay(routine, dateKey) && !isCompleted(completions, dateKey, routine.id);
+  const restOf = (routine: Routine, day: string = dateKey): boolean =>
+    isRestDay(routine, day) && !isCompleted(completions, day, routine.id);
 
-  const subtitleOf = (routine: Routine): string | null => {
-    const key = completionKey(dateKey, routine.id);
-    if (restOf(routine) && !counts?.[key]) return '쉬는 날';
+  const subtitleOf = (routine: Routine, day: string = dateKey): string | null => {
+    const key = completionKey(day, routine.id);
+    if (restOf(routine, day) && !counts?.[key]) return '쉬는 날';
     const entry = entries[key];
     const parts: string[] = [];
     const counted = countLabel(routine, counts?.[key] ?? 0);
@@ -331,8 +328,37 @@ export function RoutineScreen({
     [date, isToday],
   );
 
+  /** 미리보기 날짜별 연속 기록 — 보고 있는 날짜는 위에서 계산한 것을 그대로 쓴다 */
+  const streaksFor = (previewKey: string): Map<string, string | null> => {
+    if (previewKey === dateKey) return streaks;
+    const day = fromDateKey(previewKey);
+    const map = new Map<string, string | null>();
+    for (const routine of routines) {
+      map.set(routine.id, formatStreak(getRoutineStreak(routine, completions, day)));
+    }
+    return map;
+  };
+  const prevStreaks = useMemo(
+    () => streaksFor(prevDateKey),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [routines, completions, prevDateKey],
+  );
+  const nextStreaks = useMemo(
+    () => (nextDateKey ? streaksFor(nextDateKey) : streaks),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [routines, completions, nextDateKey, streaks],
+  );
+
   /** 양옆에 미리 그려 두는 이전·다음 날짜 화면 (터치는 받지 않는다) */
   const renderPreview = (previewKey: string) => {
+    const previewStreaks =
+      previewKey === dateKey
+        ? streaks
+        : previewKey === prevDateKey
+          ? prevStreaks
+          : previewKey === nextDateKey
+            ? nextStreaks
+            : streaksFor(previewKey);
     return (
       <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
         <View style={[styles.content, { marginTop: -previewOffset }]}>
@@ -342,15 +368,15 @@ export function RoutineScreen({
                 <RoutineCard
                   key={`${previewKey}:${routine.id}`}
                   routine={routine}
-                  resting={
-                    isRestDay(routine, previewKey) &&
-                    !isCompleted(completions, previewKey, routine.id)
-                  }
+                  resting={restOf(routine, previewKey)}
                   completed={isCompleted(completions, previewKey, routine.id)}
                   color={routinePointColor(routine)}
                   width={cardWidth}
                   onToggle={noop}
                   onEdit={noop}
+                  subtitle={subtitleOf(routine, previewKey)}
+                  failed={failedOf(routine, previewKey)}
+                  streak={previewStreaks.get(routine.id)}
                 />
               ))}
             </View>
@@ -360,15 +386,15 @@ export function RoutineScreen({
                 <RoutineRow
                   key={`${previewKey}:${routine.id}`}
                   routine={routine}
-                  resting={
-                    isRestDay(routine, previewKey) &&
-                    !isCompleted(completions, previewKey, routine.id)
-                  }
+                  resting={restOf(routine, previewKey)}
                   completed={isCompleted(completions, previewKey, routine.id)}
                   color={routinePointColor(routine)}
                   isFirst={index === 0}
                   onToggle={noop}
                   onEdit={noop}
+                  subtitle={subtitleOf(routine, previewKey)}
+                  failed={failedOf(routine, previewKey)}
+                  streak={previewStreaks.get(routine.id)}
                 />
               ))}
             </View>

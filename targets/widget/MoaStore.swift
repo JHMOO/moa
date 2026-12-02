@@ -5,6 +5,9 @@ import WidgetKit
 
 struct MoaSnapshot: Decodable {
   let todayKey: String
+  /// 달성률(stats·periods)이 계산된 날. 자정 뒤 위젯에서 체크하면 todayKey 만 오늘로 바뀌므로 따로 둔다.
+  /// 앱이 새로 쓴 스냅샷에는 없다 (= todayKey).
+  let statsDayKey: String?
   let weekStart: String?
   let themeMode: String?
   let theme: String?
@@ -102,17 +105,32 @@ extension MoaSnapshot {
   func statsForDisplay(at date: Date, period: String? = nil) -> MoaStats {
     let stats = period.flatMap { periods?[$0] } ?? self.stats
     let nowKey = MoaDate.key(for: date)
-    if todayKey == nowKey { return stats }
+    let baseKey = statsDayKey ?? todayKey
+    if baseKey == nowKey { return stats }
     let stale: Bool
     switch stats.period {
-    case "week": stale = (weekStart ?? "") != MoaDate.weekStartKey(date)
-    case "month": stale = todayKey.prefix(7) != nowKey.prefix(7)
-    default: stale = todayKey.prefix(4) != nowKey.prefix(4)
+    case "week": stale = MoaDate.weekStartKey(MoaDate.date(fromKey: baseKey) ?? date) != MoaDate.weekStartKey(date)
+    case "month": stale = baseKey.prefix(7) != nowKey.prefix(7)
+    default: stale = baseKey.prefix(4) != nowKey.prefix(4)
     }
+    // 스냅샷 다음 날부터 오늘까지 새로 지나간 날 (같은 기간 안에서만 쓴다)
+    let passedKeys: [String] = {
+      guard !stale, stats.period != "week", baseKey < nowKey else { return [] }
+      var keys: [String] = []
+      var cursor = MoaDate.date(fromKey: baseKey) ?? date
+      for _ in 0..<366 {
+        guard let next = MoaDate.calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
+        let key = MoaDate.key(for: next)
+        if key > nowKey { break }
+        keys.append(key)
+        cursor = next
+      }
+      return keys
+    }()
+    let today = MoaDate.calendar.component(.day, from: date)
     let newMonthCells: [MoaMonthCell?]? = {
       guard stale, stats.period == "month",
             let range = MoaDate.calendar.range(of: .day, in: .month, for: date) else { return nil }
-      let today = MoaDate.calendar.component(.day, from: date)
       let prefix = String(nowKey.prefix(8))
       return range.map { d in
         MoaMonthCell(dateKey: prefix + String(format: "%02d", d), day: d, done: false,
@@ -122,41 +140,71 @@ extension MoaSnapshot {
 
     func fix(_ item: MoaStatsItem) -> MoaStatsItem {
       if stale {
+        // 새 달·새 해: 지나간 날(오늘 포함) 중 쉬는 날이 아닌 날이 분모
+        var denominator = item.denominator
+        if stats.period == "month" {
+          let prefix = String(nowKey.prefix(8))
+          denominator = (1...max(1, today)).filter {
+            !MoaDate.isRest(item.restDays, key: prefix + String(format: "%02d", $0))
+          }.count
+        } else if stats.period == "year" {
+          denominator = 0
+        }
         return MoaStatsItem(
           id: item.id, title: item.title, emoji: item.emoji, color: item.color,
-          count: 0, denominator: item.denominator, ratio: 0, isGoalReached: false,
+          count: 0, denominator: denominator, ratio: 0, isGoalReached: false,
           completedDays: item.completedDays.map { $0.map { _ in false } },
           monthCells: item.monthCells == nil ? nil : newMonthCells,
           yearWeeks: nil,
           restDays: item.restDays
         )
       }
+      var doneKeys = Set<String>()
       let cells = item.monthCells?.map { cell -> MoaMonthCell? in
         guard let cell, let key = cell.dateKey else { return cell }
+        if cell.done { doneKeys.insert(key) }
         return MoaMonthCell(dateKey: key, day: cell.day, done: cell.done, isToday: key == nowKey, isFuture: key > nowKey)
       }
       let weeks = item.yearWeeks?.map { week in
         MoaYearWeek(days: week.days.map { day in
           guard let key = day.dateKey else { return day }
+          if day.done { doneKeys.insert(key) }
           return MoaYearDay(dateKey: key, inYear: day.inYear, done: day.done, isToday: key == nowKey, isFuture: key > nowKey)
         })
       }
+      // 앱처럼 지나간 날만큼 분모를 늘린다 (안 한 쉬는 날은 빼고)
+      let added = passedKeys.filter { doneKeys.contains($0) || !MoaDate.isRest(item.restDays, key: $0) }.count
+      let denominator = item.denominator + added
       return MoaStatsItem(
         id: item.id, title: item.title, emoji: item.emoji, color: item.color,
-        count: item.count, denominator: item.denominator, ratio: item.ratio, isGoalReached: item.isGoalReached,
+        count: item.count, denominator: denominator,
+        ratio: denominator > 0 ? min(1, Double(item.count) / Double(denominator)) : 0,
+        isGoalReached: denominator > 0 && item.count >= denominator,
         completedDays: item.completedDays, monthCells: cells, yearWeeks: weeks,
         restDays: item.restDays
       )
     }
 
+    let items = stats.items.map(fix)
+    let allItems = stats.allItems?.map(fix)
+    let source = allItems ?? items
+    let completedTotal = stale ? 0 : (stats.completedTotal ?? source.reduce(0) { $0 + $1.count })
+    // 분모 합: 원래 합에 이번에 늘어난 만큼 더한다 (목록에 안 실린 루틴은 앱을 열 때 맞춰진다)
+    let oldList = stats.allItems ?? stats.items
+    let grown = zip(source, oldList).reduce(0) { $0 + ($1.0.denominator - $1.1.denominator) }
+    let denominatorTotal = stale
+      ? source.reduce(0) { $0 + $1.denominator }
+      : (stats.denominatorTotal ?? 0) + grown
+    let ratio = denominatorTotal > 0 ? min(1, Double(completedTotal) / Double(denominatorTotal)) : 0
+
     return MoaStats(
       title: stats.title, period: stats.period, rangeLabel: stale ? nil : stats.rangeLabel, unit: stats.unit,
-      ratio: stale ? 0 : stats.ratio,
-      completedTotal: stale ? 0 : stats.completedTotal,
-      denominatorTotal: stats.denominatorTotal,
+      ratio: stats.period == "week" && !stale ? stats.ratio : ratio,
+      completedTotal: completedTotal,
+      denominatorTotal: stats.period == "week" ? stats.denominatorTotal : Optional(denominatorTotal),
       hiddenCount: stats.hiddenCount,
-      items: stats.items.map(fix),
-      allItems: stats.allItems?.map(fix)
+      items: items,
+      allItems: allItems
     )
   }
 }
@@ -199,6 +247,12 @@ enum MoaDate {
   static func isRest(_ restDays: [Int]?, key: String) -> Bool {
     guard let restDays, !restDays.isEmpty, let weekday = sundayWeekday(ofKey: key) else { return false }
     return restDays.contains(weekday)
+  }
+
+  static func date(fromKey key: String) -> Date? {
+    let parts = key.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
   }
 
   static func nextMidnight(after date: Date) -> Date {
@@ -283,6 +337,8 @@ enum MoaStore {
 
     var root = loadRaw() ?? [:]
     let staleDay = (root["todayKey"] as? String) != dateKey
+    // 달성률은 앱이 계산한 날을 기억해 둔다 — 위젯이 그 날부터 오늘까지 칸·분모를 다시 맞춘다
+    if root["statsDayKey"] == nil, let old = root["todayKey"] as? String { root["statsDayKey"] = old }
     let staleWeek = (root["weekStart"] as? String) != weekStart
     var newDone = true
     var changed = false

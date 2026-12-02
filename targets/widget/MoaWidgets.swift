@@ -337,6 +337,8 @@ struct TodayWidgetView: View {
             .padding(.horizontal, 2)
           Spacer(minLength: 0)
         } else {
+          // 앱의 위젯 미리보기처럼 목록을 위아래 가운데에 둔다 (위에 몰리고 아래가 비지 않게)
+          Spacer(minLength: 0)
           VStack(alignment: .leading, spacing: isGrid ? 3 : metrics.rowGap) {
             ForEach(Array(chunked(shown, isGrid ? 2 : 1).enumerated()), id: \.offset) { _, row in
               HStack(spacing: 8) {
@@ -518,6 +520,8 @@ struct StatsWidgetView: View {
                   Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                 }
               }
+              // 앱의 위젯 미리보기처럼 남는 높이를 줄 수로 나눠 위젯을 꽉 채운다 (줄이 늘수록 간격이 좁아진다)
+              .frame(maxHeight: .infinity, alignment: .top)
             }
           }
           .frame(maxHeight: .infinity, alignment: .top)

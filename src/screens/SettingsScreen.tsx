@@ -31,7 +31,7 @@ interface SettingsScreenProps {
 
 const APP_VERSION = appConfig.expo.version;
 /** 지금 설치된 빌드 표시 (점검용) */
-const BUILD_MARK = '[앱 w20]';
+const BUILD_MARK = '[앱 w21]';
 
 /** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
 function readWidgetDebug(): string {
@@ -369,16 +369,18 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 8,
-    paddingBottom: 22,
+    paddingBottom: 4,
   },
   title: {
     fontSize: 30,
     fontWeight: '800',
     letterSpacing: -1.1,
   },
+  // 항목마다 위아래로 넉넉히 띄운다 (사용자 요청)
   section: {
-    gap: 10,
-    paddingBottom: 18,
+    gap: 12,
+    paddingTop: 22,
+    paddingBottom: 24,
   },
   sectionLabel: {
     fontSize: 12.5,
@@ -421,7 +423,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    paddingVertical: 15,
+    paddingVertical: 22,
   },
   rowText: {
     flex: 1,

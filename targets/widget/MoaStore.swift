@@ -17,6 +17,23 @@ struct MoaSnapshot: Decodable {
   let stats: MoaStats
   /// iOS 전용: 주·월·연 세 기간을 모두 싣는다 — 달성률 위젯마다 기간을 따로 고를 수 있게.
   let periods: [String: MoaStats]?
+  /// 하루 목표 횟수가 있는 루틴 — `day` 날짜의 횟수가 `today`
+  let counted: [String: MoaCounted]?
+
+  /// '이하' 목표 루틴이 그날 달성인지 (0회도 달성). 다른 루틴은 nil.
+  /// 앱을 안 열고 날짜가 바뀌어도 위젯이 바로 채워 그리게 한다.
+  func atMostDone(_ id: String, on key: String) -> Bool? {
+    guard let info = counted?[id], info.mode == "atMost" else { return nil }
+    let count = info.day == key ? (info.today ?? 0) : 0
+    return count <= (info.target ?? 1)
+  }
+}
+
+struct MoaCounted: Decodable {
+  let target: Int?
+  let mode: String?
+  let day: String?
+  let today: Int?
 }
 
 struct MoaToday: Decodable {
@@ -114,8 +131,8 @@ extension MoaSnapshot {
     default: stale = baseKey.prefix(4) != nowKey.prefix(4)
     }
     // 스냅샷 다음 날부터 오늘까지 새로 지나간 날 (같은 기간 안에서만 쓴다)
-    let passedKeys: [String] = {
-      guard !stale, stats.period != "week", baseKey < nowKey else { return [] }
+    let newKeys: [String] = {
+      guard !stale, baseKey < nowKey else { return [] }
       var keys: [String] = []
       var cursor = MoaDate.date(fromKey: baseKey) ?? date
       for _ in 0..<366 {
@@ -127,6 +144,7 @@ extension MoaSnapshot {
       }
       return keys
     }()
+    let passedKeys = stats.period == "week" ? [] : newKeys
     let today = MoaDate.calendar.component(.day, from: date)
     let newMonthCells: [MoaMonthCell?]? = {
       guard stale, stats.period == "month",
@@ -150,37 +168,77 @@ extension MoaSnapshot {
         } else if stats.period == "year" {
           denominator = 0
         }
+        // '이하' 목표 루틴은 새 기간의 지나간 날(오늘 포함)이 모두 달성
+        var count = 0
+        var days = item.completedDays.map { $0.map { _ in false } }
+        var cells = item.monthCells == nil ? nil : newMonthCells
+        if stats.period != "year" {
+          let weekStart = MoaDate.date(fromKey: MoaDate.weekStartKey(date)) ?? date
+          let keys: [String] = stats.period == "month"
+            ? (1...max(1, today)).map { String(nowKey.prefix(8)) + String(format: "%02d", $0) }
+            : (0..<7).compactMap { MoaDate.calendar.date(byAdding: .day, value: $0, to: weekStart) }
+              .map { MoaDate.key(for: $0) }.filter { $0 <= nowKey }
+          for key in keys where atMostDone(item.id, on: key) == true {
+            count += 1
+            if let d = MoaDate.date(fromKey: key) {
+              let i = MoaDate.mondayIndex(d)
+              if var list = days, i < list.count { list[i] = true; days = list }
+            }
+            cells = cells?.map { cell -> MoaMonthCell? in
+              guard let cell, cell.dateKey == key else { return cell }
+              return MoaMonthCell(dateKey: key, day: cell.day, done: true, isToday: cell.isToday, isFuture: cell.isFuture)
+            }
+          }
+        }
+        let ratio = denominator > 0 ? min(1, Double(count) / Double(denominator)) : 0
         return MoaStatsItem(
           id: item.id, title: item.title, emoji: item.emoji, color: item.color,
-          count: 0, denominator: denominator, ratio: 0, isGoalReached: false,
-          completedDays: item.completedDays.map { $0.map { _ in false } },
-          monthCells: item.monthCells == nil ? nil : newMonthCells,
+          count: count, denominator: denominator, ratio: ratio, isGoalReached: denominator > 0 && count >= denominator,
+          completedDays: days,
+          monthCells: cells,
           yearWeeks: nil,
           restDays: item.restDays
         )
       }
+      // '이하' 목표 루틴: 스냅샷 뒤로 지나간 날(오늘 포함)은 횟수로 달성을 정한다
+      let filled = Set(newKeys.filter { atMostDone(item.id, on: $0) == true })
       var doneKeys = Set<String>()
+      var added = 0
       let cells = item.monthCells?.map { cell -> MoaMonthCell? in
         guard let cell, let key = cell.dateKey else { return cell }
-        if cell.done { doneKeys.insert(key) }
-        return MoaMonthCell(dateKey: key, day: cell.day, done: cell.done, isToday: key == nowKey, isFuture: key > nowKey)
+        let done = cell.done || filled.contains(key)
+        if done { doneKeys.insert(key) }
+        if done && !cell.done { added += 1 }
+        return MoaMonthCell(dateKey: key, day: cell.day, done: done, isToday: key == nowKey, isFuture: key > nowKey)
       }
       let weeks = item.yearWeeks?.map { week in
         MoaYearWeek(days: week.days.map { day in
           guard let key = day.dateKey else { return day }
-          if day.done { doneKeys.insert(key) }
-          return MoaYearDay(dateKey: key, inYear: day.inYear, done: day.done, isToday: key == nowKey, isFuture: key > nowKey)
+          let done = day.done || filled.contains(key)
+          if done { doneKeys.insert(key) }
+          if done && !day.done && item.monthCells == nil { added += 1 }
+          return MoaYearDay(dateKey: key, inYear: day.inYear, done: done, isToday: key == nowKey, isFuture: key > nowKey)
         })
       }
+      var days = item.completedDays
+      if stats.period == "week", var list = days {
+        for key in filled {
+          guard let d = MoaDate.date(fromKey: key) else { continue }
+          let i = MoaDate.mondayIndex(d)
+          if i < list.count, !list[i] { list[i] = true; added += 1 }
+        }
+        days = list
+      }
+      let count = item.count + added
       // 앱처럼 지나간 날만큼 분모를 늘린다 (안 한 쉬는 날은 빼고)
-      let added = passedKeys.filter { doneKeys.contains($0) || !MoaDate.isRest(item.restDays, key: $0) }.count
-      let denominator = item.denominator + added
+      let grownDays = passedKeys.filter { doneKeys.contains($0) || !MoaDate.isRest(item.restDays, key: $0) }.count
+      let denominator = item.denominator + grownDays
       return MoaStatsItem(
         id: item.id, title: item.title, emoji: item.emoji, color: item.color,
-        count: item.count, denominator: denominator,
-        ratio: denominator > 0 ? min(1, Double(item.count) / Double(denominator)) : 0,
-        isGoalReached: denominator > 0 && item.count >= denominator,
-        completedDays: item.completedDays, monthCells: cells, yearWeeks: weeks,
+        count: count, denominator: denominator,
+        ratio: denominator > 0 ? min(1, Double(count) / Double(denominator)) : 0,
+        isGoalReached: denominator > 0 && count >= denominator,
+        completedDays: days, monthCells: cells, yearWeeks: weeks,
         restDays: item.restDays
       )
     }
@@ -188,9 +246,12 @@ extension MoaSnapshot {
     let items = stats.items.map(fix)
     let allItems = stats.allItems?.map(fix)
     let source = allItems ?? items
-    let completedTotal = stale ? 0 : (stats.completedTotal ?? source.reduce(0) { $0 + $1.count })
     // 분모 합: 원래 합에 이번에 늘어난 만큼 더한다 (목록에 안 실린 루틴은 앱을 열 때 맞춰진다)
     let oldList = stats.allItems ?? stats.items
+    let grownCount = zip(source, oldList).reduce(0) { $0 + ($1.0.count - $1.1.count) }
+    let completedTotal = stale
+      ? source.reduce(0) { $0 + $1.count }
+      : (stats.completedTotal ?? oldList.reduce(0) { $0 + $1.count }) + grownCount
     let grown = zip(source, oldList).reduce(0) { $0 + ($1.0.denominator - $1.1.denominator) }
     let denominatorTotal = stale
       ? source.reduce(0) { $0 + $1.denominator }
@@ -365,6 +426,16 @@ enum MoaStore {
       forced = nowDone
     }
 
+    // 날짜가 바뀐 뒤 처음 누르면: '이하' 목표 루틴은 오늘도 달성(0회)으로 시작한다
+    let atMostToday: Set<String> = {
+      guard staleDay, let counted = root["counted"] as? [String: [String: Any]] else { return [] }
+      return Set(counted.compactMap { (id, info) -> String? in
+        guard (info["mode"] as? String) == "atMost", id != routineId else { return nil }
+        let count = (info["day"] as? String) == dateKey ? ((info["today"] as? Int) ?? 0) : 0
+        return count <= ((info["target"] as? Int) ?? 1) ? id : nil
+      })
+    }()
+
     if var today = root["today"] as? [String: Any] {
       let names = ["items", "allItems"]
       for name in names {
@@ -381,7 +452,10 @@ enum MoaStore {
       for name in names {
         guard var list = today[name] as? [[String: Any]] else { continue }
         for index in list.indices {
-          if staleDay { list[index]["isCompletedToday"] = false }
+          if staleDay {
+            let id = (list[index]["id"] as? String) ?? ""
+            list[index]["isCompletedToday"] = atMostToday.contains(id)
+          }
           if staleWeek {
             list[index]["completedDays"] = Array(repeating: false, count: 7)
             list[index]["completedCount"] = 0
@@ -403,7 +477,7 @@ enum MoaStore {
       }
 
       // allItems 는 24개까지만 실리므로 다시 세지 않고 앱이 센 값에서 하나 더하거나 뺀다.
-      let base = staleDay ? 0 : ((today["completedToday"] as? Int) ?? 0)
+      let base = staleDay ? atMostToday.count : ((today["completedToday"] as? Int) ?? 0)
       if changed { today["completedToday"] = max(0, base + (newDone ? 1 : -1)) } else { today["completedToday"] = base }
       root["today"] = today
       // 오늘 목록에 없는 루틴(달성률 위젯에서 누른 경우)은 달성률 데이터에서 지금 상태를 읽는다.

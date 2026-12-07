@@ -305,10 +305,16 @@ struct TodayWidgetView: View {
       let all = snapshot.today.list
       let shown = Array(all.prefix(MoaCapacity.today(family)))
       let total = max(snapshot.today.totalCount ?? all.count, all.count)
-      let done = stale ? 0 : (snapshot.today.completedToday ?? all.filter(\.isCompletedToday).count)
+      // 날짜가 바뀌었으면 '이하' 목표 루틴만 달성(0회)으로 보고 나머지는 비운다
+      let isDoneNow: (MoaItem) -> Bool = { item in
+        stale ? (snapshot.atMostDone(item.id, on: nowKey) ?? false) : item.isCompletedToday
+      }
+      let done = stale
+        ? all.filter(isDoneNow).count
+        : (snapshot.today.completedToday ?? all.filter(\.isCompletedToday).count)
       // 쉬는 날인데 안 한 루틴은 오늘 진행률에서 뺀다 (앱의 루틴 화면과 같은 규칙)
       let isResting: (MoaItem) -> Bool = { item in
-        !(!stale && item.isCompletedToday) && MoaDate.isRest(item.restDays, key: nowKey)
+        !isDoneNow(item) && MoaDate.isRest(item.restDays, key: nowKey)
       }
       let progressTotal = max(done, total - all.filter(isResting).count)
       let isGrid = family == .systemLarge
@@ -345,7 +351,7 @@ struct TodayWidgetView: View {
                 ForEach(row) { item in
                   TodayRow(
                     item: item,
-                    isDone: !stale && item.isCompletedToday,
+                    isDone: isDoneNow(item),
                     resting: isResting(item),
                     compact: isGrid,
                     metrics: metrics,

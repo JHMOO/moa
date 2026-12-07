@@ -35,12 +35,12 @@ export const POINT_COLOR = {
 /** 루틴 탭 보기 방식 — 카드(3열 그리드, 기본) | 리스트 */
 export type RoutineLayout = 'card' | 'list';
 
-/** 디자인 — 뉴모피즘(기본, 노션 1-7) | 기본(평면) */
+/** 디자인 — 기본(평면, 기본값) | 뉴모피즘(노션 1-7) */
 export type DesignStyle = 'neu' | 'flat';
 
 export const DESIGN_STYLE_OPTIONS: ReadonlyArray<{ key: DesignStyle; label: string }> = [
-  { key: 'neu', label: '뉴모피즘' },
   { key: 'flat', label: '기본' },
+  { key: 'neu', label: '뉴모피즘' },
 ];
 
 export const ROUTINE_LAYOUT_OPTIONS: ReadonlyArray<{ key: RoutineLayout; label: string }> = [
@@ -65,7 +65,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   themeMode: 'system',
   haptics: true,
   routineLayout: 'card',
-  designStyle: 'neu',
+  designStyle: 'flat',
 };
 
 function isThemeMode(value: unknown): value is ThemeMode {

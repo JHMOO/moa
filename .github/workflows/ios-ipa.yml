@@ -130,7 +130,7 @@ jobs:
           ls -lh "$NAME"
           echo "IPA=$NAME" >> "$GITHUB_ENV"
 
-      # AltStore 소스(공개 repo JHMOO/moa-altstore)로 옮기기 위해 최신 IPA 를 altstore-ipa 브랜치에 올려 둔다.
+      # AltStore 소스(이 repo 의 altstore 브랜치)로 옮기기 위해 최신 IPA 를 altstore-ipa 브랜치에 올려 둔다.
       # (Actions 아티팩트는 밖에서 바로 받기 어렵고, 이 브랜치는 최신 1개만 남긴다)
       - name: Push IPA to altstore-ipa branch
         run: |

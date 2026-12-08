@@ -28,8 +28,8 @@
 
 ```bash
 # 1) 저장소 복제 (이미 받았다면 생략)
-git clone https://github.com/JHMOO/daily-routine-app.git
-cd daily-routine-app
+git clone https://github.com/JHMOO/moa.git
+cd moa
 
 # 2) 최신 코드로 갱신
 git pull origin main

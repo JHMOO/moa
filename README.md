@@ -26,6 +26,14 @@
   <img src="docs/appstore/store-05.jpg" width="236" alt="주간·월간·연간 달성률 위젯" />
 </p>
 
+### iPhone 설치 (AltStore)
+
+AltStore → **Sources** → **+** 에 아래 주소를 넣으면 새 빌드가 나올 때마다 업데이트됩니다.
+
+```
+https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
+```
+
 ---
 
 ## 한눈에
@@ -143,8 +151,8 @@
 ## 직접 빌드하기
 
 ```bash
-git clone https://github.com/JHMOO/daily-routine-app.git
-cd daily-routine-app
+git clone https://github.com/JHMOO/moa.git
+cd moa
 npm install
 
 # 개발 서버 (Expo Go로 열기)

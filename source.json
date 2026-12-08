@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "41",
+          "date": "2026-12-08T03:53:26Z",
+          "size": 32882660,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b41.ipa",
+          "localizedDescription": "빌드 41 · 5686c6d · [앱 w26] 편집 버튼 크기 원래대로, 그 아래 완료 개수(5 / 13) 되살림",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "40",
           "date": "2026-12-08T03:45:01Z",
           "size": 32882029,
@@ -31,15 +40,6 @@
           "size": 32881070,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b38.ipa",
           "localizedDescription": "빌드 38 · 02153fc · 주간 띠: 개수 배지 빼고 편집 버튼 키움, 띠 밀면 한 주씩 이동, 주가 바뀌면 띠가 미끄러짐, 맨 위 당김 바운스 제거, 좌우 넘길 때 세로 스크롤 잠금 [앱 w24]",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "37",
-          "date": "2026-12-08T02:33:12Z",
-          "size": 32879472,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b37.ipa",
-          "localizedDescription": "빌드 37 · f329a41 · 루틴 화면 위쪽을 '이번 주' 띠로: 요일 동그라미가 달성률만큼 차오름, 눌러서 날짜 이동, 편집은 날짜 범위 줄 오른쪽 [앱 w23]",
           "minOSVersion": "17.0"
         }
       ],

@@ -1,5 +1,14 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { withAlpha } from '../constants/emojiPalette';
 import { useTheme } from '../theme';
@@ -283,6 +292,8 @@ const DayBubble = memo(function DayBubble({
     }).start();
   }, [clamped, level]);
 
+  /** 오늘만, 다 채우기 전까지는 물이 담긴 것처럼 물결이 출렁인다 */
+  const wavy = isToday && !full && clamped > 0;
   const labelColor = isToday
     ? colors.tint
     : isFuture
@@ -308,18 +319,22 @@ const DayBubble = memo(function DayBubble({
       </Text>
       <View style={[styles.ring, { borderColor: isSelected ? colors.tint : 'transparent' }]}>
         <View style={[styles.bubble, { backgroundColor: colors.fill }]}>
-          <Animated.View
-            style={[
-              styles.water,
-              {
-                backgroundColor: full ? colors.tint : withAlpha(colors.tint, isDark ? 0.38 : 0.3),
-                height: level.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, BUBBLE],
-                }),
-              },
-            ]}
-          />
+          {wavy ? (
+            <TodayWater level={level} color={colors.tint} isDark={isDark} />
+          ) : (
+            <Animated.View
+              style={[
+                styles.water,
+                {
+                  backgroundColor: full ? colors.tint : withAlpha(colors.tint, isDark ? 0.38 : 0.3),
+                  height: level.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, BUBBLE],
+                  }),
+                },
+              ]}
+            />
+          )}
           <Text style={[styles.number, { color: numberColor }]} allowFontScaling={false}>
             {day}
           </Text>
@@ -328,6 +343,81 @@ const DayBubble = memo(function DayBubble({
     </Pressable>
   );
 });
+
+/**
+ * 오늘 원 안의 물 — 모서리를 크게 깎은 사각형을 천천히 돌리면 윗변이 물결처럼 오르내린다.
+ * 두 겹(뒤는 옅게, 반대로 돌게)이라 물이 살짝 출렁이는 느낌이 난다.
+ */
+const WAVES = [
+  { size: BUBBLE * 2.1, radius: 0.36, duration: 5200, reverse: true, alpha: [0.2, 0.24] },
+  { size: BUBBLE * 2, radius: 0.38, duration: 3800, reverse: false, alpha: [0.38, 0.46] },
+] as const;
+
+function TodayWater({
+  level,
+  color,
+  isDark,
+}: {
+  level: Animated.Value;
+  color: string;
+  isDark: boolean;
+}) {
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduce) => {
+        if (cancelled || reduce) return;
+        spin.setValue(0);
+        loop = Animated.loop(
+          Animated.timing(spin, {
+            toValue: 1,
+            duration: 15200,
+            easing: Easing.linear,
+            useNativeDriver: true,
+          }),
+        );
+        loop.start();
+      });
+    return () => {
+      cancelled = true;
+      loop?.stop();
+    };
+  }, [spin]);
+
+  // 물 높이(0~1) → 물 윗면 위치 (위에서부터)
+  const top = level.interpolate({ inputRange: [0, 1], outputRange: [BUBBLE, 0] });
+  return (
+    <>
+      {WAVES.map((wave, i) => {
+        // 15.2초 동안 각 겹이 정수 바퀴를 돌게 맞춰 이음매 없이 반복된다
+        const turns = Math.round(15200 / wave.duration);
+        const rotate = spin.interpolate({
+          inputRange: [0, 1],
+          outputRange: ['0deg', `${(wave.reverse ? -360 : 360) * turns}deg`],
+        });
+        return (
+          <Animated.View key={i} pointerEvents="none" style={[styles.waveAnchor, { top }]}>
+            <Animated.View
+              style={{
+                position: 'absolute',
+                left: (BUBBLE - wave.size) / 2,
+                top: 0,
+                width: wave.size,
+                height: wave.size,
+                borderRadius: wave.size * wave.radius,
+                backgroundColor: withAlpha(color, isDark ? wave.alpha[1] : wave.alpha[0]),
+                transform: [{ rotate }],
+              }}
+            />
+          </Animated.View>
+        );
+      })}
+    </>
+  );
+}
 
 const RING = BUBBLE + (RING_GAP + RING_WIDTH) * 2;
 
@@ -367,6 +457,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  waveAnchor: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: BUBBLE * 2.2,
   },
   water: {
     position: 'absolute',

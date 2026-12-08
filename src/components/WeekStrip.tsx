@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 
-import Svg, { Path } from 'react-native-svg';
 import { withAlpha } from '../constants/emojiPalette';
 import { useTheme } from '../theme';
 import { WEEKDAY_LABELS, fromDateKey } from '../utils/date';
@@ -316,6 +315,7 @@ const DayBubble = memo(function DayBubble({
 /**
  * 오늘 원 안의 물 — 부드러운 사인 물결이 옆으로 흘러가며 찰랑인다.
  * 두 겹(뒤는 옅고 조금 높게, 반 파장 어긋나게, 다른 속도로)이 겹쳐 수면이 일렁인다.
+ * (SVG 없이 1pt 막대로 사인 곡선을 그린다 — react-native-svg는 체크 시 앱이 죽었다)
  * 물결 두 파장 폭의 그림을 한 파장만큼 옮기고 처음으로 → 이음매 없이 무한 반복(네이티브).
  */
 const WAVES = [
@@ -325,17 +325,13 @@ const WAVES = [
   { length: 44, amp: 2.0, lift: 0, duration: 2600, offset: 0, alpha: [0.3, 0.36] },
 ] as const;
 
-/** 폭 2λ, 사인 수면 아래를 채운 닫힌 경로 (수면 가운데 = y amp) */
-function wavePath(length: number, amp: number, offset: number, height: number) {
-  const width = length * 2;
-  const steps = 48;
-  let d = '';
-  for (let k = 0; k <= steps; k++) {
-    const x = (width * k) / steps;
-    const y = amp - amp * Math.sin(2 * Math.PI * (x / length + offset));
-    d += `${k === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)} `;
+/** 폭 2λ를 1pt 막대로 나눈 사인 수면 높이 (막대 위쪽 위치, 수면 가운데 = amp) */
+function waveBars(length: number, amp: number, offset: number) {
+  const bars: number[] = [];
+  for (let x = 0; x < length * 2; x++) {
+    bars.push(amp - amp * Math.sin(2 * Math.PI * ((x + 0.5) / length + offset)));
   }
-  return `${d}L${width} ${height} L0 ${height} Z`;
+  return bars;
 }
 
 function TodayWater({
@@ -375,10 +371,7 @@ function TodayWater({
     };
   }, [flows]);
 
-  const paths = useMemo(
-    () => WAVES.map((w) => wavePath(w.length, w.amp, w.offset, BUBBLE + w.amp * 2 + 4)),
-    [],
-  );
+  const bars = useMemo(() => WAVES.map((w) => waveBars(w.length, w.amp, w.offset)), []);
 
   // 물 높이(0~1) → 물 윗면 위치 (위에서부터)
   const top = level.interpolate({ inputRange: [0, 1], outputRange: [BUBBLE, 0] });
@@ -394,6 +387,7 @@ function TodayWater({
           <Animated.View
             key={i}
             pointerEvents="none"
+            needsOffscreenAlphaCompositing
             style={{
               position: 'absolute',
               left: 0,
@@ -404,9 +398,19 @@ function TodayWater({
               transform: [{ translateX }],
             }}
           >
-            <Svg width={w.length * 2} height={height}>
-              <Path d={paths[i]} fill={color} />
-            </Svg>
+            {bars[i].map((y, x) => (
+              <View
+                key={x}
+                style={{
+                  position: 'absolute',
+                  left: x,
+                  width: 1.25,
+                  top: y,
+                  bottom: 0,
+                  backgroundColor: color,
+                }}
+              />
+            ))}
           </Animated.View>
         );
       })}

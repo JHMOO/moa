@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "44",
+          "date": "2026-12-08T05:13:09Z",
+          "size": 32884273,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b44.ipa",
+          "localizedDescription": "빌드 44 · c662c05 · [앱 w29] 주간 띠: 주마다 고정 자리에 그리고 띠만 옮김(되돌리기 없음 → 번쩍임 원천 제거), 물결 두 겹을 더 길고 또렷하게",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "43",
           "date": "2026-12-08T04:44:52Z",
           "size": 32884413,
@@ -31,15 +40,6 @@
           "size": 32883992,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b42.ipa",
           "localizedDescription": "빌드 42 · fb929f3 · [앱 w27] 이번 주 띠: 오늘 원에 물결 두 겹이 출렁이는 물 게이지(다 채우면 멈추고 꽉 찬 파랑, 동작 줄이기 설정 존중)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "41",
-          "date": "2026-12-08T03:53:26Z",
-          "size": 32882660,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b41.ipa",
-          "localizedDescription": "빌드 41 · 5686c6d · [앱 w26] 편집 버튼 크기 원래대로, 그 아래 완료 개수(5 / 13) 되살림",
           "minOSVersion": "17.0"
         }
       ],

@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "36",
+          "date": "2026-12-08T01:51:03Z",
+          "size": 32877728,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b36.ipa",
+          "localizedDescription": "빌드 36 · b5dc42a · feat(달성률): 루틴 만든 날부터 분모 계산, 만들기 전 칸은 흐리게 (노션 4-1, 4-2)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "35",
           "date": "2026-12-07T22:10:44Z",
           "size": 32875650,
@@ -31,15 +40,6 @@
           "size": 32867020,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b34.ipa",
           "localizedDescription": "빌드 34 · 7b078b9 · ci: iOS 빌드 다시 실행 (러너 취소)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "32",
-          "date": "2026-12-02T13:57:18Z",
-          "size": 32866318,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b32.ipa",
-          "localizedDescription": "빌드 32 · 9596fb2 · fix(iOS 위젯): 자정 뒤 앱을 안 열어도 달성 위젯 오늘 칸·분모를 새 날짜로 맞춤 (위젯 체크 후에도)",
           "minOSVersion": "17.0"
         }
       ],

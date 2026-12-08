@@ -24,7 +24,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # 초대형(세로) 위젯(systemExtraLargePortrait)은 iOS 27 SDK 가 있어야 빌드된다
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       CI: '1'

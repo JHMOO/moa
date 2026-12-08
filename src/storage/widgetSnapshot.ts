@@ -138,6 +138,8 @@ export interface WidgetStatsItem {
   isGoalReached: boolean;
   /** 주간: 월~일 완료 여부 */
   completedDays?: boolean[];
+  /** 주간 · 하루 목표 횟수 루틴만: 월~일 누른 횟수 (덜 한 날 부분 채움) */
+  dayCounts?: number[];
   /**
    * 월간: 이번 달 7열 그리드 (달 시작 전 빈칸은 `null`).
    * 위젯은 `null` 을 빼고 1~말일만 **16열 × 2줄 짜은 정사각형**으로 접어 그린다.
@@ -198,9 +200,9 @@ export const DEFAULT_WIDGET_APPEARANCE: WidgetAppearance = {
 };
 
 /** 안드로이드 위젯이 실제 크기에 맞춰 쓸 수 있게 싣는 오늘 루틴 상한 — 2열 × 12줄 */
-export const ANDROID_TODAY_MAX_ITEMS = 24;
+export const ANDROID_TODAY_MAX_ITEMS = 40;
 /** 안드로이드 위젯이 실제 크기에 맞춰 쓸 수 있게 싣는 달성률 항목 상한 — 3열 × 8줄 */
-export const ANDROID_STATS_MAX_ITEMS = 24;
+export const ANDROID_STATS_MAX_ITEMS = 40;
 
 export interface WidgetSnapshot {
   version: 3;
@@ -387,6 +389,7 @@ export function buildStatsWidgetPayload(
       return {
         ...base,
         completedDays: days.map((day) => doneDates.has(day.dateKey)),
+        ...(hasTarget ? { dayCounts: days.map((day) => countOn(day.dateKey)) } : {}),
       };
     }
 

@@ -1,23 +1,40 @@
-import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { emojiFont } from '../constants/emojiFont';
 
 import { SegmentedControl } from '../components/SegmentedControl';
-import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
+import {
+  PREVIEW_DIMENSIONS,
+  UnifiedWidgetPreview,
+  type DailyInfo,
+  type PreviewKind,
+  type PreviewSize,
+} from '../components/UnifiedWidgetPreview';
 import type { CompletionLog, CountLog, Routine } from '../models/types';
 import { isAndroidWidgetAvailable } from '../storage/androidWidget';
 import { buildStatsWidgetPayload, buildTodayWidgetPayload } from '../storage/widgetSnapshot';
 import {
   WIDGET_PERIOD_OPTIONS,
-  isPeriodAllowed,
   normalizeStatsView,
   type WidgetSettings,
   type WidgetSize,
   type WidgetStatsPeriod,
 } from '../storage/widgetSettings';
 import { SCREEN_PADDING, useTheme } from '../theme';
-import { formatKoreanDate, fromDateKey } from '../utils/date';
+import { fromDateKey, weekdayIndex } from '../utils/date';
 
 interface WidgetScreenProps {
   routines: Routine[];
@@ -40,19 +57,25 @@ const PERIOD_SEGMENTS = WIDGET_PERIOD_OPTIONS.map((option) => ({
   label: option.label,
 }));
 
-const SIZE_LABEL: Record<WidgetSize, string> = {
+const SIZE_LABEL: Record<PreviewSize, string> = {
   small: '소형',
   medium: '중형',
   large: '대형',
+  xl: '초대형',
 };
 
-const ALL_SIZES: WidgetSize[] = ['small', 'medium', 'large'];
+/** 초대형(세로)은 iOS 27 아이폰에서만 고를 수 있다 */
+const SIZES: PreviewSize[] =
+  Platform.OS === 'ios' ? ['small', 'medium', 'large', 'xl'] : ['small', 'medium', 'large'];
 
-const STATS_KINDS: { period: WidgetStatsPeriod; title: string }[] = [
-  { period: 'week', title: '이번 주 달성' },
-  { period: 'month', title: '이번 달 달성' },
-  { period: 'year', title: '올해 달성' },
+const KINDS: { kind: PreviewKind; title: string }[] = [
+  { kind: 'today', title: '오늘의 루틴' },
+  { kind: 'week', title: '이번 주 달성' },
+  { kind: 'month', title: '이번 달 달성' },
+  { kind: 'year', title: '올해 달성' },
 ];
+
+const WEEKDAY_SHORT = ['일', '월', '화', '수', '목', '금', '토'];
 
 /**
  * 위젯 탭 — 위에서 표시할 루틴·완료 항목을 고르고, 아래에서 홈 화면에 올릴 수 있는
@@ -73,30 +96,45 @@ export function WidgetScreen({
 }: WidgetScreenProps) {
   const { colors } = useTheme();
   const today = useMemo(() => fromDateKey(todayDateKey), [todayDateKey]);
-  const dateLabel = formatKoreanDate(today);
 
-  const todayPayloads = useMemo(
+  const dateLabel = `${today.getMonth() + 1}월 ${today.getDate()}일 ${WEEKDAY_SHORT[today.getDay()]}`;
+  const todayIndex = weekdayIndex(today);
+
+  // 미리보기는 크기마다 자르지 않고 전체 목록을 실어 미리보기가 들어가는 만큼 그린다
+  const todayPayload = useMemo(
     () =>
-      ALL_SIZES.map((size) =>
-        buildTodayWidgetPayload(routines, completions, { ...settings, todaySize: size }, today),
-      ),
+      buildTodayWidgetPayload(routines, completions, { ...settings, todaySize: 'large' }, today),
     [routines, completions, settings, today],
   );
   const statsPayloads = useMemo(
     () =>
-      STATS_KINDS.map(({ period }) =>
-        ALL_SIZES.filter((size) => isPeriodAllowed(size, period)).map((size) =>
+      Object.fromEntries(
+        (['week', 'month', 'year'] as const).map((period) => [
+          period,
           buildStatsWidgetPayload(
             routines,
             completions,
-            { ...settings, statsSize: size, statsPeriod: period },
+            { ...settings, statsSize: 'large', statsPeriod: period },
             today,
             counts,
           ),
-        ),
+        ]),
       ),
     [routines, completions, settings, today, counts],
   );
+  const dailyById = useMemo(() => {
+    const map = new Map<string, DailyInfo>();
+    for (const routine of routines) {
+      if (typeof routine.dailyTarget !== 'number' || routine.dailyTarget < 1) continue;
+      map.set(routine.id, {
+        target: routine.dailyTarget,
+        mode: routine.targetMode === 'atMost' ? 'atMost' : 'atLeast',
+        today: counts?.[`${todayDateKey}#${routine.id}`] ?? 0,
+      });
+    }
+    return map;
+  }, [routines, counts, todayDateKey]);
+  const dailyOf = (id: string) => dailyById.get(id);
 
   const selectedIds = settings.selectedRoutineIds;
   const selectedCount =
@@ -196,37 +234,93 @@ export function WidgetScreen({
 
       <View style={[styles.divider, { backgroundColor: colors.separator }]} />
 
-      <Text style={[styles.groupTitle, { color: colors.label }]}>오늘의 루틴</Text>
-      {todayPayloads.map((payload) => (
-        <View key={payload.size} style={styles.preview}>
-          <Text style={[styles.sizeLabel, { color: colors.tertiaryLabel }]}>
-            {SIZE_LABEL[payload.size]}
-          </Text>
-          <TodayWidgetPreview
-            payload={payload}
-            dateLabel={dateLabel}
-            onToggle={onToggleCompletion}
-          />
-        </View>
-      ))}
-
-      {STATS_KINDS.map(({ period, title }, index) => (
-        <View key={period} style={styles.group}>
-          <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+      {KINDS.map(({ kind, title }) => (
+        <View key={kind} style={styles.group}>
           <Text style={[styles.groupTitle, { color: colors.label }]}>{title}</Text>
-          {statsPayloads[index].map((payload) => (
-            <View key={payload.size} style={styles.preview}>
-              <Text style={[styles.sizeLabel, { color: colors.tertiaryLabel }]}>
-                {SIZE_LABEL[payload.size]}
-              </Text>
-              <StatsWidgetPreview payload={payload} />
-            </View>
-          ))}
+          <KindCarousel
+            renderPage={(size) => (
+              <UnifiedWidgetPreview
+                kind={kind}
+                size={size}
+                today={kind === 'today' ? todayPayload : undefined}
+                stats={kind === 'today' ? undefined : statsPayloads[kind]}
+                dateLabel={dateLabel}
+                dailyOf={dailyOf}
+                todayIndex={todayIndex}
+                onToggle={onToggleCompletion}
+              />
+            )}
+          />
         </View>
       ))}
     </ScrollView>
   );
 }
+
+/** 한 종류의 위젯을 크기별로 가로로 넘겨 본다. 높이는 지금 보이는 크기에 맞춘다. */
+function KindCarousel({ renderPage }: { renderPage: (size: PreviewSize) => ReactNode }) {
+  const { colors } = useTheme();
+  const { width: screenWidth } = useWindowDimensions();
+  const pageWidth = screenWidth - SCREEN_PADDING * 2;
+  const [index, setIndex] = useState(0);
+  const scale = Math.min(1, pageWidth / PREVIEW_DIMENSIONS.large.width);
+  const pageHeight = (size: PreviewSize) => PREVIEW_DIMENSIONS[size].height * scale + LABEL_HEIGHT;
+
+  const onEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
+    if (next !== index) {
+      LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'scaleY'));
+      setIndex(next);
+    }
+  };
+
+  return (
+    <View>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={onEnd}
+        style={{ width: pageWidth, height: pageHeight(SIZES[index]) }}
+      >
+        {SIZES.map((size) => {
+          const { width, height } = PREVIEW_DIMENSIONS[size];
+          return (
+            <View key={size} style={{ width: pageWidth, alignItems: 'center' }}>
+              <Text style={[styles.sizeLabel, { color: colors.tertiaryLabel }]}>
+                {SIZE_LABEL[size]}
+                {size === 'xl' ? ' · iOS 27' : ''}
+              </Text>
+              <View style={{ width: width * scale, height: height * scale }}>
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: (width * scale - width) / 2,
+                    top: (height * scale - height) / 2,
+                    transform: [{ scale }],
+                  }}
+                >
+                  {renderPage(size)}
+                </View>
+              </View>
+            </View>
+          );
+        })}
+      </ScrollView>
+      <View style={styles.dots}>
+        {SIZES.map((size, i) => (
+          <View
+            key={size}
+            style={[styles.dot, { backgroundColor: i === index ? colors.label : colors.separator }]}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const LABEL_HEIGHT = 20;
 
 const styles = StyleSheet.create({
   content: {
@@ -338,6 +432,18 @@ const styles = StyleSheet.create({
   sizeLabel: {
     fontSize: 11,
     fontWeight: '600',
+    height: LABEL_HEIGHT,
+  },
+  dots: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 8,
+  },
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   hint: {
     fontSize: 11,

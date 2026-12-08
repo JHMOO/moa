@@ -443,11 +443,11 @@ struct MoaTodayWidget: Widget {
 
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: MoaProvider()) { entry in
-      TodayWidgetView(entry: entry)
+      UnifiedWidgetView(entry: entry, kind: .today)
     }
     .configurationDisplayName("오늘의 루틴")
     .description("앱을 열지 않고 오늘 루틴을 체크해요.")
-    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    .supportedFamilies(moaFamilies())
     .contentMarginsDisabled()
   }
 }
@@ -791,9 +791,10 @@ struct PartialTileShape: Shape {
   let columns: Int
   let rows: Int
   let maxSide: CGFloat
+  var gap: CGFloat = 1
 
   func path(in rect: CGRect) -> Path {
-    let (side, gap) = TileGridShape.layout(width: rect.width, columns: columns, maxSide: maxSide, gapRatio: 0, minGap: 1)
+    let (side, gap) = TileGridShape.layout(width: rect.width, columns: columns, maxSide: maxSide, gapRatio: 0, minGap: gap)
     var path = Path()
     for (c, r, fraction) in parts where c < columns && r < rows && fraction > 0 {
       let h = max(1, side * min(1, fraction))
@@ -960,7 +961,7 @@ private func periodStatsConfiguration(
   kind: String, period: String, name: String, families: [WidgetFamily]
 ) -> some WidgetConfiguration {
   StaticConfiguration(kind: kind, provider: MoaFixedPeriodProvider(period: period)) { entry in
-    StatsWidgetView(entry: entry)
+    UnifiedWidgetView(entry: entry, kind: MoaKind(rawValue: period) ?? .week)
   }
   .configurationDisplayName(name)
   .description("루틴을 누르면 오늘 체크가 올라가요.")
@@ -971,21 +972,21 @@ private func periodStatsConfiguration(
 struct MoaWeekWidget: Widget {
   var body: some WidgetConfiguration {
     periodStatsConfiguration(kind: "MoaStatsWeek", period: "week", name: "이번 주 달성",
-                             families: [.systemSmall, .systemMedium, .systemLarge])
+                             families: moaFamilies())
   }
 }
 
 struct MoaMonthWidget: Widget {
   var body: some WidgetConfiguration {
     periodStatsConfiguration(kind: "MoaStatsMonth", period: "month", name: "이번 달 달성",
-                             families: [.systemSmall, .systemMedium, .systemLarge])
+                             families: moaFamilies())
   }
 }
 
 struct MoaYearWidget: Widget {
   var body: some WidgetConfiguration {
     periodStatsConfiguration(kind: "MoaStatsYear", period: "year", name: "올해 달성",
-                             families: [.systemMedium, .systemLarge])
+                             families: moaFamilies())
   }
 }
 

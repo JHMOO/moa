@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "37",
+          "date": "2026-12-08T02:33:12Z",
+          "size": 32879472,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b37.ipa",
+          "localizedDescription": "빌드 37 · f329a41 · 루틴 화면 위쪽을 '이번 주' 띠로: 요일 동그라미가 달성률만큼 차오름, 눌러서 날짜 이동, 편집은 날짜 범위 줄 오른쪽 [앱 w23]",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "36",
           "date": "2026-12-08T01:51:03Z",
           "size": 32877728,
@@ -31,15 +40,6 @@
           "size": 32875650,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b35.ipa",
           "localizedDescription": "빌드 35 · 1d88fce · fix(iOS 위젯): '이하' 목표 루틴은 앱을 안 열어도 새 날 달성으로 채움 / 설정: 디자인 기본(평면)을 앞·기본값으로, 항목 간격 넓힘",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "34",
-          "date": "2026-12-02T15:01:45Z",
-          "size": 32867020,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b34.ipa",
-          "localizedDescription": "빌드 34 · 7b078b9 · ci: iOS 빌드 다시 실행 (러너 취소)",
           "minOSVersion": "17.0"
         }
       ],

@@ -313,19 +313,27 @@ const DayBubble = memo(function DayBubble({
 });
 
 /**
- * 오늘 원 안의 물 — 컵 속 물처럼 수면이 좌우로 살짝 기울었다 돌아오며 찰랑인다.
- * 두 겹(뒤는 옅고 조금 더 기울게, 반대 박자로)이 엇갈려 수면이 출렁이는 느낌이 난다.
+ * 오늘 원 안의 물 — 컵 속 물처럼 수면이 좌우로 살짝 기울며 찰랑이고,
+ * 완만한 물마루가 옆으로 지나가며 일렁인다. 두 겹이 박자를 엇갈려 움직인다.
+ * 애니메이션은 0→1 직선 반복 하나(네이티브)에서 사인 곡선을 뽑아 쓰므로 왕복 지점에서 끊기지 않는다.
  */
 const WAVES = [
-  // 뒤 겹: 옅게, 조금 높이, 반대로 기울기 시작
-  { tilt: 7, lift: 1.2, duration: 2400, reverse: true, alpha: [0.2, 0.24] },
+  // 뒤 겹: 옅게, 조금 높이, 느리게, 반 박자 늦게
+  { tilt: 6, swell: 2.2, lift: 1.2, duration: 3600, phase: 0.5, alpha: [0.2, 0.24] },
   // 앞 겹
-  { tilt: 5, lift: 0, duration: 1900, reverse: false, alpha: [0.3, 0.36] },
+  { tilt: 4, swell: 1.8, lift: 0, duration: 2800, phase: 0, alpha: [0.3, 0.36] },
 ] as const;
 
 // 기울여도 가장자리가 드러나지 않게 원보다 넉넉히 넓고 높게
 const SLOSH_W = BUBBLE * 2;
 const SLOSH_H = BUBBLE * 2;
+const SWELL_W = BUBBLE * 1.3;
+
+// 0~1 → 사인 한 주기를 촘촘히 나눈 표 (interpolate 용)
+const STEPS = 24;
+const T = Array.from({ length: STEPS + 1 }, (_, k) => k / STEPS);
+const wave = (phase: number, scale: number, shift = 0) =>
+  T.map((t) => shift + scale * Math.sin(2 * Math.PI * (t + phase)));
 
 function TodayWater({
   level,
@@ -336,7 +344,7 @@ function TodayWater({
   color: string;
   isDark: boolean;
 }) {
-  const sways = useRef(WAVES.map(() => new Animated.Value(0.5))).current;
+  const clocks = useRef(WAVES.map(() => new Animated.Value(0))).current;
   useEffect(() => {
     const loops: Animated.CompositeAnimation[] = [];
     let cancelled = false;
@@ -344,36 +352,16 @@ function TodayWater({
       .catch(() => false)
       .then((reduce) => {
         if (cancelled || reduce) return;
-        WAVES.forEach((wave, i) => {
-          const half = wave.duration / 2;
-          const ease = Easing.inOut(Easing.sin);
-          const from = wave.reverse ? 1 : 0;
-          const to = 1 - from;
-          // 가운데 → 한쪽 → 반대쪽 → … 부드럽게 왕복
-          const loop = Animated.sequence([
-            Animated.timing(sways[i], {
-              toValue: to,
-              duration: half / 2,
-              easing: Easing.out(Easing.sin),
+        WAVES.forEach((w, i) => {
+          clocks[i].setValue(0);
+          const loop = Animated.loop(
+            Animated.timing(clocks[i], {
+              toValue: 1,
+              duration: w.duration,
+              easing: Easing.linear,
               useNativeDriver: true,
             }),
-            Animated.loop(
-              Animated.sequence([
-                Animated.timing(sways[i], {
-                  toValue: from,
-                  duration: half,
-                  easing: ease,
-                  useNativeDriver: true,
-                }),
-                Animated.timing(sways[i], {
-                  toValue: to,
-                  duration: half,
-                  easing: ease,
-                  useNativeDriver: true,
-                }),
-              ]),
-            ),
-          ]);
+          );
           loops.push(loop);
           loop.start();
         });
@@ -382,21 +370,27 @@ function TodayWater({
       cancelled = true;
       loops.forEach((loop) => loop.stop());
     };
-  }, [sways]);
+  }, [clocks]);
 
   // 물 높이(0~1) → 물 윗면 위치 (위에서부터)
   const top = level.interpolate({ inputRange: [0, 1], outputRange: [BUBBLE, 0] });
   return (
     <>
-      {WAVES.map((wave, i) => {
-        const rotate = sways[i].interpolate({
-          inputRange: [0, 1],
-          outputRange: [`${-wave.tilt}deg`, `${wave.tilt}deg`],
+      {WAVES.map((w, i) => {
+        const clock = clocks[i];
+        const rotate = clock.interpolate({
+          inputRange: T,
+          outputRange: wave(w.phase, w.tilt).map((d) => `${d.toFixed(2)}deg`),
         });
-        // 기울 때 수면이 아주 조금 오르내리게 (가운데에서 가장 낮다)
-        const bob = sways[i].interpolate({
-          inputRange: [0, 0.5, 1],
-          outputRange: [-0.6, 0.4, -0.6],
+        // 기울 때 수면이 아주 살짝 오르내린다 (기울기 두 배 박자)
+        const bob = clock.interpolate({
+          inputRange: T,
+          outputRange: T.map((t) => 0.5 * Math.cos(4 * Math.PI * (t + w.phase))),
+        });
+        // 물마루: 원 폭만큼 좌우로 오가며 지나간다 (기울기보다 1/4 박자 앞서서)
+        const swellX = clock.interpolate({
+          inputRange: T,
+          outputRange: wave(w.phase + 0.25, BUBBLE * 0.45),
         });
         return (
           <Animated.View
@@ -406,13 +400,32 @@ function TodayWater({
               styles.slosh,
               {
                 // 뷰 가운데 = 수면 가운데 → 그 점을 축으로 기운다
-                top: Animated.add(top, -SLOSH_H / 2 - wave.lift),
-                opacity: isDark ? wave.alpha[1] : wave.alpha[0],
+                top: Animated.add(top, -SLOSH_H / 2 - w.lift),
+                opacity: isDark ? w.alpha[1] : w.alpha[0],
                 transform: [{ translateY: bob }, { rotate }],
               },
             ]}
           >
-            <View style={[styles.sloshBody, { backgroundColor: color }]} />
+            <Animated.View
+              // 물마루와 물이 겹친 곳이 진해지지 않게 한 덩어리로 투명도를 준다
+              needsOffscreenAlphaCompositing
+              style={StyleSheet.absoluteFill}
+            >
+              <View style={[styles.sloshBody, { backgroundColor: color }]} />
+              <Animated.View
+                style={{
+                  position: 'absolute',
+                  left: (SLOSH_W - SWELL_W) / 2,
+                  // 원을 납작하게 눌러 완만한 타원 물마루로 (가운데가 수면에 걸치게)
+                  top: SLOSH_H / 2 - SWELL_W / 2,
+                  width: SWELL_W,
+                  height: SWELL_W,
+                  borderRadius: SWELL_W / 2,
+                  transform: [{ translateX: swellX }, { scaleY: (w.swell * 2) / SWELL_W }],
+                  backgroundColor: color,
+                }}
+              />
+            </Animated.View>
           </Animated.View>
         );
       })}

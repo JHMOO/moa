@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "43",
+          "date": "2026-12-08T04:44:52Z",
+          "size": 32884413,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b43.ipa",
+          "localizedDescription": "빌드 43 · 338070d · [앱 w28] 오늘 물결을 낮고 잔잔한 잔물결로, 띠 넘김 번쩍임: 새 그림이 화면에 붙은 뒤 되돌리기",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "42",
           "date": "2026-12-08T04:17:44Z",
           "size": 32883992,
@@ -31,15 +40,6 @@
           "size": 32882660,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b41.ipa",
           "localizedDescription": "빌드 41 · 5686c6d · [앱 w26] 편집 버튼 크기 원래대로, 그 아래 완료 개수(5 / 13) 되살림",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "40",
-          "date": "2026-12-08T03:45:01Z",
-          "size": 32882029,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b40.ipa",
-          "localizedDescription": "빌드 40 · e943420 · 주간 띠: 천천히 밀어도 넘어가게(빼앗긴 제스처도 손 뗀 것처럼 판단, 반대 방향 튕김 무시), 하루 넘기다 주가 바뀔 때 새 주가 먼저 비치던 프레임 제거",
           "minOSVersion": "17.0"
         }
       ],

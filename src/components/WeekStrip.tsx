@@ -384,33 +384,45 @@ function TodayWater({
           outputRange: [-w.length, 0],
         });
         return (
+          // 물 높이(JS 구동)와 옆 흐름(네이티브 구동)을 다른 뷰에 둔다.
+          // 한 뷰에 섞으면 level 이 네이티브로 넘어가서, 체크로 물 높이를 바꿀 때 앱이 죽는다.
           <Animated.View
             key={i}
             pointerEvents="none"
-            needsOffscreenAlphaCompositing
             style={{
               position: 'absolute',
               left: 0,
               top: Animated.add(top, -w.amp - w.lift),
               width: w.length * 2,
               height,
-              opacity: isDark ? w.alpha[1] : w.alpha[0],
-              transform: [{ translateX }],
             }}
           >
-            {bars[i].map((y, x) => (
-              <View
-                key={x}
-                style={{
-                  position: 'absolute',
-                  left: x,
-                  width: 1.25,
-                  top: y,
-                  bottom: 0,
-                  backgroundColor: color,
-                }}
-              />
-            ))}
+            <Animated.View
+              needsOffscreenAlphaCompositing
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+                opacity: isDark ? w.alpha[1] : w.alpha[0],
+                transform: [{ translateX }],
+              }}
+            >
+              {bars[i].map((y, x) => (
+                <View
+                  key={x}
+                  style={{
+                    position: 'absolute',
+                    left: x,
+                    width: 1.25,
+                    top: y,
+                    bottom: 0,
+                    backgroundColor: color,
+                  }}
+                />
+              ))}
+            </Animated.View>
           </Animated.View>
         );
       })}

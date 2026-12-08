@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "54",
+          "date": "2026-12-08T13:05:27Z",
+          "size": 32823719,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b54.ipa",
+          "localizedDescription": "빌드 54 · 1100eb8 · [앱 w39] 위젯 통일 디자인(한 줄 헤더·3열 타일·횟수 줄), 초대형 세로(iOS 27)·올해 소형 추가, 위젯 탭 미리보기 크기별 가로 스와이프",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "53",
           "date": "2026-12-08T12:42:05Z",
           "size": 32899460,
@@ -31,15 +40,6 @@
           "size": 32900073,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b52.ipa",
           "localizedDescription": "빌드 52 · 452b5a3 · [앱 w37] 대형 월간 위젯: 한 줄 헤더, 횟수 루틴 '오늘 n/m' 줄·덜 한 날 부분 채움·이하 초과 빨간 테두리, 최대 15개",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "51",
-          "date": "2026-12-08T09:22:50Z",
-          "size": 32884143,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b51.ipa",
-          "localizedDescription": "빌드 51 · 9213b41 · [앱 w36] 체크 시 강제 종료 수정: 물 높이(JS)와 물결 흐름(네이티브) 애니메이션을 다른 뷰로 분리",
           "minOSVersion": "17.0"
         }
       ],

@@ -82,6 +82,11 @@ const SUGGESTED_ROUTINES: RoutineDraft[] = [
   { emoji: '🚶', title: '30분 걷기', weeklyGoal: 4 },
 ];
 
+/** 루틴은 만든 날부터 시작한다 — 그 전 날짜에는 보이지도, 세지도 않는다 */
+function startedOn(routine: Routine, key: string): boolean {
+  return !routine.createdAt || toDateKey(new Date(routine.createdAt)) <= key;
+}
+
 export function RoutineScreen({
   routines,
   completions,
@@ -106,9 +111,14 @@ export function RoutineScreen({
   const date = useMemo(() => fromDateKey(dateKey), [dateKey]);
   const isToday = dateKey === todayDateKey;
 
+  /** 보고 있는 날짜에 이미 시작한 루틴 */
+  const dayRoutines = useMemo(
+    () => routines.filter((routine) => startedOn(routine, dateKey)),
+    [routines, dateKey],
+  );
   const dayProgress = useMemo(
-    () => getDayProgress(routines, completions, dateKey),
-    [routines, completions, dateKey],
+    () => getDayProgress(dayRoutines, completions, dateKey),
+    [dayRoutines, completions, dateKey],
   );
   // ── 모션: 모두 끝낸 순간 개수가 한 번 톡 튄다
   const counterPop = useRef(new Animated.Value(1)).current;
@@ -193,8 +203,9 @@ export function RoutineScreen({
       for (let i = 0; i < 7; i += 1) {
         const day = addDays(weekStart, offset * 7 + i);
         const key = toDateKey(day);
-        // 아래 'N / M' 숫자와 같은 기준 — 그날 화면에 보이는 루틴 전부로 센다
-        const ratio = key > todayDateKey ? 0 : getDayProgress(routines, completions, key).ratio;
+        // 아래 'N / M' 숫자와 같은 기준 — 그날 이미 시작한 루틴만 센다
+        const active = routines.filter((routine) => startedOn(routine, key));
+        const ratio = key > todayDateKey ? 0 : getDayProgress(active, completions, key).ratio;
         list.push({ key, day: day.getDate(), ratio });
       }
       return list;
@@ -321,7 +332,8 @@ export function RoutineScreen({
 
   /** 화면에 그릴 순서 — 편집 중이면 임시 순서, 아니면 저장된 순서 */
   const orderedRoutines = useMemo(() => {
-    if (!isEditing || !draftOrder) return routines;
+    if (!isEditing) return dayRoutines;
+    if (!draftOrder) return routines;
     const byId = new Map(routines.map((routine) => [routine.id, routine]));
     const ordered: Routine[] = [];
     for (const id of draftOrder) {
@@ -334,7 +346,7 @@ export function RoutineScreen({
     // 편집 중에 새로 추가된 루틴은 맨 뒤에 붙인다.
     for (const routine of byId.values()) ordered.push(routine);
     return ordered;
-  }, [isEditing, draftOrder, routines]);
+  }, [isEditing, draftOrder, routines, dayRoutines]);
 
   // 좌우 스와이프로 날짜 이동 — 세로 스크롤·체크 터치·드래그와 겹치지 않게 처리한다.
   const shiftDate = useCallback(
@@ -420,39 +432,43 @@ export function RoutineScreen({
         <View style={[styles.content, { marginTop: -previewOffset }]}>
           {isCard ? (
             <View style={styles.grid}>
-              {routines.map((routine) => (
-                <RoutineCard
-                  key={`${previewKey}:${routine.id}`}
-                  routine={routine}
-                  resting={restOf(routine, previewKey)}
-                  completed={isCompleted(completions, previewKey, routine.id)}
-                  color={routinePointColor(routine)}
-                  width={cardWidth}
-                  onToggle={noop}
-                  onEdit={noop}
-                  subtitle={subtitleOf(routine, previewKey)}
-                  failed={failedOf(routine, previewKey)}
-                  streak={previewStreaks.get(routine.id)}
-                />
-              ))}
+              {routines
+                .filter((routine) => startedOn(routine, previewKey))
+                .map((routine) => (
+                  <RoutineCard
+                    key={`${previewKey}:${routine.id}`}
+                    routine={routine}
+                    resting={restOf(routine, previewKey)}
+                    completed={isCompleted(completions, previewKey, routine.id)}
+                    color={routinePointColor(routine)}
+                    width={cardWidth}
+                    onToggle={noop}
+                    onEdit={noop}
+                    subtitle={subtitleOf(routine, previewKey)}
+                    failed={failedOf(routine, previewKey)}
+                    streak={previewStreaks.get(routine.id)}
+                  />
+                ))}
             </View>
           ) : (
             <View style={styles.list}>
-              {routines.map((routine, index) => (
-                <RoutineRow
-                  key={`${previewKey}:${routine.id}`}
-                  routine={routine}
-                  resting={restOf(routine, previewKey)}
-                  completed={isCompleted(completions, previewKey, routine.id)}
-                  color={routinePointColor(routine)}
-                  isFirst={index === 0}
-                  onToggle={noop}
-                  onEdit={noop}
-                  subtitle={subtitleOf(routine, previewKey)}
-                  failed={failedOf(routine, previewKey)}
-                  streak={previewStreaks.get(routine.id)}
-                />
-              ))}
+              {routines
+                .filter((routine) => startedOn(routine, previewKey))
+                .map((routine, index) => (
+                  <RoutineRow
+                    key={`${previewKey}:${routine.id}`}
+                    routine={routine}
+                    resting={restOf(routine, previewKey)}
+                    completed={isCompleted(completions, previewKey, routine.id)}
+                    color={routinePointColor(routine)}
+                    isFirst={index === 0}
+                    onToggle={noop}
+                    onEdit={noop}
+                    subtitle={subtitleOf(routine, previewKey)}
+                    failed={failedOf(routine, previewKey)}
+                    streak={previewStreaks.get(routine.id)}
+                  />
+                ))}
             </View>
           )}
         </View>
@@ -541,7 +557,7 @@ export function RoutineScreen({
                 </Text>
               </Pressable>
             </View>
-            {routines.length > 0 ? (
+            {dayRoutines.length > 0 ? (
               <Animated.Text
                 style={[
                   styles.counter,

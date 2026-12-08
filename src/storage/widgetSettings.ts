@@ -83,12 +83,13 @@ export const WIDGET_STATS_CAPACITY: Record<WidgetSize, number> = {
  *
  * - 주간: 7개 점 한 줄이라 소 2 · 중 3 · 대 8(2열 × 4줄)
  * - 월간: 1~말일을 **작은 정사각형 두 줄(16열 × 2줄)** 로 접어 보여 주므로
- *   한 줄 높이가 훨씬 낮다 — 소 3 · 중 4 · 대 18(3열 × 6줄)
+ *   한 줄 높이가 훨씬 낮다 — 소 3 · 중 4 · 대 15(3열 × 5줄)
  * - 연간: 52주 잔디라 주간과 같은 2 · 3 · 8
  */
 export function statsCapacity(size: WidgetSize, period: WidgetStatsPeriod): number {
   if (period === 'month') {
-    if (size === 'large') return 18;
+    // 대형: 3열 × 5줄 — 칸 아래 '오늘 n/m' 줄이 들어갈 자리를 남긴다
+    if (size === 'large') return 15;
     return size === 'medium' ? 4 : 3;
   }
   if (period === 'week') return WIDGET_STATS_CAPACITY[size];
@@ -100,7 +101,7 @@ export function statsCapacity(size: WidgetSize, period: WidgetStatsPeriod): numb
  * 달성률 위젯을 여러 칸 그리드로 그릴 때의 열 수.
  *
  * 월간은 하루를 작은 정사각 타일 하나로 접어 그리므로 한 칸이 낮아,
- * 대형에서 3열 × 6줄 = 18개까지 넣을 수 있다. 주간·연간은 시각화가 한 줄이라 2열.
+ * 대형에서 3열 × 5줄 = 15개까지 넣는다 (칸 아래 '오늘 n/m' 줄 자리). 주간·연간은 시각화가 한 줄이라 2열.
  * 소형·중형은 한 줄씩 늘어놓는 목록이라 1열이다.
  */
 export function statsGridColumns(size: WidgetSize, period: WidgetStatsPeriod): number {

@@ -5,7 +5,7 @@ import { emojiFont } from '../constants/emojiFont';
 
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
-import type { CompletionLog, Routine } from '../models/types';
+import type { CompletionLog, CountLog, Routine } from '../models/types';
 import { isAndroidWidgetAvailable, isIOSWidgetAvailable } from '../storage/androidWidget';
 import { buildStatsWidgetPayload, buildTodayWidgetPayload } from '../storage/widgetSnapshot';
 import {
@@ -24,6 +24,8 @@ import { formatKoreanDate, fromDateKey } from '../utils/date';
 interface WidgetScreenProps {
   routines: Routine[];
   completions: CompletionLog;
+  /** 하루 목표 횟수 루틴의 날짜별 횟수 — 월간 미리보기의 '오늘 n/m'·덜 한 칸 */
+  counts?: CountLog;
   todayDateKey: string;
   bottomPadding: number;
   settings: WidgetSettings;
@@ -68,6 +70,7 @@ const PERIOD_LABEL: Record<WidgetStatsPeriod, string> = {
 export function WidgetScreen({
   routines,
   completions,
+  counts,
   todayDateKey,
   bottomPadding,
   settings,
@@ -85,8 +88,8 @@ export function WidgetScreen({
     [routines, completions, settings, today],
   );
   const statsPayload = useMemo(
-    () => buildStatsWidgetPayload(routines, completions, settings, today),
-    [routines, completions, settings, today],
+    () => buildStatsWidgetPayload(routines, completions, settings, today, counts),
+    [routines, completions, settings, today, counts],
   );
 
   const selectedIds = settings.selectedRoutineIds;
@@ -279,7 +282,7 @@ export function WidgetScreen({
 
       <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
         크기·기간을 고르면 미리보기와 위젯 스냅샷이 바로 함께 바뀌어요.{'\n'}
-        대형은 체크 18개(2열 × 9줄), 달성률은 주간·연간 8개(2열 × 4줄) · 월간 18개(3열 × 6줄)까지
+        대형은 체크 18개(2열 × 9줄), 달성률은 주간·연간 8개(2열 × 4줄) · 월간 15개(3열 × 5줄)까지
         보여요.
       </Text>
     </ScrollView>

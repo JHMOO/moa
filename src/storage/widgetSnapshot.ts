@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { routinePointColor } from '../constants/emojiPalette';
-import type { CompletionLog, ISODateKey, PersistedState, Routine } from '../models/types';
+import type { CompletionLog, CountLog, ISODateKey, PersistedState, Routine } from '../models/types';
 import { startOfWeek, toDateKey } from '../utils/date';
 import { isRestDay } from '../utils/targets';
 import { getCurrentStreak, getRoutineWeekProgress, getWeekDays, isCompleted } from '../utils/week';
@@ -100,6 +100,8 @@ export interface WidgetMonthCell {
   done: boolean;
   isToday: boolean;
   isFuture: boolean;
+  /** 하루 목표 횟수 루틴만: 그날 누른 횟수 — 덜 한 날은 채운 만큼, '이하'를 넘긴 날은 빨간 테두리 */
+  count?: number;
 }
 
 /** 달성률 위젯의 연간 칸 하나 */
@@ -147,6 +149,8 @@ export interface WidgetStatsItem {
   restDays?: number[];
   /** 세기 시작한 날 (루틴을 만든 날) — 이보다 앞 칸은 흐리게 (노션 4-2) */
   startKey?: string;
+  /** 하루 목표 횟수 루틴만: 목표·방식·오늘 횟수 (월간 대형 칸 아래 '오늘 2/3 이상') */
+  daily?: { target: number; mode: 'atLeast' | 'atMost'; today: number };
 }
 
 /** ② 달성률 위젯 (주간 · 월간 · 연간) */
@@ -315,6 +319,7 @@ export function buildStatsWidgetPayload(
   log: CompletionLog,
   settings: WidgetSettings,
   reference: Date = new Date(),
+  counts: CountLog = {},
 ): WidgetStatsPayload {
   const size = settings.statsSize;
   const period: StatsPeriod = isPeriodAllowed(size, settings.statsPeriod)
@@ -347,7 +352,11 @@ export function buildStatsWidgetPayload(
   }
   const doneDatesOf = (routineId: string) => doneDatesByRoutine.get(routineId) ?? new Set<string>();
 
+  const todayKey = toDateKey(reference);
   const allItems: WidgetStatsItem[] = visible.map((routineStat) => {
+    const routine = routineStat.routine;
+    const hasTarget = typeof routine.dailyTarget === 'number' && routine.dailyTarget >= 1;
+    const countOn = (dateKey: string) => counts[`${dateKey}#${routine.id}`] ?? 0;
     const base: WidgetStatsItem = {
       id: routineStat.routine.id,
       title: routineStat.routine.title,
@@ -359,6 +368,15 @@ export function buildStatsWidgetPayload(
       isGoalReached: routineStat.isGoalReached,
       ...(routineStat.routine.restDays?.length ? { restDays: routineStat.routine.restDays } : {}),
       ...(routineStat.startKey ? { startKey: routineStat.startKey } : {}),
+      ...(hasTarget
+        ? {
+            daily: {
+              target: routine.dailyTarget as number,
+              mode: routine.targetMode === 'atMost' ? ('atMost' as const) : ('atLeast' as const),
+              today: countOn(todayKey),
+            },
+          }
+        : {}),
     };
     // 루틴을 만들기 전 칸은 미래 칸처럼 흐리게 (노션 4-2)
     const beforeStart = (dateKey: string, done: boolean) => !done && dateKey < routineStat.startKey;
@@ -383,6 +401,7 @@ export function buildStatsWidgetPayload(
                 done: doneDates.has(cell.dateKey),
                 isToday: cell.isToday,
                 isFuture: cell.isFuture || beforeStart(cell.dateKey, doneDates.has(cell.dateKey)),
+                ...(hasTarget ? { count: countOn(cell.dateKey) } : {}),
               }
             : null,
         ),
@@ -440,6 +459,7 @@ export function buildWidgetSnapshot(
             // 기간마다 대형 기준으로 만든다 (위젯 크기는 홈 화면에서 정해진다)
             { ...settings, statsSize: 'large', statsPeriod: period },
             reference,
+            state.counts,
           ),
         ]),
       )
@@ -456,7 +476,13 @@ export function buildWidgetSnapshot(
     accentDark: appearance.accentDark ?? appearance.accentColor,
     config: settings,
     today: buildTodayWidgetPayload(state.routines, state.completions, settings, reference),
-    stats: buildStatsWidgetPayload(state.routines, state.completions, settings, reference),
+    stats: buildStatsWidgetPayload(
+      state.routines,
+      state.completions,
+      settings,
+      reference,
+      state.counts,
+    ),
     ...(periods ? { periods } : {}),
     ...countedFor(state, toDateKey(reference)),
   };

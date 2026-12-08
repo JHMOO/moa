@@ -97,6 +97,8 @@ struct MoaPalette {
   var futureCell: Color { isDark ? Color(hex: "#3F4249") : track.opacity(0.45) }
   /// 진행 바 트랙: 다크에서는 미래 칸과 같은 톤
   var barTrack: Color { isDark ? Color(hex: "#3F4249") : track }
+  /// '이하' 목표를 넘긴 날·횟수 (앱 theme.danger 와 같은 색)
+  var danger: Color { isDark ? Color(hex: "#FF6B61") : Color(hex: "#E5484D") }
 
   init(snapshot: MoaSnapshot?, scheme: ColorScheme) {
     switch snapshot?.themeMode {
@@ -175,7 +177,8 @@ enum MoaCapacity {
     let large = family == .systemLarge
     let medium = family == .systemMedium
     switch period {
-    case "month": return large ? 18 : (medium ? 4 : 3)
+    // 대형 월간: 3열 × 5줄 — 칸 아래 '오늘 n/m' 줄 자리를 남긴다
+    case "month": return large ? 15 : (medium ? 4 : 3)
     case "week": return large ? 8 : (medium ? 3 : 2)
     default: return large ? 8 : 2
     }
@@ -458,6 +461,13 @@ struct StatsWidgetView: View {
 
   private let periodTitle = ["week": "이번 주 달성", "month": "이번 달 달성", "year": "올해 달성"]
 
+  /// "2026년 12월 · 1일~31일" → "12월 1일~31일" (한 줄 헤더용)
+  static func shortRange(_ label: String) -> String {
+    var text = label
+    if let range = text.range(of: #"^\d{4}년\s*"#, options: .regularExpression) { text.removeSubrange(range) }
+    return text.replacingOccurrences(of: " · ", with: " ")
+  }
+
   var body: some View {
     let palette = MoaPalette(snapshot: entry.snapshot, scheme: scheme)
     content(palette: palette)
@@ -477,8 +487,40 @@ struct StatsWidgetView: View {
       let total = max(stats.items.count + (stats.hiddenCount ?? 0), all.count)
       let percent = Int((stats.ratio * 100).rounded())
       let columns = MoaCapacity.statsColumns(family, period: period)
+      // 대형 월간: 제목·기간·일자·퍼센트를 한 줄에 같은 높이로 — 루틴 칸에 자리를 더 준다
+      let oneLine = family == .systemLarge && period == "month"
+      let nowKey = MoaDate.key(for: entry.date)
 
-      VStack(alignment: .leading, spacing: 7) {
+      VStack(alignment: .leading, spacing: oneLine ? 6 : 7) {
+        if oneLine {
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(stats.title ?? periodTitle[period] ?? "달성률")
+              .font(.system(size: metrics.title, weight: .bold))
+              .tracking(-0.4)
+              .foregroundStyle(palette.label)
+              .lineLimit(1)
+              .layoutPriority(1)
+            Text(Self.shortRange(stats.rangeLabel ?? ""))
+              .font(.system(size: metrics.subtitle))
+              .foregroundStyle(palette.secondary)
+              .lineLimit(1)
+            Spacer(minLength: 0)
+            if let done = stats.completedTotal, let den = stats.denominatorTotal {
+              Text("\(done)/\(den)")
+                .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                .contentTransition(.numericText())
+                .foregroundStyle(palette.secondary)
+                .lineLimit(1)
+            }
+            Text("\(percent)%")
+              .font(.system(size: metrics.title, weight: .bold).monospacedDigit())
+              .contentTransition(.numericText())
+              .foregroundStyle(palette.label)
+              .lineLimit(1)
+              .layoutPriority(1)
+          }
+          .padding(.horizontal, 2)
+        } else {
         MoaHeader(
           title: stats.title ?? periodTitle[period] ?? "달성률",
           subtitle: stats.rangeLabel ?? "",
@@ -500,7 +542,9 @@ struct StatsWidgetView: View {
               .foregroundStyle(palette.label)
           }
         }
-        MoaProgressBar(ratio: stats.ratio, color: palette.accent, track: palette.barTrack, height: metrics.barHeight)
+        }
+        MoaProgressBar(ratio: stats.ratio, color: palette.accent, track: palette.barTrack,
+                       height: oneLine ? 3.5 : metrics.barHeight)
 
         if shown.isEmpty {
           Text("표시할 루틴이 없어요.")
@@ -515,7 +559,8 @@ struct StatsWidgetView: View {
                 ForEach(row) { item in
                   // 칸 전체가 버튼: 누르면 앱을 열지 않고 오늘 체크가 바뀐다 (오늘 위젯과 같은 방식)
                   Button(intent: ToggleRoutineIntent(routineId: item.id, source: "stats-\(period)")) {
-                    StatsCell(item: item, period: period, unit: stats.unit ?? "", palette: palette)
+                    StatsCell(item: item, period: period, unit: stats.unit ?? "", palette: palette,
+                              counted: entry.snapshot?.counted?[item.id], nowKey: nowKey)
                       .frame(maxWidth: .infinity, alignment: .topLeading)
                       .contentShape(Rectangle())
                   }
@@ -548,6 +593,7 @@ struct StatsWidgetView: View {
         MoaFooter(hidden: max(0, total - shown.count), metrics: metrics, palette: palette)
       }
       .padding(metrics.padding)
+      .padding(.top, oneLine ? -3 : 0)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     } else {
       MoaMessage(text: "앱을 한 번 열면 달성률이 나타나요.", palette: palette)
@@ -614,9 +660,14 @@ struct StatsCell: View {
   let period: String
   let unit: String
   let palette: MoaPalette
+  /// 하루 목표 횟수 루틴만 (월간): 목표·방식·오늘 횟수
+  var counted: MoaCounted? = nil
+  var nowKey: String = ""
 
   var body: some View {
     let color = Color(hex: item.color)
+    let daily = period == "month" && (counted?.target ?? 0) >= 1 ? counted : nil
+    let today = daily?.day == nowKey ? (daily?.today ?? 0) : 0
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 4) {
         Text(item.emoji).font(MoaEmoji.font(size: 13)).frame(width: 18)
@@ -639,9 +690,13 @@ struct StatsCell: View {
           .frame(maxWidth: .infinity)
       } else if period == "month", let cells = item.monthCells {
         MonthTiles(cells: cells.compactMap { $0 }, color: color, columns: 16, rows: 2, cell: 6,
-                   restDays: item.restDays, palette: palette)
+                   restDays: item.restDays, palette: palette, daily: daily, todayCount: today)
       } else if period == "year", let weeks = item.yearWeeks {
         YearGrass(weeks: weeks, color: color, restDays: item.restDays, palette: palette)
+      }
+      if let daily {
+        DailyLine(today: today, target: daily.target ?? 1, atMost: daily.mode == "atMost",
+                  color: color, palette: palette)
       }
     }
     .padding(.horizontal, 4)
@@ -709,6 +764,49 @@ struct TileGridShape: Shape {
   }
 }
 
+/// '오늘 5/8 이상' · '오늘 2/1 이하 · 초과' — 미만 기본 글자색, 달성 루틴 색, 초과 빨강
+struct DailyLine: View {
+  let today: Int
+  let target: Int
+  let atMost: Bool
+  let color: Color
+  let palette: MoaPalette
+
+  var body: some View {
+    let over = atMost && today > target
+    let reached = atMost ? !over : today >= target
+    let number = over ? palette.danger : (reached ? color : palette.label)
+    (Text("오늘 ").foregroundStyle(palette.secondary)
+      + Text("\(today)/\(target)").bold().foregroundStyle(number)
+      + Text(atMost ? (over ? " 이하 · 초과" : " 이하") : " 이상")
+        .foregroundStyle(over ? palette.danger : palette.secondary))
+      .font(.system(size: 9.5).monospacedDigit())
+      .lineLimit(1)
+  }
+}
+
+/// 덜 한 날: 칸 아래부터 횟수/목표 만큼만 채운 사각형 (칸 크기는 TileGridShape 와 같은 계산)
+struct PartialTileShape: Shape {
+  let parts: [(Int, Int, CGFloat)]
+  let columns: Int
+  let rows: Int
+  let maxSide: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    let (side, gap) = TileGridShape.layout(width: rect.width, columns: columns, maxSide: maxSide, gapRatio: 0, minGap: 1)
+    var path = Path()
+    for (c, r, fraction) in parts where c < columns && r < rows && fraction > 0 {
+      let h = max(1, side * min(1, fraction))
+      let origin = CGPoint(x: rect.minX + CGFloat(c) * (side + gap),
+                           y: rect.minY + CGFloat(r) * (side + gap) + side - h)
+      let radius = min(max(0.5, side * 0.28), h / 2)
+      path.addRoundedRect(in: CGRect(origin: origin, size: CGSize(width: side, height: h)),
+                          cornerSize: CGSize(width: radius, height: radius))
+    }
+    return path
+  }
+}
+
 /// 이번 달 1일~말일을 작은 정사각형 (기본 16열 × 2줄, 소형 11열 × 3줄) 으로 접어 그린다.
 /// 칸 폭은 주어진 너비에 맞춰 줄어든다. 오늘은 루틴 색 테두리.
 struct MonthTiles: View {
@@ -720,6 +818,28 @@ struct MonthTiles: View {
   /// 쉬는 요일 (0=일 ~ 6=토) — 안 한 쉬는 날은 미래 칸처럼 옅게
   var restDays: [Int]? = nil
   let palette: MoaPalette
+  /// 하루 목표 횟수 루틴: 덜 한 날은 채운 만큼, '이하'를 넘긴 날은 빨간 테두리
+  var daily: MoaCounted? = nil
+  /// 오늘 횟수 (위젯에서 누른 것까지) — 오늘 칸은 스냅샷 칸 대신 이 값을 쓴다
+  var todayCount: Int = 0
+
+  private func countOf(_ day: MoaMonthCell) -> Int { day.isToday ? todayCount : (day.count ?? 0) }
+
+  private func isOver(_ day: MoaMonthCell) -> Bool {
+    guard let daily, daily.mode == "atMost", !day.isFuture else { return false }
+    return countOf(day) > (daily.target ?? 1)
+  }
+
+  private var partial: PartialTileShape {
+    var parts: [(Int, Int, CGFloat)] = []
+    if let daily, daily.mode != "atMost" {
+      let target = CGFloat(max(1, daily.target ?? 1))
+      for (index, day) in cells.enumerated() where !day.done && !day.isFuture && countOf(day) > 0 {
+        parts.append((index % columns, index / columns, CGFloat(countOf(day)) / target))
+      }
+    }
+    return PartialTileShape(parts: parts, columns: columns, rows: rows, maxSide: cell)
+  }
 
   private func shape(_ include: (MoaMonthCell) -> Bool) -> TileGridShape {
     var positions: [(Int, Int)] = []
@@ -752,7 +872,12 @@ struct MonthTiles: View {
       shape { !$0.done && !$0.isFuture && !rest($0) }.fill(tinted ? Color.white.opacity(0.25) : palette.emptyCell)
       shape { !$0.done && ($0.isFuture || rest($0)) }.fill(tinted ? Color.white.opacity(0.1) : palette.futureCell)
       shape { $0.done }.fill(color)
-      shape { $0.isToday }.stroke(color, lineWidth: 1)
+      if daily != nil {
+        partial.fill(color)
+        shape { isOver($0) }.fill(palette.danger.opacity(0.25))
+        shape { isOver($0) }.stroke(palette.danger, lineWidth: 1)
+      }
+      shape { $0.isToday && !isOver($0) }.stroke(color, lineWidth: 1)
     }
     .frame(maxWidth: CGFloat(columns) * cell + CGFloat(columns - 1) * gap, alignment: .leading)
     .frame(height: CGFloat(rows) * cell + CGFloat(rows - 1) * gap)

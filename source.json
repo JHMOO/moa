@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "42",
+          "date": "2026-12-08T04:17:44Z",
+          "size": 32883992,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b42.ipa",
+          "localizedDescription": "빌드 42 · fb929f3 · [앱 w27] 이번 주 띠: 오늘 원에 물결 두 겹이 출렁이는 물 게이지(다 채우면 멈추고 꽉 찬 파랑, 동작 줄이기 설정 존중)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "41",
           "date": "2026-12-08T03:53:26Z",
           "size": 32882660,
@@ -31,15 +40,6 @@
           "size": 32882029,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b40.ipa",
           "localizedDescription": "빌드 40 · e943420 · 주간 띠: 천천히 밀어도 넘어가게(빼앗긴 제스처도 손 뗀 것처럼 판단, 반대 방향 튕김 무시), 하루 넘기다 주가 바뀔 때 새 주가 먼저 비치던 프레임 제거",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "38",
-          "date": "2026-12-08T03:03:32Z",
-          "size": 32881070,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b38.ipa",
-          "localizedDescription": "빌드 38 · 02153fc · 주간 띠: 개수 배지 빼고 편집 버튼 키움, 띠 밀면 한 주씩 이동, 주가 바뀌면 띠가 미끄러짐, 맨 위 당김 바운스 제거, 좌우 넘길 때 세로 스크롤 잠금 [앱 w24]",
           "minOSVersion": "17.0"
         }
       ],

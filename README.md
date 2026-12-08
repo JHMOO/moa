@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-2C7FF9?style=flat-square" />
+  <img alt="version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-2C7FF9?style=flat-square" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo%20SDK-58-111111?style=flat-square" />
-  <img alt="Android 홈 위젯" src="https://img.shields.io/badge/%ED%99%88%20%EC%9C%84%EC%A0%AF-Android-2C7FF9?style=flat-square" />
+  <img alt="Android·iOS 홈 위젯" src="https://img.shields.io/badge/%ED%99%88%20%EC%9C%84%EC%A0%AF-Android%C2%B7iOS-2C7FF9?style=flat-square" />
   <img alt="라이트·다크" src="https://img.shields.io/badge/%ED%85%8C%EB%A7%88-%EB%9D%BC%EC%9D%B4%ED%8A%B8%C2%B7%EB%8B%A4%ED%81%AC-111111?style=flat-square" />
 </p>
 
@@ -45,7 +45,8 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 | **연속** | `🔥 29일`처럼 이어진 기록이 줄마다 보여요. |
 | **날짜** | 좌우로 밀거나 달력에서 과거를 골라 지난 기록도 고쳐요. |
 | **달성률** | 주간 표 · 월간 타일 · 연간 잔디, 세 가지로 봐요. |
-| **위젯** | 안드로이드 홈 화면에서 앱을 열지 않고 바로 체크해요. |
+| **위젯** | 안드로이드와 아이폰 홈 화면에서 앱을 열지 않고 바로 체크해요. |
+| **건강 연동** | 걸음·운동 같은 건강 앱 기록이 쌓이면 맞는 루틴이 자동으로 체크돼요. |
 | **백업** | 설정에서 JSON 파일로 내보내고 다시 불러와요. |
 
 ## 화면
@@ -71,9 +72,11 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 
 - **한 줄 체크** — 이모지와 이름, 오른쪽 동그란 체크. 카드 없이 1px 헤어라인으로만 나눠요.
 - **날짜 넘기기** — 화면을 좌우로 밀면 전날·다음날. 달력에서 과거 날짜를 골라도 되고, 미래는 오늘까지만 열려요. 지난 날의 체크도 그 자리에서 고칠 수 있어요.
-- **순서 편집** — `편집`을 누르고 `≡` 핸들을 끌어 순서를 바꿔요. 저장하면 위젯에도 그대로 반영돼요.
+- **순서 편집** — 편집 모드에서 끌어서 순서를 바꿔요. 저장하면 위젯에도 그대로 반영돼요.
 - **일괄 삭제 · 실행 취소** — 여러 개를 골라 지우고, 5초 안에 `실행 취소`를 누르면 기록까지 되살아나요.
 - **첫 화면 추천** — 루틴이 없을 때 추천 4개를 눌러 바로 시작할 수 있어요.
+- **카드 보기** — 루틴을 3열 카드로 볼 수 있어요. 설정에서 리스트/카드 중 고르고, 카드를 끌면 자리가 바뀌어요.
+- **이번 주 띠** — 화면 위 띠에 요일마다 달성률이 차오르고, 누르면 그날로 이동해요. 밀면 한 주씩 넘어가요.
 
 ### 리마인더
 
@@ -86,6 +89,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - 루틴을 **길게 누르면** 그날의 기록 시트가 열려요.
 - 루틴마다 단위를 정해 두면(`잔`, `쪽`, `km`, `분` …) `−  5.2  +` 처럼 숫자로 남길 수 있어요.
 - 숫자를 적으면 그날 완료로도 체크되고, 적은 내용은 루틴 이름 아래 한 줄로 남아요.
+- **하루 목표 횟수** — `물 8잔 이상`처럼 횟수 목표를 정할 수 있어요. 누를 때마다 +1씩 쌓이고, 기록 시트에서 조정해요. 목표에 못 닿으면 빨갛게 표시돼요.
 
 ### 연속 기록 (스트릭)
 
@@ -93,14 +97,25 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - **주 1~6회 루틴** 은 주간 목표를 채운 주가 몇 주 연속인지 세요. 쉬는 날이 있는 루틴을 매일로 세면 의욕이 꺾이니까요.
 - 2회 이상일 때만 `🔥`와 함께 줄에 표시해요.
 
+### 쉬는 날
+
+- 쉬는 날로 정한 날은 달성률에서 빼고 옅게 보여요. 위젯에도 같은 기준이 적용돼요. 못 지킨 날이 아니라, 처음부터 쉬기로 한 날이니까요.
+
+### 건강 앱 연동
+
+- 아이폰 건강 앱의 걸음·운동·물·스트레칭·마음챙김 기록이 목표에 닿으면, 연결해 둔 루틴이 자동으로 완료돼요.
+- 건강 앱 권한이 없는 빌드에서는 연동 메뉴 자체가 보이지 않아요.
+
 ### 달성률
 
 - **주간** — 루틴마다 월~일 도트와 `4 / 5회` 진행을 표로 봐요.
 - **월간** — 2열 정사각 타일로 한 달을 채워요. 루틴별 달성률과 `26 / 26일`.
 - **연간** — 12 × 31 도트 매트릭스. 루틴의 포인트 색으로 칠해진 365일 잔디예요.
+- **만든 날부터 계산** — 루틴을 만든 날부터 분모에 넣어요. 그 전 칸은 흐리게 표시돼요.
+- **달성 카드 공유** — 오른쪽 위 `공유`로 지금 기간의 달성률 화면을 이미지로 공유해요.
 - 화면을 좌우로 밀거나 아래 기간 바에서 **지난 기간**을 넘겨 봐요. 같은 기간을 한 번 더 누르면 오늘로 돌아와요.
 
-### 위젯 (안드로이드)
+### 위젯
 
 | 위젯 | 내용 |
 | --- | --- |
@@ -111,11 +126,13 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - 앱의 위젯 탭에서 **보여 줄 루틴과 기간**을 고를 수 있어요.
 - **라이트 / 다크**를 기기 테마에 맞춰 바로 따라가요. 앱과 같은 스냅샷·포인트 컬러를 써요.
 - 위젯은 네이티브 코드라 **Expo Go에서는 보이지 않아요.** APK나 개발 빌드로 설치해야 나와요.
-- 아이폰 홈 화면 위젯(WidgetKit)은 아직 없어요. [앞으로](#앞으로) 참고.
+- **아이폰 위젯** — 오늘의 루틴 위젯과 달성률 위젯(주·월·연을 각각 골라 배치)이 있어요. 위젯에서 눌러 바로 체크되고, 자정이 지나면 앱을 열지 않아도 오늘로 바뀌어요.
 
 ### 설정
 
 - 테마 — **시스템 / 라이트 / 다크** (다크는 순수 블랙 대신 짙은 회색 `#1C1C1E`)
+- 보기 방식 — **리스트 / 카드(3열 그리드)**
+- 디자인 — **기본(평면) / 뉴모피즘**
 - 햅틱 진동 켜기 / 끄기
 - 백업 — 내보내기 · 불러오기
 
@@ -124,6 +141,18 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - 설정 → 백업 → **내보내기** 로 루틴·체크·기록 전체를 JSON 파일 하나로 저장해요. 공유 시트로 드라이브·메일·파일 앱에 두면 돼요.
 - **불러오기** 로 그 파일을 고르면 그대로 되살아나요. 앱을 지우거나 폰을 바꾸기 전에 한 번씩 저장해 두세요.
 - 형식이 다른 파일은 `모아 백업 파일이 아니에요`라고 알려 주고 아무것도 바꾸지 않아요.
+
+## v1.2.0에서 더해진 것
+
+- **iOS 홈 화면 위젯** — 오늘의 루틴 체크와 달성률 위젯, 위젯에서 바로 체크
+- **건강 앱 연동** — 걸음·운동·물·스트레칭·마음챙김으로 자동 완료
+- **쉬는 날** 지정과 달성률·위젯 반영
+- **하루 목표 횟수** (이상/이하) — 누를 때마다 +1
+- **카드 보기**와 **이번 주 띠**, **달성 카드 공유**
+- 달성률은 루틴을 **만든 날부터** 계산
+- 새 디자인 **뉴모피즘** 옵션과 토스페이스 이모지 서체
+
+자세한 변경 기록은 [CHANGELOG.md](CHANGELOG.md) 에 있어요.
 
 ## v1.1.0에서 더해진 것
 
@@ -146,7 +175,9 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - **Expo SDK 58** · React Native 0.88.1 · TypeScript
 - AsyncStorage (로컬 저장) · expo-notifications (리마인더) · expo-file-system / document-picker / sharing (백업)
 - 안드로이드 위젯 — Kotlin `AppWidgetProvider` + `RemoteViews` (Expo 설정 플러그인 `plugins/withAndroidWidgets`로 주입), 앱이 만든 JSON 스냅샷을 읽어 그려요
-- 빌드 — EAS Build
+- iOS 위젯 — Swift `WidgetKit` + App Group (`targets/widget`, `@bacons/apple-targets`), 안드로이드와 같은 JSON 스냅샷을 읽어요
+- 건강 연동 — 자체 Expo 모듈 `modules/moa-health` (HealthKit)
+- 빌드 — EAS Build · GitHub Actions (릴리스를 발행하면 서명 없는 iOS IPA를 만들어 릴리스에 붙여요)
 
 ## 직접 빌드하기
 
@@ -174,6 +205,8 @@ src/hooks/              루틴 저장소, 설정, 스와이프, 오늘 날짜
 src/storage/            로컬 저장, 백업, 리마인더, 위젯 스냅샷
 src/utils/              날짜 · 기간 · 주간 집계 · 스트릭
 plugins/android-widget/ 안드로이드 위젯 (Kotlin, 레이아웃, 리소스)
+targets/widget/         iOS 위젯 (Swift WidgetKit)
+modules/                자체 네이티브 모듈 (iOS 위젯 브리지, 건강 연동)
 docs/                   DEVELOPMENT.md · 스크린샷 · 스토어 프리뷰
 ```
 
@@ -181,6 +214,5 @@ docs/                   DEVELOPMENT.md · 스크린샷 · 스토어 프리뷰
 
 ## 앞으로
 
-- iOS 홈 화면 위젯 (WidgetKit + App Group)
 - 스플래시 화면
 - 스토어 배포 (Google Play)

@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "40",
+          "date": "2026-12-08T03:45:01Z",
+          "size": 32882029,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b40.ipa",
+          "localizedDescription": "빌드 40 · e943420 · 주간 띠: 천천히 밀어도 넘어가게(빼앗긴 제스처도 손 뗀 것처럼 판단, 반대 방향 튕김 무시), 하루 넘기다 주가 바뀔 때 새 주가 먼저 비치던 프레임 제거",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "38",
           "date": "2026-12-08T03:03:32Z",
           "size": 32881070,
@@ -31,15 +40,6 @@
           "size": 32879472,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b37.ipa",
           "localizedDescription": "빌드 37 · f329a41 · 루틴 화면 위쪽을 '이번 주' 띠로: 요일 동그라미가 달성률만큼 차오름, 눌러서 날짜 이동, 편집은 날짜 범위 줄 오른쪽 [앱 w23]",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "36",
-          "date": "2026-12-08T01:51:03Z",
-          "size": 32877728,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b36.ipa",
-          "localizedDescription": "빌드 36 · b5dc42a · feat(달성률): 루틴 만든 날부터 분모 계산, 만들기 전 칸은 흐리게 (노션 4-1, 4-2)",
           "minOSVersion": "17.0"
         }
       ],

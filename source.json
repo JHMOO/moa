@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "38",
+          "date": "2026-12-08T03:03:32Z",
+          "size": 32881070,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b38.ipa",
+          "localizedDescription": "빌드 38 · 02153fc · 주간 띠: 개수 배지 빼고 편집 버튼 키움, 띠 밀면 한 주씩 이동, 주가 바뀌면 띠가 미끄러짐, 맨 위 당김 바운스 제거, 좌우 넘길 때 세로 스크롤 잠금 [앱 w24]",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "37",
           "date": "2026-12-08T02:33:12Z",
           "size": 32879472,
@@ -31,15 +40,6 @@
           "size": 32877728,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b36.ipa",
           "localizedDescription": "빌드 36 · b5dc42a · feat(달성률): 루틴 만든 날부터 분모 계산, 만들기 전 칸은 흐리게 (노션 4-1, 4-2)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "35",
-          "date": "2026-12-07T22:10:44Z",
-          "size": 32875650,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b35.ipa",
-          "localizedDescription": "빌드 35 · 1d88fce · fix(iOS 위젯): '이하' 목표 루틴은 앱을 안 열어도 새 날 달성으로 채움 / 설정: 디자인 기본(평면)을 앞·기본값으로, 항목 간격 넓힘",
           "minOSVersion": "17.0"
         }
       ],

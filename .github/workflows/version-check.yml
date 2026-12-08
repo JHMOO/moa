@@ -1,0 +1,53 @@
+# 버전 규칙 검사 (AGENTS.md의 "버전 규칙" 참고)
+# - 앱 코드를 바꾼 PR은 main보다 패치 버전이 올라가 있어야 한다
+# - app.json과 package.json의 버전이 서로 맞아야 한다
+name: Version check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 패치 버전이 올라갔는지 확인
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch origin "$BASE_REF"
+          BASE_VERSION=$(git show "origin/$BASE_REF:app.json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).expo.version))")
+          HEAD_VERSION=$(node -p "require('./app.json').expo.version")
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          echo "base=$BASE_VERSION head=$HEAD_VERSION package=$PKG_VERSION"
+
+          if [ "$HEAD_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::app.json($HEAD_VERSION)과 package.json($PKG_VERSION)의 버전이 다릅니다. npm run version:patch 로 맞추세요."
+            exit 1
+          fi
+
+          CHANGED=$(git diff --name-only "origin/$BASE_REF"...HEAD)
+          if echo "$CHANGED" | grep -qE '^(src/|App\.tsx|index\.ts|targets/|modules/|plugins/)'; then
+            node -e "
+              const cmp = (a, b) => {
+                const pa = a.split('.').map(Number);
+                const pb = b.split('.').map(Number);
+                for (let i = 0; i < 3; i += 1) {
+                  if (pa[i] !== pb[i]) return pa[i] - pb[i];
+                }
+                return 0;
+              };
+              if (cmp('$HEAD_VERSION', '$BASE_VERSION') <= 0) {
+                console.error('::error::앱 코드를 바꿨는데 버전이 올라가지 않았습니다. npm run version:patch 를 실행하세요.');
+                process.exit(1);
+              }
+            "
+          fi
+          echo "버전 검사 통과"

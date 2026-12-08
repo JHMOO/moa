@@ -17,13 +17,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/showcase/preview-01.png" width="236" alt="오늘의 루틴 화면" />
-  <img src="docs/showcase/preview-02.png" width="236" alt="수치와 메모 기록" />
-  <img src="docs/showcase/preview-03.png" width="236" alt="주간·월간·연간 달성률" />
+  <img src="docs/appstore/store-01.jpg" width="236" alt="하루 습관, 탭 한 번으로 체크" />
+  <img src="docs/appstore/store-02.jpg" width="236" alt="이번 주 띠" />
+  <img src="docs/appstore/store-03.jpg" width="236" alt="한 달이 한눈에, 달성률" />
 </p>
 <p align="center">
-  <img src="docs/showcase/preview-04.png" width="236" alt="안드로이드 홈 화면 위젯" />
-  <img src="docs/showcase/preview-05.png" width="236" alt="다크 모드" />
+  <img src="docs/appstore/store-04.jpg" width="236" alt="오늘의 루틴 위젯" />
+  <img src="docs/appstore/store-05.jpg" width="236" alt="주간·월간·연간 달성률 위젯" />
 </p>
 
 ---

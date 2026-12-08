@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "53",
+          "date": "2026-12-08T12:42:05Z",
+          "size": 32899460,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b53.ipa",
+          "localizedDescription": "빌드 53 · 0e5b6b2 · [앱 w38] 위젯 탭: 루틴 선택·완료 표시를 위로, 아래에 종류×크기 미리보기 전부, 설명문 제거 / iOS 달성률 위젯을 주·월·연 3개로 분리",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "52",
           "date": "2026-12-08T11:47:37Z",
           "size": 32900073,
@@ -31,15 +40,6 @@
           "size": 32884143,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b51.ipa",
           "localizedDescription": "빌드 51 · 9213b41 · [앱 w36] 체크 시 강제 종료 수정: 물 높이(JS)와 물결 흐름(네이티브) 애니메이션을 다른 뷰로 분리",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "50",
-          "date": "2026-12-08T08:54:50Z",
-          "size": 32884061,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b50.ipa",
-          "localizedDescription": "빌드 50 · 3639134 · [앱 w35] 체크 시 강제 종료 수정: react-native-svg 제거, 사인 물결을 1pt 막대로 그림",
           "minOSVersion": "17.0"
         }
       ],

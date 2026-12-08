@@ -18,7 +18,9 @@ import { routinePointColor } from '../constants/emojiPalette';
 import type { CompletionLog, CountLog, EntryLog, Routine } from '../models/types';
 import { countLabel, isTargetFailed, isRestDay } from '../utils/targets';
 import { SCREEN_PADDING, useTheme } from '../theme';
-import { WEEKDAY_LABELS, addDays, fromDateKey, toDateKey, weekdayIndex } from '../utils/date';
+import { addDays, fromDateKey, startOfWeek, toDateKey } from '../utils/date';
+import { routineStartKey } from '../utils/periods';
+import { WeekStrip, type WeekStripDay } from '../components/WeekStrip';
 import { completionKey, getDayProgress, isCompleted } from '../utils/week';
 import { formatStreak, getRoutineStreak } from '../utils/streak';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -65,7 +67,8 @@ interface RoutineScreenProps {
 /**
  * 루틴 화면 (예전 '오늘' 탭).
  *
- * - 좌상단 날짜를 누르면 달력에서 **과거 날짜**를 고를 수 있고,
+ * - 위쪽 '이번 주' 띠: 요일 동그라미가 그날 달성률만큼 차오르고, 누르면 그 날로 간다.
+ * - 날짜 범위(12월 7일 ~ 13일 ▾)를 누르면 달력에서 **과거 날짜**를 고를 수 있고,
  *   화면을 좌→우로 스와이프하면 전날, 우→좌로 스와이프하면 다음날로 간다 (오늘까지만).
  *   손가락을 따라 화면이 밀리고, 넘으면 새 날짜가 반대쪽에서 미끄러져 들어온다.
  *   오늘에서 미래로 밀면 고무줄처럼 조금만 따라오고 제자리로 돌아온다.
@@ -160,27 +163,14 @@ export function RoutineScreen({
     return parts.join(' · ') || null;
   };
 
-  // ── 모션: 오늘 진행 막대가 차오르고, 모두 끝낸 순간 한 번 반짝인다
-  const progressAnim = useRef(new Animated.Value(dayProgress.ratio)).current;
-  const doneGlow = useRef(new Animated.Value(0)).current;
+  // ── 모션: 모두 끝낸 순간 개수 배지가 한 번 톡 튄다
   const counterPop = useRef(new Animated.Value(1)).current;
   const lastProgressRef = useRef({ dateKey, allDone: dayProgress.allDone });
   useEffect(() => {
-    Animated.timing(progressAnim, {
-      toValue: dayProgress.ratio,
-      duration: 420,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
     const last = lastProgressRef.current;
     lastProgressRef.current = { dateKey, allDone: dayProgress.allDone };
     // 같은 날에서 방금 '모두 완료'가 됐을 때만 (날짜를 넘겨서 완료된 날을 볼 때는 조용히)
     if (dayProgress.allDone && !last.allDone && last.dateKey === dateKey) {
-      doneGlow.setValue(0);
-      Animated.sequence([
-        Animated.timing(doneGlow, { toValue: 1, duration: 180, useNativeDriver: false }),
-        Animated.timing(doneGlow, { toValue: 0, duration: 520, useNativeDriver: false }),
-      ]).start();
       counterPop.setValue(1);
       Animated.sequence([
         Animated.timing(counterPop, { toValue: 1.18, duration: 140, useNativeDriver: true }),
@@ -192,7 +182,58 @@ export function RoutineScreen({
         }),
       ]).start();
     }
-  }, [dayProgress.ratio, dayProgress.allDone, dateKey, progressAnim, doneGlow, counterPop]);
+  }, [dayProgress.allDone, dateKey, counterPop]);
+
+  // ── 이번 주 띠: 보고 있는 날짜가 속한 주 (월~일)
+  const weekStart = useMemo(() => startOfWeek(date), [date]);
+  /** 루틴마다 시작한 날 — 만들기 전 날은 분모에서 뺀다 */
+  const startKeys = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const routine of routines) map.set(routine.id, routineStartKey(routine, completions));
+    return map;
+  }, [routines, completions]);
+  const weekDays = useMemo<WeekStripDay[]>(() => {
+    const list: WeekStripDay[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      const day = addDays(weekStart, i);
+      const key = toDateKey(day);
+      const active = routines.filter((r) => (startKeys.get(r.id) ?? '') <= key);
+      const ratio = key > todayDateKey ? 0 : getDayProgress(active, completions, key).ratio;
+      list.push({ key, day: day.getDate(), ratio });
+    }
+    return list;
+  }, [weekStart, routines, startKeys, completions, todayDateKey]);
+  const weekTitle = useMemo(() => {
+    const weeksAgo = Math.round(
+      (startOfWeek(fromDateKey(todayDateKey)).getTime() - weekStart.getTime()) /
+        (7 * 24 * 60 * 60 * 1000),
+    );
+    if (weeksAgo <= 0) return '이번 주';
+    if (weeksAgo === 1) return '지난주';
+    return `${weeksAgo}주 전`;
+  }, [todayDateKey, weekStart]);
+  const weekRangeLabel = useMemo(() => {
+    const end = addDays(weekStart, 6);
+    const thisYear = fromDateKey(todayDateKey).getFullYear();
+    const year = weekStart.getFullYear() !== thisYear ? `${weekStart.getFullYear()}년 ` : '';
+    const endLabel =
+      end.getMonth() === weekStart.getMonth()
+        ? `${end.getDate()}일`
+        : `${end.getMonth() + 1}월 ${end.getDate()}일`;
+    return `${year}${weekStart.getMonth() + 1}월 ${weekStart.getDate()}일 ~ ${endLabel}`;
+  }, [weekStart, todayDateKey]);
+  const onShiftDateRef = useRef(onShiftDate);
+  onShiftDateRef.current = onShiftDate;
+  const selectDay = useCallback(
+    (key: string) => {
+      if (key === dateKey || key > todayDateKey) return;
+      const diff = Math.round(
+        (fromDateKey(key).getTime() - fromDateKey(dateKey).getTime()) / (24 * 60 * 60 * 1000),
+      );
+      if (diff !== 0) onShiftDateRef.current(diff);
+    },
+    [dateKey, todayDateKey],
+  );
 
   /** 순서 편집 모드인지 */
   const [isEditing, setEditing] = useState(false);
@@ -406,139 +447,107 @@ export function RoutineScreen({
 
   return (
     <View style={styles.root} {...panHandlers}>
-      {/* 상단 날짜·편집 버튼은 고정 — 날짜를 넘기면 숫자만 바뀐다 */}
+      {/* 상단 이번 주 띠·편집 버튼은 고정 — 날짜를 넘기면 고른 동그라미만 바뀐다 */}
       <View style={styles.fixedHeader}>
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={[styles.year, { color: colors.secondaryLabel }]}>
-              {date.getFullYear()}
-            </Text>
-            <View style={styles.dateRow}>
+        <View style={styles.headerTopRow}>
+          <Pressable
+            onPress={onOpenDatePicker}
+            accessibilityRole="button"
+            accessibilityLabel={`${weekRangeLabel}, 날짜 선택`}
+            accessibilityHint="달력에서 과거 날짜를 고를 수 있습니다."
+            hitSlop={8}
+            style={({ pressed }) => [styles.rangeButton, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <Text style={[styles.range, { color: colors.secondaryLabel }]}>{weekRangeLabel}</Text>
+            <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
+          </Pressable>
+          <View style={styles.headerButtons}>
+            {isEditing ? (
               <Pressable
-                onPress={onOpenDatePicker}
+                onPress={deleteSelected}
+                disabled={selectedIds.size === 0}
                 accessibilityRole="button"
-                accessibilityLabel="날짜 선택"
-                accessibilityHint="달력에서 과거 날짜를 고를 수 있습니다."
-                hitSlop={8}
-                style={({ pressed }) => [styles.dateButton, { opacity: pressed ? 0.5 : 1 }]}
-              >
-                <Text style={[styles.date, { color: colors.label }]}>
-                  {date.getMonth() + 1}.{date.getDate()}{' '}
-                  <Text style={[styles.weekday, { color: colors.secondaryLabel }]}>
-                    {WEEKDAY_LABELS[weekdayIndex(date)]}
-                  </Text>
-                </Text>
-                <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
-              </Pressable>
-
-              {isToday ? null : (
-                <Pressable
-                  onPress={onJumpToToday}
-                  accessibilityRole="button"
-                  accessibilityLabel="오늘로 돌아가기"
-                  hitSlop={8}
-                  style={({ pressed }) => [
-                    styles.todayBadge,
-                    {
-                      backgroundColor: colors.tintSoft,
-                      opacity: pressed ? 0.6 : 1,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.todayBadgeText, { color: colors.tint }]}>오늘로</Text>
-                </Pressable>
-              )}
-            </View>
-          </View>
-
-          <View style={styles.headerRight}>
-            <View style={styles.headerButtons}>
-              {isEditing ? (
-                <Pressable
-                  onPress={deleteSelected}
-                  disabled={selectedIds.size === 0}
-                  accessibilityRole="button"
-                  accessibilityLabel={`선택한 루틴 ${selectedIds.size}개 삭제`}
-                  hitSlop={8}
-                  style={({ pressed }) => [
-                    styles.editButton,
-                    {
-                      backgroundColor: colors.danger,
-                      opacity: selectedIds.size === 0 ? 0.35 : pressed ? 0.7 : 1,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.editButtonText, { color: '#FFFFFF' }]}>
-                    {selectedIds.size > 0 ? `삭제 ${selectedIds.size}` : '삭제'}
-                  </Text>
-                </Pressable>
-              ) : null}
-              <Pressable
-                onPress={isEditing ? finishEditing : startEditing}
-                accessibilityRole="button"
-                accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
+                accessibilityLabel={`선택한 루틴 ${selectedIds.size}개 삭제`}
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.editButton,
                   {
-                    backgroundColor: isEditing ? colors.label : colors.fill,
-                    opacity: pressed ? 0.7 : 1,
+                    backgroundColor: colors.danger,
+                    opacity: selectedIds.size === 0 ? 0.35 : pressed ? 0.7 : 1,
                   },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.editButtonText,
-                    {
-                      color: isEditing ? colors.background : colors.secondaryLabel,
-                    },
-                  ]}
-                >
-                  {isEditing ? '완료' : '편집'}
+                <Text style={[styles.editButtonText, { color: '#FFFFFF' }]}>
+                  {selectedIds.size > 0 ? `삭제 ${selectedIds.size}` : '삭제'}
                 </Text>
               </Pressable>
-            </View>
-
-            <Animated.Text
-              style={[
-                styles.counter,
-                { color: colors.tertiaryLabel, transform: [{ scale: counterPop }] },
+            ) : null}
+            <Pressable
+              onPress={isEditing ? finishEditing : startEditing}
+              accessibilityRole="button"
+              accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.editButton,
+                {
+                  backgroundColor: isEditing ? colors.label : colors.fill,
+                  opacity: pressed ? 0.7 : 1,
+                },
               ]}
             >
-              <Text style={{ color: colors.label, fontWeight: '700' }}>
-                {dayProgress.completed}
+              <Text
+                style={[
+                  styles.editButtonText,
+                  { color: isEditing ? colors.background : colors.secondaryLabel },
+                ]}
+              >
+                {isEditing ? '완료' : '편집'}
               </Text>
-              {' / '}
-              {dayProgress.total}
-            </Animated.Text>
+            </Pressable>
           </View>
         </View>
-        {routines.length > 0 ? (
-          <View style={[styles.progressTrack, { backgroundColor: colors.track }]}>
-            <Animated.View
-              style={[
-                styles.progressFill,
-                {
-                  backgroundColor: colors.tint,
-                  width: progressAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ['0%', '100%'],
-                  }),
-                },
-              ]}
-            />
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.progressGlow,
-                {
-                  backgroundColor: '#FFFFFF',
-                  opacity: doneGlow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }),
-                },
-              ]}
-            />
+
+        <View style={styles.header}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: colors.label }]}>{weekTitle}</Text>
+            {isToday ? null : (
+              <Pressable
+                onPress={onJumpToToday}
+                accessibilityRole="button"
+                accessibilityLabel="오늘로 돌아가기"
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.todayBadge,
+                  { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Text style={[styles.todayBadgeText, { color: colors.tint }]}>오늘로</Text>
+              </Pressable>
+            )}
           </View>
-        ) : null}
+          <Animated.View
+            style={[
+              styles.counterBadge,
+              { backgroundColor: colors.fill, transform: [{ scale: counterPop }] },
+            ]}
+          >
+            <Text style={[styles.counter, { color: colors.tertiaryLabel }]}>
+              <Text style={{ color: colors.label, fontWeight: '800' }}>
+                {dayProgress.completed}
+              </Text>
+              /{dayProgress.total}
+            </Text>
+          </Animated.View>
+        </View>
+
+        <View style={styles.weekStrip}>
+          <WeekStrip
+            days={weekDays}
+            selectedKey={dateKey}
+            todayKey={todayDateKey}
+            onSelect={selectDay}
+          />
+        </View>
       </View>
       <View style={styles.pager}>
         <Animated.View
@@ -740,66 +749,52 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 10,
   },
-  progressTrack: {
-    height: 3,
-    borderRadius: 1.5,
-    overflow: 'hidden',
-    marginBottom: 8,
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 30,
+    paddingTop: 6,
   },
-  progressFill: {
-    height: 3,
-    borderRadius: 1.5,
+  rangeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
-  progressGlow: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+  range: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: -0.1,
   },
   header: {
-    paddingTop: 8,
-    paddingBottom: 14,
+    paddingTop: 2,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  headerLeft: {
+  titleRow: {
     flex: 1,
-    gap: 2,
-  },
-  headerRight: {
-    alignItems: 'flex-end',
-    gap: 8,
-    paddingTop: 2,
-  },
-  year: {
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-  dateRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  dateButton: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  date: {
-    fontSize: 32,
+  title: {
+    fontSize: 30,
     fontWeight: '800',
-    letterSpacing: -1.2,
-    // 큰 숫자는 글자 앞 여백(side bearing)이 커서 위 연도보다 안쪽으로 밀려 보인다 — 살짝 당겨 맞춘다
-    marginLeft: -1.5,
+    letterSpacing: -1,
+    marginLeft: -1,
   },
-  weekday: {
-    fontSize: 20,
-    fontWeight: '600',
-    letterSpacing: -0.4,
+  counterBadge: {
+    paddingHorizontal: 14,
+    height: 34,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekStrip: {
+    paddingTop: 14,
+    paddingBottom: 12,
   },
   chevron: {
     fontSize: 13,
@@ -812,7 +807,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
   },
   todayBadgeText: {
     fontSize: 11.5,
@@ -838,7 +832,7 @@ const styles = StyleSheet.create({
   },
   counter: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   list: {

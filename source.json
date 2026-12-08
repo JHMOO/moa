@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "47",
+          "date": "2026-12-08T07:18:22Z",
+          "size": 32884012,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b47.ipa",
+          "localizedDescription": "빌드 47 · bdb0e93 · [앱 w32] 오늘 원 물: 구름 같던 물결 → 컵 속 물처럼 수면이 좌우로 기울며 찰랑임",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "46",
           "date": "2026-12-08T06:02:43Z",
           "size": 32884357,
@@ -31,15 +40,6 @@
           "size": 32884014,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b45.ipa",
           "localizedDescription": "빌드 45 · c41deaa · [앱 w30] 주간 띠 원 채움을 'N / M' 숫자와 같은 기준(그날 보이는 루틴 전부)으로 — 새 루틴 뒤늦게 체크 시 100%로 차던 문제",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "44",
-          "date": "2026-12-08T05:13:09Z",
-          "size": 32884273,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b44.ipa",
-          "localizedDescription": "빌드 44 · c662c05 · [앱 w29] 주간 띠: 주마다 고정 자리에 그리고 띠만 옮김(되돌리기 없음 → 번쩍임 원천 제거), 물결 두 겹을 더 길고 또렷하게",
           "minOSVersion": "17.0"
         }
       ],

@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "52",
+          "date": "2026-12-08T11:47:37Z",
+          "size": 32900073,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b52.ipa",
+          "localizedDescription": "빌드 52 · 452b5a3 · [앱 w37] 대형 월간 위젯: 한 줄 헤더, 횟수 루틴 '오늘 n/m' 줄·덜 한 날 부분 채움·이하 초과 빨간 테두리, 최대 15개",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "51",
           "date": "2026-12-08T09:22:50Z",
           "size": 32884143,
@@ -31,15 +40,6 @@
           "size": 32884061,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b50.ipa",
           "localizedDescription": "빌드 50 · 3639134 · [앱 w35] 체크 시 강제 종료 수정: react-native-svg 제거, 사인 물결을 1pt 막대로 그림",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "49",
-          "date": "2026-12-08T08:31:07Z",
-          "size": 33373351,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b49.ipa",
-          "localizedDescription": "빌드 49 · fae52ec · [앱 w34] 오늘 원 물: react-native-svg 사인 물결 두 겹이 옆으로 흐르는 물 채움 (참고 GIF 느낌)",
           "minOSVersion": "17.0"
         }
       ],

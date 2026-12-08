@@ -2,8 +2,8 @@
   "name": "모아",
   "identifier": "com.jhmo.dailyroutine.source",
   "subtitle": "모아 베타",
-  "sourceURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/source.json",
-  "iconURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/icon.png",
+  "sourceURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json",
+  "iconURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/icon.png",
   "tintColor": "#2C7FF9",
   "apps": [
     {
@@ -12,7 +12,7 @@
       "developerName": "JHMOO",
       "subtitle": "하루 루틴 체크",
       "localizedDescription": "모아: 하루 루틴을 체크하고 달성률을 모아 보는 앱. 홈 화면 위젯 지원.",
-      "iconURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/icon.png",
+      "iconURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/icon.png",
       "tintColor": "#2C7FF9",
       "versions": [
         {
@@ -20,7 +20,7 @@
           "buildVersion": "46",
           "date": "2026-12-08T06:02:43Z",
           "size": 32884357,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b46.ipa",
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b46.ipa",
           "localizedDescription": "빌드 46 · 5d5fa0c · [앱 w31] 루틴은 만든 날부터 시작: 그 전 날짜엔 카드·진행률·주 띠에서 제외",
           "minOSVersion": "17.0"
         },
@@ -29,7 +29,7 @@
           "buildVersion": "45",
           "date": "2026-12-08T05:57:27Z",
           "size": 32884014,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b45.ipa",
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b45.ipa",
           "localizedDescription": "빌드 45 · c41deaa · [앱 w30] 주간 띠 원 채움을 'N / M' 숫자와 같은 기준(그날 보이는 루틴 전부)으로 — 새 루틴 뒤늦게 체크 시 100%로 차던 문제",
           "minOSVersion": "17.0"
         },
@@ -38,7 +38,7 @@
           "buildVersion": "44",
           "date": "2026-12-08T05:13:09Z",
           "size": 32884273,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b44.ipa",
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b44.ipa",
           "localizedDescription": "빌드 44 · c662c05 · [앱 w29] 주간 띠: 주마다 고정 자리에 그리고 띠만 옮김(되돌리기 없음 → 번쩍임 원천 제거), 물결 두 겹을 더 길고 또렷하게",
           "minOSVersion": "17.0"
         }

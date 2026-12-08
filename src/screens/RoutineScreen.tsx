@@ -107,6 +107,30 @@ export function RoutineScreen({
   const date = useMemo(() => fromDateKey(dateKey), [dateKey]);
   const isToday = dateKey === todayDateKey;
 
+  const dayProgress = useMemo(
+    () => getDayProgress(routines, completions, dateKey),
+    [routines, completions, dateKey],
+  );
+  // ── 모션: 모두 끝낸 순간 개수가 한 번 톡 튄다
+  const counterPop = useRef(new Animated.Value(1)).current;
+  const lastProgressRef = useRef({ dateKey, allDone: dayProgress.allDone });
+  useEffect(() => {
+    const last = lastProgressRef.current;
+    lastProgressRef.current = { dateKey, allDone: dayProgress.allDone };
+    if (dayProgress.allDone && !last.allDone && last.dateKey === dateKey) {
+      counterPop.setValue(1);
+      Animated.sequence([
+        Animated.timing(counterPop, { toValue: 1.18, duration: 140, useNativeDriver: true }),
+        Animated.spring(counterPop, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 16,
+          bounciness: 10,
+        }),
+      ]).start();
+    }
+  }, [dayProgress.allDone, dateKey, counterPop]);
+
   /** 줄마다 연속 기록 (보고 있는 날짜 기준) */
   const streaks = useMemo(() => {
     const map = new Map<string, string | null>();
@@ -478,49 +502,65 @@ export function RoutineScreen({
               </Pressable>
             )}
           </View>
-          <View style={styles.headerButtons}>
-            {isEditing ? (
+          <View style={styles.headerRight}>
+            <View style={styles.headerButtons}>
+              {isEditing ? (
+                <Pressable
+                  onPress={deleteSelected}
+                  disabled={selectedIds.size === 0}
+                  accessibilityRole="button"
+                  accessibilityLabel={`선택한 루틴 ${selectedIds.size}개 삭제`}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.editButton,
+                    {
+                      backgroundColor: colors.danger,
+                      opacity: selectedIds.size === 0 ? 0.35 : pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.editButtonText, { color: '#FFFFFF' }]}>
+                    {selectedIds.size > 0 ? `삭제 ${selectedIds.size}` : '삭제'}
+                  </Text>
+                </Pressable>
+              ) : null}
               <Pressable
-                onPress={deleteSelected}
-                disabled={selectedIds.size === 0}
+                onPress={isEditing ? finishEditing : startEditing}
                 accessibilityRole="button"
-                accessibilityLabel={`선택한 루틴 ${selectedIds.size}개 삭제`}
+                accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.editButton,
                   {
-                    backgroundColor: colors.danger,
-                    opacity: selectedIds.size === 0 ? 0.35 : pressed ? 0.7 : 1,
+                    backgroundColor: isEditing ? colors.label : colors.fill,
+                    opacity: pressed ? 0.7 : 1,
                   },
                 ]}
               >
-                <Text style={[styles.editButtonText, { color: '#FFFFFF' }]}>
-                  {selectedIds.size > 0 ? `삭제 ${selectedIds.size}` : '삭제'}
+                <Text
+                  style={[
+                    styles.editButtonText,
+                    { color: isEditing ? colors.background : colors.secondaryLabel },
+                  ]}
+                >
+                  {isEditing ? '완료' : '편집'}
                 </Text>
               </Pressable>
-            ) : null}
-            <Pressable
-              onPress={isEditing ? finishEditing : startEditing}
-              accessibilityRole="button"
-              accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.editButton,
-                {
-                  backgroundColor: isEditing ? colors.label : colors.fill,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Text
+            </View>
+            {routines.length > 0 ? (
+              <Animated.Text
                 style={[
-                  styles.editButtonText,
-                  { color: isEditing ? colors.background : colors.secondaryLabel },
+                  styles.counter,
+                  { color: colors.tertiaryLabel, transform: [{ scale: counterPop }] },
                 ]}
               >
-                {isEditing ? '완료' : '편집'}
-              </Text>
-            </Pressable>
+                <Text style={{ color: colors.label, fontWeight: '700' }}>
+                  {dayProgress.completed}
+                </Text>
+                {' / '}
+                {dayProgress.total}
+              </Animated.Text>
+            ) : null}
           </View>
         </View>
 
@@ -806,22 +846,31 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.2,
   },
+  headerRight: {
+    alignItems: 'flex-end',
+    gap: 8,
+  },
   headerButtons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   editButton: {
-    paddingHorizontal: 18,
-    height: 38,
+    paddingHorizontal: 12,
+    height: 30,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   editButtonText: {
-    fontSize: 15,
+    fontSize: 12.5,
     fontWeight: '700',
     letterSpacing: -0.2,
+  },
+  counter: {
+    fontSize: 15,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   list: {
     marginTop: 2,

@@ -130,8 +130,7 @@ export function usePageSwipe({ onSwipe, canGoNext, enabled = true }: PageSwipeOp
           return;
         }
         const threshold = Math.min(64, widthRef.current * 0.16);
-        const farEnough =
-          Math.abs(gesture.dx) > threshold || Math.abs(gesture.vx) > 0.45;
+        const farEnough = Math.abs(gesture.dx) > threshold || Math.abs(gesture.vx) > 0.45;
         const toNext = gesture.dx < 0;
 
         if (!farEnough || (toNext && !canNextRef.current)) {
@@ -152,6 +151,10 @@ export function usePageSwipe({ onSwipe, canGoNext, enabled = true }: PageSwipeOp
 interface PagerSwipeOptions extends PageSwipeOptions {
   /** 이전(과거)으로 넘어갈 수 있는지 */
   canGoPrev?: boolean;
+  /** true 를 돌려주면 이번 밀기는 잡지 않는다 (예: 위쪽 주간 띠 위에서 민 경우) */
+  shouldIgnore?: () => boolean;
+  /** 가로 밀기를 잡았을 때 true, 끝났을 때 false — 그동안 세로 스크롤을 잠근다 */
+  onActiveChange?: (active: boolean) => void;
 }
 
 /**
@@ -170,6 +173,8 @@ export function usePagerSwipe({
   canGoNext,
   canGoPrev = true,
   enabled = true,
+  shouldIgnore,
+  onActiveChange,
 }: PagerSwipeOptions) {
   const { width } = useWindowDimensions();
   /** 가운데 페이지 기준 이동량 (0 = 지금 화면이 정확히 가운데) */
@@ -185,6 +190,10 @@ export function usePagerSwipe({
   canPrevRef.current = canGoPrev;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
+  const ignoreRef = useRef(shouldIgnore);
+  ignoreRef.current = shouldIgnore;
+  const activeRef = useRef(onActiveChange);
+  activeRef.current = onActiveChange;
   const busyRef = useRef(false);
   /** 넘김마다 번호를 매겨, 앞선 넘김의 안전장치가 다음 넘김을 취소하지 않게 한다 */
   const seqRef = useRef(0);
@@ -209,15 +218,21 @@ export function usePagerSwipe({
     };
 
     const shouldCapture = (dx: number, dy: number) =>
-      enabledRef.current && !busyRef.current && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4;
+      enabledRef.current &&
+      !busyRef.current &&
+      !ignoreRef.current?.() &&
+      Math.abs(dx) > 10 &&
+      Math.abs(dx) > Math.abs(dy) * 1.4;
 
     return PanResponder.create({
       onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponderCapture: (_event, gesture) => shouldCapture(gesture.dx, gesture.dy),
+      onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+        shouldCapture(gesture.dx, gesture.dy),
       onMoveShouldSetPanResponder: (_event, gesture) => shouldCapture(gesture.dx, gesture.dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         translateX.stopAnimation();
+        activeRef.current?.(true);
       },
       onPanResponderMove: (_event, gesture) => {
         let dx = gesture.dx;
@@ -228,6 +243,7 @@ export function usePagerSwipe({
         translateX.setValue(Math.max(-pageWidth, Math.min(pageWidth, dx)));
       },
       onPanResponderRelease: (_event, gesture) => {
+        activeRef.current?.(false);
         const pageWidth = widthRef.current;
         const threshold = Math.min(64, pageWidth * 0.16);
         const farEnough = Math.abs(gesture.dx) > threshold || Math.abs(gesture.vx) > 0.45;
@@ -268,6 +284,7 @@ export function usePagerSwipe({
         });
       },
       onPanResponderTerminate: () => {
+        activeRef.current?.(false);
         busyRef.current = false;
         springBack();
       },

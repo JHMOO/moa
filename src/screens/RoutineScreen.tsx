@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -107,10 +106,6 @@ export function RoutineScreen({
   const { colors } = useTheme();
   const date = useMemo(() => fromDateKey(dateKey), [dateKey]);
   const isToday = dateKey === todayDateKey;
-  const dayProgress = useMemo(
-    () => getDayProgress(routines, completions, dateKey),
-    [routines, completions, dateKey],
-  );
 
   /** 줄마다 연속 기록 (보고 있는 날짜 기준) */
   const streaks = useMemo(() => {
@@ -163,28 +158,9 @@ export function RoutineScreen({
     return parts.join(' · ') || null;
   };
 
-  // ── 모션: 모두 끝낸 순간 개수 배지가 한 번 톡 튄다
-  const counterPop = useRef(new Animated.Value(1)).current;
-  const lastProgressRef = useRef({ dateKey, allDone: dayProgress.allDone });
-  useEffect(() => {
-    const last = lastProgressRef.current;
-    lastProgressRef.current = { dateKey, allDone: dayProgress.allDone };
-    // 같은 날에서 방금 '모두 완료'가 됐을 때만 (날짜를 넘겨서 완료된 날을 볼 때는 조용히)
-    if (dayProgress.allDone && !last.allDone && last.dateKey === dateKey) {
-      counterPop.setValue(1);
-      Animated.sequence([
-        Animated.timing(counterPop, { toValue: 1.18, duration: 140, useNativeDriver: true }),
-        Animated.spring(counterPop, {
-          toValue: 1,
-          useNativeDriver: true,
-          speed: 16,
-          bounciness: 10,
-        }),
-      ]).start();
-    }
-  }, [dayProgress.allDone, dateKey, counterPop]);
-
   // ── 이번 주 띠: 보고 있는 날짜가 속한 주 (월~일)
+  const onShiftDateRef = useRef(onShiftDate);
+  onShiftDateRef.current = onShiftDate;
   const weekStart = useMemo(() => startOfWeek(date), [date]);
   /** 루틴마다 시작한 날 — 만들기 전 날은 분모에서 뺀다 */
   const startKeys = useMemo(() => {
@@ -192,17 +168,27 @@ export function RoutineScreen({
     for (const routine of routines) map.set(routine.id, routineStartKey(routine, completions));
     return map;
   }, [routines, completions]);
-  const weekDays = useMemo<WeekStripDay[]>(() => {
-    const list: WeekStripDay[] = [];
-    for (let i = 0; i < 7; i += 1) {
-      const day = addDays(weekStart, i);
-      const key = toDateKey(day);
-      const active = routines.filter((r) => (startKeys.get(r.id) ?? '') <= key);
-      const ratio = key > todayDateKey ? 0 : getDayProgress(active, completions, key).ratio;
-      list.push({ key, day: day.getDate(), ratio });
-    }
-    return list;
+  /** [지난주, 이번 주, 다음 주] — 띠를 밀 때 옆 주가 바로 보이도록 미리 계산해 둔다 */
+  const weeks = useMemo<[WeekStripDay[], WeekStripDay[], WeekStripDay[]]>(() => {
+    const build = (offset: number) => {
+      const list: WeekStripDay[] = [];
+      for (let i = 0; i < 7; i += 1) {
+        const day = addDays(weekStart, offset * 7 + i);
+        const key = toDateKey(day);
+        const active = routines.filter((r) => (startKeys.get(r.id) ?? '') <= key);
+        const ratio = key > todayDateKey ? 0 : getDayProgress(active, completions, key).ratio;
+        list.push({ key, day: day.getDate(), ratio });
+      }
+      return list;
+    };
+    return [build(-1), build(0), build(1)];
   }, [weekStart, routines, startKeys, completions, todayDateKey]);
+  const canGoNextWeek = toDateKey(addDays(weekStart, 7)) <= todayDateKey;
+  const swipeWeek = useCallback((direction: -1 | 1) => {
+    onShiftDateRef.current(direction * 7);
+  }, []);
+  /** 손가락이 위쪽 주간 띠에 닿아 있는지 — 그 밀기는 아래 하루 넘김이 잡지 않는다 */
+  const stripTouchRef = useRef(false);
   const weekTitle = useMemo(() => {
     const weeksAgo = Math.round(
       (startOfWeek(fromDateKey(todayDateKey)).getTime() - weekStart.getTime()) /
@@ -222,8 +208,6 @@ export function RoutineScreen({
         : `${end.getMonth() + 1}월 ${end.getDate()}일`;
     return `${year}${weekStart.getMonth() + 1}월 ${weekStart.getDate()}일 ~ ${endLabel}`;
   }, [weekStart, todayDateKey]);
-  const onShiftDateRef = useRef(onShiftDate);
-  onShiftDateRef.current = onShiftDate;
   const selectDay = useCallback(
     (key: string) => {
       if (key === dateKey || key > todayDateKey) return;
@@ -241,6 +225,11 @@ export function RoutineScreen({
   const [draftOrder, setDraftOrder] = useState<string[] | null>(null);
   /** 드래그 중인지 — 그동안은 좌우 날짜 넘김을 잠근다 */
   const [isDragging, setDragging] = useState(false);
+  /** 좌우로 날짜를 넘기는 중인지 — 그동안은 세로 스크롤을 잠가 화면이 대각선으로 흔들리지 않게 */
+  const [isPaging, setPaging] = useState(false);
+  /** 맨 위인지 — 맨 위에서는 아래로 당겨도 늘어나지 않게(바운스는 아래쪽만) */
+  const [atTop, setAtTop] = useState(true);
+  const atTopRef = useRef(true);
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollOffsetRef = useRef(0);
@@ -249,7 +238,13 @@ export function RoutineScreen({
   const [previewOffset, setPreviewOffset] = useState(0);
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+    const y = event.nativeEvent.contentOffset.y;
+    scrollOffsetRef.current = y;
+    const top = y <= 1;
+    if (top !== atTopRef.current) {
+      atTopRef.current = top;
+      setAtTop(top);
+    }
   };
   const syncPreviewOffset = () => setPreviewOffset(Math.max(0, scrollOffsetRef.current));
 
@@ -337,6 +332,8 @@ export function RoutineScreen({
     onSwipe: shiftDate,
     canGoNext: !isToday,
     enabled: !isEditing && !isDragging,
+    shouldIgnore: () => stripTouchRef.current,
+    onActiveChange: setPaging,
   });
 
   /** 카드 방식에서 카드 한 장의 폭 (화면 폭 − 좌우 여백을 3등분) */
@@ -461,6 +458,26 @@ export function RoutineScreen({
             <Text style={[styles.range, { color: colors.secondaryLabel }]}>{weekRangeLabel}</Text>
             <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
           </Pressable>
+        </View>
+
+        <View style={styles.header}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: colors.label }]}>{weekTitle}</Text>
+            {isToday ? null : (
+              <Pressable
+                onPress={onJumpToToday}
+                accessibilityRole="button"
+                accessibilityLabel="오늘로 돌아가기"
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.todayBadge,
+                  { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Text style={[styles.todayBadgeText, { color: colors.tint }]}>오늘로</Text>
+              </Pressable>
+            )}
+          </View>
           <View style={styles.headerButtons}>
             {isEditing ? (
               <Pressable
@@ -507,45 +524,26 @@ export function RoutineScreen({
           </View>
         </View>
 
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            <Text style={[styles.title, { color: colors.label }]}>{weekTitle}</Text>
-            {isToday ? null : (
-              <Pressable
-                onPress={onJumpToToday}
-                accessibilityRole="button"
-                accessibilityLabel="오늘로 돌아가기"
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.todayBadge,
-                  { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
-                <Text style={[styles.todayBadgeText, { color: colors.tint }]}>오늘로</Text>
-              </Pressable>
-            )}
-          </View>
-          <Animated.View
-            style={[
-              styles.counterBadge,
-              { backgroundColor: colors.fill, transform: [{ scale: counterPop }] },
-            ]}
-          >
-            <Text style={[styles.counter, { color: colors.tertiaryLabel }]}>
-              <Text style={{ color: colors.label, fontWeight: '800' }}>
-                {dayProgress.completed}
-              </Text>
-              /{dayProgress.total}
-            </Text>
-          </Animated.View>
-        </View>
-
-        <View style={styles.weekStrip}>
+        <View
+          style={styles.weekStrip}
+          onTouchStart={() => {
+            stripTouchRef.current = true;
+          }}
+          onTouchEnd={() => {
+            stripTouchRef.current = false;
+          }}
+          onTouchCancel={() => {
+            stripTouchRef.current = false;
+          }}
+        >
           <WeekStrip
-            days={weekDays}
+            weeks={weeks}
             selectedKey={dateKey}
             todayKey={todayDateKey}
             onSelect={selectDay}
+            onSwipeWeek={swipeWeek}
+            canGoNext={canGoNextWeek}
+            enabled={!isEditing}
           />
         </View>
       </View>
@@ -568,7 +566,9 @@ export function RoutineScreen({
               onMomentumScrollEnd={syncPreviewOffset}
               onScroll={handleScroll}
               scrollEventThrottle={16}
-              scrollEnabled={!isDragging}
+              scrollEnabled={!isDragging && !isPaging}
+              bounces={!atTop}
+              overScrollMode={atTop ? 'never' : 'always'}
               contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
               showsVerticalScrollIndicator={false}
             >
@@ -785,13 +785,6 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
     marginLeft: -1,
   },
-  counterBadge: {
-    paddingHorizontal: 14,
-    height: 34,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   weekStrip: {
     paddingTop: 14,
     paddingBottom: 12,
@@ -816,24 +809,19 @@ const styles = StyleSheet.create({
   headerButtons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   editButton: {
-    paddingHorizontal: 12,
-    height: 30,
+    paddingHorizontal: 18,
+    height: 38,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   editButtonText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  counter: {
     fontSize: 15,
     fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.2,
   },
   list: {
     marginTop: 2,

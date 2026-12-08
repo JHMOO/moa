@@ -1,9 +1,9 @@
-import { memo, useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { withAlpha } from '../constants/emojiPalette';
 import { useTheme } from '../theme';
-import { WEEKDAY_LABELS } from '../utils/date';
+import { WEEKDAY_LABELS, fromDateKey } from '../utils/date';
 
 export interface WeekStripDay {
   /** `YYYY-MM-DD` */
@@ -15,38 +15,184 @@ export interface WeekStripDay {
 }
 
 interface WeekStripProps {
-  /** 월요일부터 일요일까지 7일 */
-  days: WeekStripDay[];
+  /** [지난주, 이번 주, 다음 주] — 각각 월요일부터 일요일까지 7일 */
+  weeks: [WeekStripDay[], WeekStripDay[], WeekStripDay[]];
   selectedKey: string;
   todayKey: string;
   onSelect: (key: string) => void;
+  /** 띠를 밀어 한 주 넘겼을 때 — -1 = 지난주, +1 = 다음 주 */
+  onSwipeWeek: (direction: -1 | 1) => void;
+  /** 다음 주로 넘어갈 수 있는지 (이번 주면 고무줄 저항만) */
+  canGoNext: boolean;
+  /** 끌 수 있는 스위치 (순서 편집 중) */
+  enabled?: boolean;
 }
 
 const BUBBLE = 40;
 const RING_GAP = 3;
 const RING_WIDTH = 2;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * 이번 주 띠 — 요일마다 동그라미가 그날 달성률만큼 물처럼 차오른다.
  * 다 채운 날은 포인트 색으로 꽉 차고, 고른 날은 포인트 색 테두리, 오늘은 '오늘' 라벨.
  * 미래는 흐리게, 누를 수 없다.
+ *
+ * 띠는 [지난주 | 이번 주 | 다음 주] 세 장을 가로로 이어 붙인 페이저다.
+ * - 띠를 좌우로 밀면 손가락을 따라오다가 한 주 단위로 넘어간다.
+ * - 아래 루틴 화면을 넘기다 주가 바뀌면(월 → 지난주 일) 띠도 미끄러지며 넘어간다.
  */
-export function WeekStrip({ days, selectedKey, todayKey, onSelect }: WeekStripProps) {
+export function WeekStrip({
+  weeks,
+  selectedKey,
+  todayKey,
+  onSelect,
+  onSwipeWeek,
+  canGoNext,
+  enabled = true,
+}: WeekStripProps) {
+  const [width, setWidth] = useState(0);
+  const translateX = useRef(new Animated.Value(0)).current;
+  const widthRef = useRef(0);
+  widthRef.current = width;
+  const swipeRef = useRef(onSwipeWeek);
+  swipeRef.current = onSwipeWeek;
+  const canNextRef = useRef(canGoNext);
+  canNextRef.current = canGoNext;
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+  /** 띠를 밀어서 넘긴 경우 — 새 주가 그려지면 그냥 가운데로 되돌린다 */
+  const swipedRef = useRef(false);
+  const busyRef = useRef(false);
+
+  const weekKey = weeks[1][0]?.key ?? '';
+  const lastWeekKeyRef = useRef(weekKey);
+  useLayoutEffect(() => {
+    const last = lastWeekKeyRef.current;
+    lastWeekKeyRef.current = weekKey;
+    if (last === weekKey) return;
+    const w = widthRef.current;
+    if (swipedRef.current || !w || !last) {
+      swipedRef.current = false;
+      busyRef.current = false;
+      translateX.setValue(0);
+      return;
+    }
+    // 아래 화면을 넘기다 주가 바뀜 — 옛 주가 있던 자리에서 미끄러져 들어온다.
+    const gap = Math.round(
+      (fromDateKey(weekKey).getTime() - fromDateKey(last).getTime()) / WEEK_MS,
+    );
+    if (Math.abs(gap) !== 1) {
+      translateX.setValue(0);
+      return;
+    }
+    translateX.setValue(gap > 0 ? w : -w);
+    Animated.timing(translateX, {
+      toValue: 0,
+      duration: 280,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [weekKey, translateX]);
+
+  const panResponder = useMemo(() => {
+    const springBack = () =>
+      Animated.spring(translateX, {
+        toValue: 0,
+        useNativeDriver: true,
+        speed: 22,
+        bounciness: 0,
+      }).start();
+    const shouldCapture = (dx: number, dy: number) =>
+      enabledRef.current &&
+      !busyRef.current &&
+      Math.abs(dx) > 8 &&
+      Math.abs(dx) > Math.abs(dy) * 1.2;
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponderCapture: (_e, g) => shouldCapture(g.dx, g.dy),
+      onMoveShouldSetPanResponder: (_e, g) => shouldCapture(g.dx, g.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => translateX.stopAnimation(),
+      onPanResponderMove: (_e, g) => {
+        const w = widthRef.current;
+        let dx = g.dx;
+        if (dx < 0 && !canNextRef.current) dx = -Math.min(Math.abs(dx) * 0.24, 36);
+        translateX.setValue(Math.max(-w, Math.min(w, dx)));
+      },
+      onPanResponderRelease: (_e, g) => {
+        const w = widthRef.current;
+        const farEnough = Math.abs(g.dx) > Math.min(56, w * 0.15) || Math.abs(g.vx) > 0.4;
+        const toNext = g.dx < 0;
+        if (!w || !farEnough || (toNext && !canNextRef.current)) {
+          springBack();
+          return;
+        }
+        const direction: -1 | 1 = toNext ? 1 : -1;
+        busyRef.current = true;
+        const remaining = w - Math.abs(g.dx);
+        const speed = Math.max(Math.abs(g.vx), 1.1);
+        Animated.timing(translateX, {
+          toValue: -direction * w,
+          duration: Math.max(140, Math.min(280, remaining / speed)),
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start(({ finished }) => {
+          if (!finished) {
+            busyRef.current = false;
+            springBack();
+            return;
+          }
+          swipedRef.current = true;
+          swipeRef.current(direction);
+          // 안전장치: 주가 바뀌지 않으면 제자리로
+          setTimeout(() => {
+            if (busyRef.current) {
+              busyRef.current = false;
+              swipedRef.current = false;
+              springBack();
+            }
+          }, 600);
+        });
+      },
+      onPanResponderTerminate: () => {
+        busyRef.current = false;
+        springBack();
+      },
+    });
+  }, [translateX]);
+
   return (
-    <View style={styles.row}>
-      {days.map((d, i) => (
-        <DayBubble
-          key={d.key}
-          label={d.key === todayKey ? '오늘' : WEEKDAY_LABELS[i]}
-          day={d.day}
-          ratio={d.ratio}
-          dayKey={d.key}
-          isToday={d.key === todayKey}
-          isSelected={d.key === selectedKey}
-          isFuture={d.key > todayKey}
-          onSelect={onSelect}
-        />
-      ))}
+    <View
+      style={styles.viewport}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      {...panResponder.panHandlers}
+    >
+      <Animated.View
+        style={[styles.track, { width: width * 3, left: -width, transform: [{ translateX }] }]}
+      >
+        {weeks.map((days, page) => (
+          <View
+            key={page}
+            style={[styles.row, { width }]}
+            pointerEvents={page === 1 ? 'auto' : 'none'}
+          >
+            {days.map((d, i) => (
+              <DayBubble
+                key={d.key}
+                label={d.key === todayKey ? '오늘' : WEEKDAY_LABELS[i]}
+                day={d.day}
+                ratio={d.ratio}
+                dayKey={d.key}
+                isToday={d.key === todayKey}
+                isSelected={d.key === selectedKey}
+                isFuture={d.key > todayKey}
+                onSelect={onSelect}
+              />
+            ))}
+          </View>
+        ))}
+      </Animated.View>
     </View>
   );
 }
@@ -134,10 +280,16 @@ const DayBubble = memo(function DayBubble({
 const RING = BUBBLE + (RING_GAP + RING_WIDTH) * 2;
 
 const styles = StyleSheet.create({
+  viewport: {
+    overflow: 'hidden',
+    marginHorizontal: -4,
+  },
+  track: {
+    flexDirection: 'row',
+  },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginHorizontal: -4,
   },
   cell: {
     flex: 1,

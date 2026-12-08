@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "48",
+          "date": "2026-12-08T07:31:04Z",
+          "size": 32884479,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b48.ipa",
+          "localizedDescription": "빌드 48 · b2d1584 · [앱 w33] 오늘 원 물: 사인 직선 반복(네이티브)으로 끊김 없이, 완만한 물마루가 지나가며 일렁임",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "47",
           "date": "2026-12-08T07:18:22Z",
           "size": 32884012,
@@ -31,15 +40,6 @@
           "size": 32884357,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b46.ipa",
           "localizedDescription": "빌드 46 · 5d5fa0c · [앱 w31] 루틴은 만든 날부터 시작: 그 전 날짜엔 카드·진행률·주 띠에서 제외",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "45",
-          "date": "2026-12-08T05:57:27Z",
-          "size": 32884014,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b45.ipa",
-          "localizedDescription": "빌드 45 · c41deaa · [앱 w30] 주간 띠 원 채움을 'N / M' 숫자와 같은 기준(그날 보이는 루틴 전부)으로 — 새 루틴 뒤늦게 체크 시 100%로 차던 문제",
           "minOSVersion": "17.0"
         }
       ],

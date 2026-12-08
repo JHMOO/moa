@@ -41,8 +41,6 @@ const BUBBLE = 40;
 const RING_GAP = 3;
 const RING_WIDTH = 2;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-/** React가 바꾼 그림이 네이티브 화면에 실제로 붙을 때까지 넉넉히 기다리는 시간 */
-const SETTLE_MS = 60;
 
 /**
  * 이번 주 띠 — 요일마다 동그라미가 그날 달성률만큼 물처럼 차오른다.
@@ -63,6 +61,12 @@ export function WeekStrip({
   enabled = true,
 }: WeekStripProps) {
   const [width, setWidth] = useState(0);
+  const [rowHeight, setRowHeight] = useState(0);
+  /**
+   * 주마다 자기 자리(번호 × 폭)에 고정으로 그려 두고, 띠 전체를 그 자리로 옮겨 보여 준다.
+   * 넘긴 뒤 띠를 '가운데로 되돌리는' 순간이 없으니, 네이티브 애니메이션과 React 그림이
+   * 엇갈려 옛 주가 번쩍일 틈이 없다.
+   */
   const translateX = useRef(new Animated.Value(0)).current;
   const widthRef = useRef(0);
   widthRef.current = width;
@@ -72,95 +76,50 @@ export function WeekStrip({
   canNextRef.current = canGoNext;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
-  /** 띠를 밀어서 넘긴 경우 — 새 주가 그려지면 그냥 가운데로 되돌린다 */
-  const swipedRef = useRef(false);
   const busyRef = useRef(false);
 
   const weekKey = weeks[1][0]?.key ?? '';
-  /**
-   * 띠를 밀어 넘긴 직후에는 세 장을 모두 새 주로 그려 둔다.
-   * 띠를 가운데로 되돌리는 일(네이티브 애니메이션)과 새 주가 그려지는 일(React)이
-   * 같은 프레임에 맞춰지지 않아, 옛 주의 숫자·채움이 한 프레임 번쩍였기 때문이다.
-   * 어느 쪽이 먼저 와도 새 주만 보이게 한 뒤, 되돌리고 나서 양옆을 원래대로 돌린다.
-   */
-  const [settledKey, setSettledKey] = useState(weekKey);
-  const [lockedKey, setLockedKey] = useState<string | null>(null);
-  const locked = lockedKey === weekKey && settledKey !== weekKey;
-  /** 아래 화면을 넘기다 주가 바뀐 직후 — 잠깐 옛 주를 세 장 모두에 그려 둔다 */
-  const [hold, setHold] = useState<WeekStripDay[] | null>(null);
-  const pages = hold ? [hold, hold, hold] : locked ? [weeks[1], weeks[1], weeks[1]] : weeks;
-  const prevWeeksRef = useRef(weeks);
+  /** 기준 주(번호 0) — 처음 본 주 */
+  const anchorRef = useRef(weekKey);
+  const indexOf = (key: string) =>
+    Math.round((fromDateKey(key).getTime() - fromDateKey(anchorRef.current).getTime()) / WEEK_MS);
+  const weekIndex = indexOf(weekKey);
+  const weekIndexRef = useRef(weekIndex);
+  weekIndexRef.current = weekIndex;
+  /** 띠가 지금 보여 주는(또는 가는 중인) 주 번호 */
+  const shownRef = useRef(weekIndex);
+  /** 끌기 시작할 때 띠 위치 */
+  const startRef = useRef(0);
 
-  /** 옆 주의 시작 날짜 — 넘긴 뒤 잠글 주를 미리 알아 둔다 */
-  const nextWeekKeyRef = useRef<string[]>([]);
-  nextWeekKeyRef.current = weeks.map((days) => days[0]?.key ?? '');
-  const lastWeekKeyRef = useRef(weekKey);
+  const lastWidthRef = useRef(0);
   useLayoutEffect(() => {
-    const last = lastWeekKeyRef.current;
-    lastWeekKeyRef.current = weekKey;
-    if (last === weekKey) return;
-    const w = widthRef.current;
-    if (swipedRef.current) {
-      swipedRef.current = false;
-      // 세 장이 모두 새 주로 '화면에 붙은 뒤'에 되돌린다. 다음 프레임(rAF)만 기다리면
-      // 네이티브 쪽에서 새 그림이 붙기 전에 띠가 먼저 돌아가 옛 주가 번쩍였다.
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const first = setTimeout(() => {
-        translateX.setValue(0);
-        busyRef.current = false;
-        timer = setTimeout(() => setSettledKey(weekKey), 120);
-      }, SETTLE_MS);
-      return () => {
-        clearTimeout(first);
-        if (timer) clearTimeout(timer);
-        translateX.setValue(0);
-        busyRef.current = false;
-      };
-    }
-    setSettledKey(weekKey);
-    if (!w || !last) {
-      translateX.setValue(0);
+    if (!width) return;
+    const shown = shownRef.current;
+    const widthChanged = lastWidthRef.current !== width;
+    lastWidthRef.current = width;
+    shownRef.current = weekIndex;
+    if (widthChanged) {
+      translateX.setValue(-weekIndex * width);
       return;
     }
-    // 아래 화면을 넘기다 주가 바뀜 — 옛 주가 있던 자리에서 미끄러져 들어온다.
-    const gap = Math.round(
-      (fromDateKey(weekKey).getTime() - fromDateKey(last).getTime()) / WEEK_MS,
-    );
-    if (Math.abs(gap) !== 1) {
-      translateX.setValue(0);
+    if (shown === weekIndex) return; // 띠를 밀어서 이미 그 주에 와 있다
+    if (Math.abs(weekIndex - shown) === 1) {
+      // 아래 화면을 넘기다 주가 바뀜 — 옆 주로 미끄러져 간다 (옛 주 칸은 그대로 남아 있다)
+      Animated.timing(translateX, {
+        toValue: -weekIndex * width,
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
       return;
     }
-    // 옛 주를 잠깐 세 장 모두에 그려 두고(어느 프레임에도 새 주가 먼저 비치지 않게),
-    // 띠를 옛 주 자리로 옮긴 뒤 풀어서 새 주로 미끄러져 들어오게 한다.
-    setHold(prevWeeksRef.current[1]);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const first = setTimeout(() => {
-      translateX.setValue(gap > 0 ? w : -w);
-      timer = setTimeout(() => {
-        setHold(null);
-        Animated.timing(translateX, {
-          toValue: 0,
-          duration: 280,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }).start();
-      }, SETTLE_MS);
-    }, SETTLE_MS);
-    return () => {
-      clearTimeout(first);
-      if (timer) clearTimeout(timer);
-      setHold(null);
-      translateX.setValue(0);
-    };
-  }, [weekKey, translateX]);
-  useEffect(() => {
-    prevWeeksRef.current = weeks;
-  });
+    translateX.setValue(-weekIndex * width);
+  }, [weekIndex, width, translateX]);
 
   const panResponder = useMemo(() => {
-    const springBack = () =>
+    const goTo = (index: number) =>
       Animated.spring(translateX, {
-        toValue: 0,
+        toValue: -index * widthRef.current,
         useNativeDriver: true,
         speed: 22,
         bounciness: 0,
@@ -173,38 +132,34 @@ export function WeekStrip({
     /** 손을 뗐을 때 — 한 주 넘길지, 제자리로 돌아갈지 */
     const finish = (dx: number, vx: number) => {
       const w = widthRef.current;
+      const shown = shownRef.current;
       // 조금(56pt) 넘게 밀었거나, 민 방향으로 튕겼으면 넘긴다 (천천히 밀어도 넘어가게)
       const flicked = Math.abs(vx) > 0.3 && Math.sign(vx) === Math.sign(dx);
       const farEnough = Math.abs(dx) > Math.min(56, w * 0.15) || flicked;
       const toNext = dx < 0;
       if (!w || !farEnough || (toNext && !canNextRef.current)) {
-        springBack();
+        goTo(shown);
         return;
       }
       const direction: -1 | 1 = toNext ? 1 : -1;
+      const target = shown + direction;
       busyRef.current = true;
-      const remaining = w - Math.abs(dx);
+      shownRef.current = target;
+      const remaining = Math.abs(-target * w - (startRef.current + dx));
       const speed = Math.max(Math.abs(vx), 1.1);
       Animated.timing(translateX, {
-        toValue: -direction * w,
+        toValue: -target * w,
         duration: Math.max(140, Math.min(280, remaining / speed)),
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (!finished) {
-          busyRef.current = false;
-          springBack();
-          return;
-        }
-        swipedRef.current = true;
-        setLockedKey(nextWeekKeyRef.current[direction === 1 ? 2 : 0]);
+      }).start(() => {
+        busyRef.current = false;
         swipeRef.current(direction);
-        // 안전장치: 주가 바뀌지 않으면 제자리로
+        // 안전장치: 주가 실제로 안 바뀌었으면 원래 주로 돌아간다
         setTimeout(() => {
-          if (busyRef.current) {
-            busyRef.current = false;
-            swipedRef.current = false;
-            springBack();
+          if (shownRef.current === target && weekIndexRef.current !== target) {
+            shownRef.current = weekIndexRef.current;
+            goTo(weekIndexRef.current);
           }
         }, 900);
       });
@@ -214,49 +169,58 @@ export function WeekStrip({
       onMoveShouldSetPanResponderCapture: (_e, g) => shouldCapture(g.dx, g.dy),
       onMoveShouldSetPanResponder: (_e, g) => shouldCapture(g.dx, g.dy),
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => translateX.stopAnimation(),
+      onPanResponderGrant: () => {
+        startRef.current = -shownRef.current * widthRef.current;
+        translateX.stopAnimation();
+      },
       onPanResponderMove: (_e, g) => {
         const w = widthRef.current;
         let dx = g.dx;
         if (dx < 0 && !canNextRef.current) dx = -Math.min(Math.abs(dx) * 0.24, 36);
-        translateX.setValue(Math.max(-w, Math.min(w, dx)));
+        translateX.setValue(startRef.current + Math.max(-w, Math.min(w, dx)));
       },
       onPanResponderRelease: (_e, g) => finish(g.dx, g.vx),
-      // 다른 곳에 제스처를 빼앗겨도 손을 뗀 것처럼 판단한다 (천천히 민 경우 되돌아가던 문제)
+      // 다른 곳에 제스처를 빼앗겨도 손을 뗀 것처럼 판단한다
       onPanResponderTerminate: (_e, g) => finish(g.dx, g.vx),
     });
   }, [translateX]);
 
   return (
     <View
-      style={styles.viewport}
+      style={[styles.viewport, { height: rowHeight }]}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       {...panResponder.panHandlers}
     >
-      <Animated.View
-        style={[styles.track, { width: width * 3, left: -width, transform: [{ translateX }] }]}
-      >
-        {pages.map((days, page) => (
-          <View
-            key={page}
-            style={[styles.row, { width }]}
-            pointerEvents={page === 1 ? 'auto' : 'none'}
-          >
-            {days.map((d, i) => (
-              <DayBubble
-                key={d.key}
-                label={d.key === todayKey ? '오늘' : WEEKDAY_LABELS[i]}
-                day={d.day}
-                ratio={d.ratio}
-                dayKey={d.key}
-                isToday={d.key === todayKey}
-                isSelected={d.key === selectedKey}
-                isFuture={d.key > todayKey}
-                onSelect={onSelect}
-              />
-            ))}
-          </View>
-        ))}
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX }] }]}>
+        {weeks.map((days) => {
+          const key = days[0]?.key ?? '';
+          const index = indexOf(key);
+          const current = key === weekKey;
+          return (
+            <View
+              key={key}
+              style={[styles.row, { position: 'absolute', top: 0, left: index * width, width }]}
+              pointerEvents={current ? 'auto' : 'none'}
+              onLayout={
+                current ? (e) => setRowHeight(Math.ceil(e.nativeEvent.layout.height)) : undefined
+              }
+            >
+              {days.map((d, i) => (
+                <DayBubble
+                  key={d.key}
+                  label={d.key === todayKey ? '오늘' : WEEKDAY_LABELS[i]}
+                  day={d.day}
+                  ratio={d.ratio}
+                  dayKey={d.key}
+                  isToday={d.key === todayKey}
+                  isSelected={d.key === selectedKey}
+                  isFuture={d.key > todayKey}
+                  onSelect={onSelect}
+                />
+              ))}
+            </View>
+          );
+        })}
       </Animated.View>
     </View>
   );
@@ -352,12 +316,12 @@ const DayBubble = memo(function DayBubble({
  * 오늘 원 안의 물 — 낮은 물결 줄을 옆으로 천천히 흘려 잔잔하게 일렁이게 한다.
  * 두 겹(뒤는 옅게, 반대로 흐르게)이 겹쳐 수면이 얇게 요동치는 느낌이 난다.
  */
-const WAVE_LENGTH = 12;
 const WAVES = [
-  { amp: 1.1, duration: 2600, reverse: true, offset: WAVE_LENGTH / 2, alpha: [0.14, 0.18] },
-  { amp: 1.3, duration: 1900, reverse: false, offset: 0, alpha: [0.26, 0.32] },
+  // 뒤 겹: 길고 옅게, 조금 높이, 반대로
+  { length: 22, amp: 1.7, lift: 1.6, duration: 3400, reverse: true, alpha: [0.2, 0.24] },
+  // 앞 겹
+  { length: 18, amp: 1.4, lift: 0, duration: 2600, reverse: false, alpha: [0.3, 0.36] },
 ] as const;
-const RIPPLES = Math.ceil(BUBBLE / WAVE_LENGTH) + 2;
 
 function TodayWater({
   level,
@@ -401,18 +365,19 @@ function TodayWater({
   return (
     <>
       {WAVES.map((wave, i) => {
-        // 물결 머리 = 큰 원의 윗부분 — 폭 WAVE_LENGTH, 높이 amp인 낮은 호가 되도록 반지름을 정한다
-        const radius = ((WAVE_LENGTH / 2) ** 2 + wave.amp ** 2) / (2 * wave.amp);
+        // 물결 머리 = 큰 원의 윗부분 — 폭 length, 높이 amp인 낮은 호가 되도록 반지름을 정한다
+        const radius = ((wave.length / 2) ** 2 + wave.amp ** 2) / (2 * wave.amp);
+        const ripples = Math.ceil(BUBBLE / wave.length) + 2;
         // 물결 한 칸만큼 흐르고 처음으로 — 모양이 같아서 이음매가 안 보인다
         const translateX = flows[i].interpolate({
           inputRange: [0, 1],
-          outputRange: wave.reverse ? [-WAVE_LENGTH, 0] : [0, -WAVE_LENGTH],
+          outputRange: wave.reverse ? [-wave.length, 0] : [0, -wave.length],
         });
         return (
           <Animated.View
             key={i}
             pointerEvents="none"
-            style={[styles.waveAnchor, { top: Animated.add(top, -wave.amp) }]}
+            style={[styles.waveAnchor, { top: Animated.add(top, -wave.amp - wave.lift) }]}
           >
             <Animated.View
               // 겹치는 원들이 진해지지 않게 한 덩어리로 투명도를 준다
@@ -420,7 +385,8 @@ function TodayWater({
               style={[
                 styles.waveRow,
                 {
-                  left: -wave.offset,
+                  left: 0,
+                  width: ripples * wave.length,
                   opacity: isDark ? wave.alpha[1] : wave.alpha[0],
                   transform: [{ translateX }],
                 },
@@ -429,12 +395,12 @@ function TodayWater({
               {/* 수면 아래 물 */}
               <View style={[styles.waveBody, { top: wave.amp, backgroundColor: color }]} />
               {/* 낮은 물결 머리들 */}
-              {Array.from({ length: RIPPLES }, (_, k) => (
+              {Array.from({ length: ripples }, (_, k) => (
                 <View
                   key={k}
                   style={{
                     position: 'absolute',
-                    left: k * WAVE_LENGTH + WAVE_LENGTH / 2 - radius,
+                    left: k * wave.length + wave.length / 2 - radius,
                     top: 0,
                     width: radius * 2,
                     height: radius * 2,
@@ -499,7 +465,6 @@ const styles = StyleSheet.create({
   waveRow: {
     position: 'absolute',
     top: 0,
-    width: RIPPLES * WAVE_LENGTH,
     height: BUBBLE + 4,
   },
   waveBody: {

@@ -75,7 +75,10 @@ export function WeekStrip({
   const [settledKey, setSettledKey] = useState(weekKey);
   const [lockedKey, setLockedKey] = useState<string | null>(null);
   const locked = lockedKey === weekKey && settledKey !== weekKey;
-  const pages = locked ? [weeks[1], weeks[1], weeks[1]] : weeks;
+  /** 아래 화면을 넘기다 주가 바뀐 직후 — 잠깐 옛 주를 세 장 모두에 그려 둔다 */
+  const [hold, setHold] = useState<WeekStripDay[] | null>(null);
+  const pages = hold ? [hold, hold, hold] : locked ? [weeks[1], weeks[1], weeks[1]] : weeks;
+  const prevWeeksRef = useRef(weeks);
 
   /** 옆 주의 시작 날짜 — 넘긴 뒤 잠글 주를 미리 알아 둔다 */
   const nextWeekKeyRef = useRef<string[]>([]);
@@ -114,14 +117,32 @@ export function WeekStrip({
       translateX.setValue(0);
       return;
     }
-    translateX.setValue(gap > 0 ? w : -w);
-    Animated.timing(translateX, {
-      toValue: 0,
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
+    // 옛 주를 잠깐 세 장 모두에 그려 두고(어느 프레임에도 새 주가 먼저 비치지 않게),
+    // 띠를 옛 주 자리로 옮긴 뒤 풀어서 새 주로 미끄러져 들어오게 한다.
+    setHold(prevWeeksRef.current[1]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      translateX.setValue(gap > 0 ? w : -w);
+      timer = setTimeout(() => {
+        setHold(null);
+        Animated.timing(translateX, {
+          toValue: 0,
+          duration: 280,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start();
+      }, 40);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (timer) clearTimeout(timer);
+      setHold(null);
+      translateX.setValue(0);
+    };
   }, [weekKey, translateX]);
+  useEffect(() => {
+    prevWeeksRef.current = weeks;
+  });
 
   const panResponder = useMemo(() => {
     const springBack = () =>
@@ -136,6 +157,45 @@ export function WeekStrip({
       !busyRef.current &&
       Math.abs(dx) > 8 &&
       Math.abs(dx) > Math.abs(dy) * 1.2;
+    /** 손을 뗐을 때 — 한 주 넘길지, 제자리로 돌아갈지 */
+    const finish = (dx: number, vx: number) => {
+      const w = widthRef.current;
+      // 조금(56pt) 넘게 밀었거나, 민 방향으로 튕겼으면 넘긴다 (천천히 밀어도 넘어가게)
+      const flicked = Math.abs(vx) > 0.3 && Math.sign(vx) === Math.sign(dx);
+      const farEnough = Math.abs(dx) > Math.min(56, w * 0.15) || flicked;
+      const toNext = dx < 0;
+      if (!w || !farEnough || (toNext && !canNextRef.current)) {
+        springBack();
+        return;
+      }
+      const direction: -1 | 1 = toNext ? 1 : -1;
+      busyRef.current = true;
+      const remaining = w - Math.abs(dx);
+      const speed = Math.max(Math.abs(vx), 1.1);
+      Animated.timing(translateX, {
+        toValue: -direction * w,
+        duration: Math.max(140, Math.min(280, remaining / speed)),
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (!finished) {
+          busyRef.current = false;
+          springBack();
+          return;
+        }
+        swipedRef.current = true;
+        setLockedKey(nextWeekKeyRef.current[direction === 1 ? 2 : 0]);
+        swipeRef.current(direction);
+        // 안전장치: 주가 바뀌지 않으면 제자리로
+        setTimeout(() => {
+          if (busyRef.current) {
+            busyRef.current = false;
+            swipedRef.current = false;
+            springBack();
+          }
+        }, 600);
+      });
+    };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponderCapture: (_e, g) => shouldCapture(g.dx, g.dy),
@@ -148,46 +208,9 @@ export function WeekStrip({
         if (dx < 0 && !canNextRef.current) dx = -Math.min(Math.abs(dx) * 0.24, 36);
         translateX.setValue(Math.max(-w, Math.min(w, dx)));
       },
-      onPanResponderRelease: (_e, g) => {
-        const w = widthRef.current;
-        const farEnough = Math.abs(g.dx) > Math.min(56, w * 0.15) || Math.abs(g.vx) > 0.4;
-        const toNext = g.dx < 0;
-        if (!w || !farEnough || (toNext && !canNextRef.current)) {
-          springBack();
-          return;
-        }
-        const direction: -1 | 1 = toNext ? 1 : -1;
-        busyRef.current = true;
-        const remaining = w - Math.abs(g.dx);
-        const speed = Math.max(Math.abs(g.vx), 1.1);
-        Animated.timing(translateX, {
-          toValue: -direction * w,
-          duration: Math.max(140, Math.min(280, remaining / speed)),
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }).start(({ finished }) => {
-          if (!finished) {
-            busyRef.current = false;
-            springBack();
-            return;
-          }
-          swipedRef.current = true;
-          setLockedKey(nextWeekKeyRef.current[direction === 1 ? 2 : 0]);
-          swipeRef.current(direction);
-          // 안전장치: 주가 바뀌지 않으면 제자리로
-          setTimeout(() => {
-            if (busyRef.current) {
-              busyRef.current = false;
-              swipedRef.current = false;
-              springBack();
-            }
-          }, 600);
-        });
-      },
-      onPanResponderTerminate: () => {
-        busyRef.current = false;
-        springBack();
-      },
+      onPanResponderRelease: (_e, g) => finish(g.dx, g.vx),
+      // 다른 곳에 제스처를 빼앗겨도 손을 뗀 것처럼 판단한다 (천천히 민 경우 되돌아가던 문제)
+      onPanResponderTerminate: (_e, g) => finish(g.dx, g.vx),
     });
   }, [translateX]);
 

@@ -31,7 +31,7 @@ interface SettingsScreenProps {
 
 const APP_VERSION = appConfig.expo.version;
 /** 지금 설치된 빌드 표시 (점검용) */
-const BUILD_MARK = '[앱 w27]';
+const BUILD_MARK = '[앱 w28]';
 
 /** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
 function readWidgetDebug(): string {

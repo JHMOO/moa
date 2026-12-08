@@ -41,6 +41,8 @@ const BUBBLE = 40;
 const RING_GAP = 3;
 const RING_WIDTH = 2;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+/** React가 바꾼 그림이 네이티브 화면에 실제로 붙을 때까지 넉넉히 기다리는 시간 */
+const SETTLE_MS = 60;
 
 /**
  * 이번 주 띠 — 요일마다 동그라미가 그날 달성률만큼 물처럼 차오른다.
@@ -100,14 +102,16 @@ export function WeekStrip({
     const w = widthRef.current;
     if (swipedRef.current) {
       swipedRef.current = false;
+      // 세 장이 모두 새 주로 '화면에 붙은 뒤'에 되돌린다. 다음 프레임(rAF)만 기다리면
+      // 네이티브 쪽에서 새 그림이 붙기 전에 띠가 먼저 돌아가 옛 주가 번쩍였다.
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const frame = requestAnimationFrame(() => {
+      const first = setTimeout(() => {
         translateX.setValue(0);
         busyRef.current = false;
-        timer = setTimeout(() => setSettledKey(weekKey), 80);
-      });
+        timer = setTimeout(() => setSettledKey(weekKey), 120);
+      }, SETTLE_MS);
       return () => {
-        cancelAnimationFrame(frame);
+        clearTimeout(first);
         if (timer) clearTimeout(timer);
         translateX.setValue(0);
         busyRef.current = false;
@@ -130,7 +134,7 @@ export function WeekStrip({
     // 띠를 옛 주 자리로 옮긴 뒤 풀어서 새 주로 미끄러져 들어오게 한다.
     setHold(prevWeeksRef.current[1]);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const frame = requestAnimationFrame(() => {
+    const first = setTimeout(() => {
       translateX.setValue(gap > 0 ? w : -w);
       timer = setTimeout(() => {
         setHold(null);
@@ -140,10 +144,10 @@ export function WeekStrip({
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }).start();
-      }, 40);
-    });
+      }, SETTLE_MS);
+    }, SETTLE_MS);
     return () => {
-      cancelAnimationFrame(frame);
+      clearTimeout(first);
       if (timer) clearTimeout(timer);
       setHold(null);
       translateX.setValue(0);
@@ -202,7 +206,7 @@ export function WeekStrip({
             swipedRef.current = false;
             springBack();
           }
-        }, 600);
+        }, 900);
       });
     };
     return PanResponder.create({
@@ -345,13 +349,15 @@ const DayBubble = memo(function DayBubble({
 });
 
 /**
- * 오늘 원 안의 물 — 모서리를 크게 깎은 사각형을 천천히 돌리면 윗변이 물결처럼 오르내린다.
- * 두 겹(뒤는 옅게, 반대로 돌게)이라 물이 살짝 출렁이는 느낌이 난다.
+ * 오늘 원 안의 물 — 낮은 물결 줄을 옆으로 천천히 흘려 잔잔하게 일렁이게 한다.
+ * 두 겹(뒤는 옅게, 반대로 흐르게)이 겹쳐 수면이 얇게 요동치는 느낌이 난다.
  */
+const WAVE_LENGTH = 12;
 const WAVES = [
-  { size: BUBBLE * 2.1, radius: 0.36, duration: 5200, reverse: true, alpha: [0.2, 0.24] },
-  { size: BUBBLE * 2, radius: 0.38, duration: 3800, reverse: false, alpha: [0.38, 0.46] },
+  { amp: 1.1, duration: 2600, reverse: true, offset: WAVE_LENGTH / 2, alpha: [0.14, 0.18] },
+  { amp: 1.3, duration: 1900, reverse: false, offset: 0, alpha: [0.26, 0.32] },
 ] as const;
+const RIPPLES = Math.ceil(BUBBLE / WAVE_LENGTH) + 2;
 
 function TodayWater({
   level,
@@ -362,56 +368,82 @@ function TodayWater({
   color: string;
   isDark: boolean;
 }) {
-  const spin = useRef(new Animated.Value(0)).current;
+  const flows = useRef(WAVES.map(() => new Animated.Value(0))).current;
   useEffect(() => {
-    let loop: Animated.CompositeAnimation | null = null;
+    const loops: Animated.CompositeAnimation[] = [];
     let cancelled = false;
     AccessibilityInfo.isReduceMotionEnabled()
       .catch(() => false)
       .then((reduce) => {
         if (cancelled || reduce) return;
-        spin.setValue(0);
-        loop = Animated.loop(
-          Animated.timing(spin, {
-            toValue: 1,
-            duration: 15200,
-            easing: Easing.linear,
-            useNativeDriver: true,
-          }),
-        );
-        loop.start();
+        WAVES.forEach((wave, i) => {
+          flows[i].setValue(0);
+          const loop = Animated.loop(
+            Animated.timing(flows[i], {
+              toValue: 1,
+              duration: wave.duration,
+              easing: Easing.linear,
+              useNativeDriver: true,
+            }),
+          );
+          loops.push(loop);
+          loop.start();
+        });
       });
     return () => {
       cancelled = true;
-      loop?.stop();
+      loops.forEach((loop) => loop.stop());
     };
-  }, [spin]);
+  }, [flows]);
 
   // 물 높이(0~1) → 물 윗면 위치 (위에서부터)
   const top = level.interpolate({ inputRange: [0, 1], outputRange: [BUBBLE, 0] });
   return (
     <>
       {WAVES.map((wave, i) => {
-        // 15.2초 동안 각 겹이 정수 바퀴를 돌게 맞춰 이음매 없이 반복된다
-        const turns = Math.round(15200 / wave.duration);
-        const rotate = spin.interpolate({
+        // 물결 머리 = 큰 원의 윗부분 — 폭 WAVE_LENGTH, 높이 amp인 낮은 호가 되도록 반지름을 정한다
+        const radius = ((WAVE_LENGTH / 2) ** 2 + wave.amp ** 2) / (2 * wave.amp);
+        // 물결 한 칸만큼 흐르고 처음으로 — 모양이 같아서 이음매가 안 보인다
+        const translateX = flows[i].interpolate({
           inputRange: [0, 1],
-          outputRange: ['0deg', `${(wave.reverse ? -360 : 360) * turns}deg`],
+          outputRange: wave.reverse ? [-WAVE_LENGTH, 0] : [0, -WAVE_LENGTH],
         });
         return (
-          <Animated.View key={i} pointerEvents="none" style={[styles.waveAnchor, { top }]}>
+          <Animated.View
+            key={i}
+            pointerEvents="none"
+            style={[styles.waveAnchor, { top: Animated.add(top, -wave.amp) }]}
+          >
             <Animated.View
-              style={{
-                position: 'absolute',
-                left: (BUBBLE - wave.size) / 2,
-                top: 0,
-                width: wave.size,
-                height: wave.size,
-                borderRadius: wave.size * wave.radius,
-                backgroundColor: withAlpha(color, isDark ? wave.alpha[1] : wave.alpha[0]),
-                transform: [{ rotate }],
-              }}
-            />
+              // 겹치는 원들이 진해지지 않게 한 덩어리로 투명도를 준다
+              needsOffscreenAlphaCompositing
+              style={[
+                styles.waveRow,
+                {
+                  left: -wave.offset,
+                  opacity: isDark ? wave.alpha[1] : wave.alpha[0],
+                  transform: [{ translateX }],
+                },
+              ]}
+            >
+              {/* 수면 아래 물 */}
+              <View style={[styles.waveBody, { top: wave.amp, backgroundColor: color }]} />
+              {/* 낮은 물결 머리들 */}
+              {Array.from({ length: RIPPLES }, (_, k) => (
+                <View
+                  key={k}
+                  style={{
+                    position: 'absolute',
+                    left: k * WAVE_LENGTH + WAVE_LENGTH / 2 - radius,
+                    top: 0,
+                    width: radius * 2,
+                    height: radius * 2,
+                    borderRadius: radius,
+                    backgroundColor: color,
+                  }}
+                />
+              ))}
+            </Animated.View>
           </Animated.View>
         );
       })}
@@ -462,7 +494,19 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    height: BUBBLE * 2.2,
+    height: BUBBLE + 4,
+  },
+  waveRow: {
+    position: 'absolute',
+    top: 0,
+    width: RIPPLES * WAVE_LENGTH,
+    height: BUBBLE + 4,
+  },
+  waveBody: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   water: {
     position: 'absolute',

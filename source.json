@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "45",
+          "date": "2026-12-08T05:57:27Z",
+          "size": 32884014,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b45.ipa",
+          "localizedDescription": "빌드 45 · c41deaa · [앱 w30] 주간 띠 원 채움을 'N / M' 숫자와 같은 기준(그날 보이는 루틴 전부)으로 — 새 루틴 뒤늦게 체크 시 100%로 차던 문제",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "44",
           "date": "2026-12-08T05:13:09Z",
           "size": 32884273,
@@ -31,15 +40,6 @@
           "size": 32884413,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b43.ipa",
           "localizedDescription": "빌드 43 · 338070d · [앱 w28] 오늘 물결을 낮고 잔잔한 잔물결로, 띠 넘김 번쩍임: 새 그림이 화면에 붙은 뒤 되돌리기",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "42",
-          "date": "2026-12-08T04:17:44Z",
-          "size": 32883992,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b42.ipa",
-          "localizedDescription": "빌드 42 · fb929f3 · [앱 w27] 이번 주 띠: 오늘 원에 물결 두 겹이 출렁이는 물 게이지(다 채우면 멈추고 꽉 찬 파랑, 동작 줄이기 설정 존중)",
           "minOSVersion": "17.0"
         }
       ],

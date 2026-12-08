@@ -203,6 +203,7 @@ export function usePagerSwipe({
     () => () => {
       translateX.setValue(0);
       busyRef.current = false;
+      activeRef.current?.(false);
     },
     [translateX],
   );
@@ -291,5 +292,19 @@ export function usePagerSwipe({
     });
   }, [translateX]);
 
-  return { translateX, panHandlers: panResponder.panHandlers, settle, pageWidth: width };
+  /**
+   * 안전장치: 손가락을 뗐는데 PanResponder 가 release/terminate 를 못 받는 경우가 있다
+   * (iOS 에서 안쪽 ScrollView 와 응답자를 주고받다 끝날 때). 그러면 '넘기는 중' 이
+   * true 로 남아 세로 스크롤이 계속 잠겼다. 터치가 끝나면 무조건 잠금을 푼다.
+   */
+  const panHandlers = useMemo(() => {
+    const release = () => activeRef.current?.(false);
+    return {
+      ...panResponder.panHandlers,
+      onTouchEndCapture: release,
+      onTouchCancelCapture: release,
+    };
+  }, [panResponder]);
+
+  return { translateX, panHandlers, settle, pageWidth: width };
 }

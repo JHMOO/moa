@@ -145,6 +145,8 @@ export interface WidgetStatsItem {
   yearWeeks?: WidgetYearWeek[];
   /** 쉬는 요일 (0=일 ~ 6=토) — 그 날 안 한 칸은 옅게 그린다 (v3.3 추가 필드) */
   restDays?: number[];
+  /** 세기 시작한 날 (루틴을 만든 날) — 이보다 앞 칸은 흐리게 (노션 4-2) */
+  startKey?: string;
 }
 
 /** ② 달성률 위젯 (주간 · 월간 · 연간) */
@@ -356,7 +358,10 @@ export function buildStatsWidgetPayload(
       ratio: routineStat.ratio,
       isGoalReached: routineStat.isGoalReached,
       ...(routineStat.routine.restDays?.length ? { restDays: routineStat.routine.restDays } : {}),
+      ...(routineStat.startKey ? { startKey: routineStat.startKey } : {}),
     };
+    // 루틴을 만들기 전 칸은 미래 칸처럼 흐리게 (노션 4-2)
+    const beforeStart = (dateKey: string, done: boolean) => !done && dateKey < routineStat.startKey;
 
     const doneDates = doneDatesOf(routineStat.routine.id);
 
@@ -377,7 +382,7 @@ export function buildStatsWidgetPayload(
                 day: cell.day,
                 done: doneDates.has(cell.dateKey),
                 isToday: cell.isToday,
-                isFuture: cell.isFuture,
+                isFuture: cell.isFuture || beforeStart(cell.dateKey, doneDates.has(cell.dateKey)),
               }
             : null,
         ),
@@ -393,7 +398,7 @@ export function buildStatsWidgetPayload(
           inYear: day.inYear,
           done: doneDates.has(day.dateKey),
           isToday: day.isToday,
-          isFuture: day.isFuture,
+          isFuture: day.isFuture || beforeStart(day.dateKey, doneDates.has(day.dateKey)),
         })),
       })),
     };

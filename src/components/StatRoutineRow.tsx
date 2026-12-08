@@ -79,12 +79,15 @@ export const YearRoutineRow = memo(function YearRoutineRow({
             dateKey: toDateKey(date),
             done: doneDays.has(toDateKey(date)),
             resting: isRestDay(stat.routine, toDateKey(date)),
-            isFuture: date.getTime() > todayStart.getTime(),
+            // 루틴을 만들기 전 날도 미래 칸처럼 흐리게 (노션 4-2)
+            isFuture:
+              date.getTime() > todayStart.getTime() ||
+              (!doneDays.has(toDateKey(date)) && toDateKey(date) < stat.startKey),
           };
         }),
       };
     });
-  }, [year, doneDays, todayStart, stat.routine]);
+  }, [year, doneDays, todayStart, stat.routine, stat.startKey]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     setWidth(event.nativeEvent.layout.width);

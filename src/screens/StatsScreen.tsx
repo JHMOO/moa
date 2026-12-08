@@ -548,7 +548,7 @@ function WeekSection({
                             : 'transparent',
                         opacity: done
                           ? intensity(routineStat.routine.id, day.dateKey)
-                          : day.isFuture || resting
+                          : day.isFuture || resting || day.dateKey < routineStat.startKey
                             ? 0.4
                             : 1,
                       },

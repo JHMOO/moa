@@ -117,7 +117,7 @@ export const StatMonthTile = memo(function StatMonthTile({
                     // 쉬는 날(안 함)은 미래 칸처럼 옅게 — '안 한 날'로 보이지 않게
                     opacity: day.done
                       ? intensity(stat.routine.id, day.cell.dateKey)
-                      : day.cell.isFuture || day.resting
+                      : day.cell.isFuture || day.resting || day.cell.dateKey < stat.startKey
                         ? 0.4
                         : 1,
                   }}

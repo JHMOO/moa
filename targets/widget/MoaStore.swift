@@ -91,6 +91,8 @@ struct MoaStatsItem: Decodable, Identifiable {
   let yearWeeks: [MoaYearWeek]?
   /// 쉬는 요일 (0=일 ~ 6=토) — 안 한 쉬는 날 칸은 미래 칸처럼 옅게
   let restDays: [Int]?
+  /// 루틴을 만든 날 — 이보다 앞 칸(안 한 날)은 미래 칸처럼 옅게
+  var startKey: String? = nil
 }
 
 struct MoaMonthCell: Decodable {
@@ -197,7 +199,7 @@ extension MoaSnapshot {
           completedDays: days,
           monthCells: cells,
           yearWeeks: nil,
-          restDays: item.restDays
+          restDays: item.restDays, startKey: item.startKey
         )
       }
       // '이하' 목표 루틴: 스냅샷 뒤로 지나간 날(오늘 포함)은 횟수로 달성을 정한다
@@ -209,7 +211,8 @@ extension MoaSnapshot {
         let done = cell.done || filled.contains(key)
         if done { doneKeys.insert(key) }
         if done && !cell.done { added += 1 }
-        return MoaMonthCell(dateKey: key, day: cell.day, done: done, isToday: key == nowKey, isFuture: key > nowKey)
+        return MoaMonthCell(dateKey: key, day: cell.day, done: done, isToday: key == nowKey,
+                            isFuture: key > nowKey || (!done && key < (item.startKey ?? "")))
       }
       let weeks = item.yearWeeks?.map { week in
         MoaYearWeek(days: week.days.map { day in
@@ -217,7 +220,8 @@ extension MoaSnapshot {
           let done = day.done || filled.contains(key)
           if done { doneKeys.insert(key) }
           if done && !day.done && item.monthCells == nil { added += 1 }
-          return MoaYearDay(dateKey: key, inYear: day.inYear, done: done, isToday: key == nowKey, isFuture: key > nowKey)
+          return MoaYearDay(dateKey: key, inYear: day.inYear, done: done, isToday: key == nowKey,
+                            isFuture: key > nowKey || (!done && key < (item.startKey ?? "")))
         })
       }
       var days = item.completedDays
@@ -239,7 +243,7 @@ extension MoaSnapshot {
         ratio: denominator > 0 ? min(1, Double(count) / Double(denominator)) : 0,
         isGoalReached: denominator > 0 && count >= denominator,
         completedDays: days, monthCells: cells, yearWeeks: weeks,
-        restDays: item.restDays
+        restDays: item.restDays, startKey: item.startKey
       )
     }
 

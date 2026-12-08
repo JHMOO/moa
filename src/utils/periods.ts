@@ -130,6 +130,29 @@ export function countActiveDays(
   return days.size;
 }
 
+/**
+ * 루틴을 세기 시작하는 날 (노션 4-1).
+ * 만든 날이 기준이고, 그보다 앞선 날에 체크한 기록이 있으면 그날부터 센다.
+ * 만든 날을 모르는 예전 루틴은 '' (= 제한 없음).
+ */
+export function routineStartKey(routine: Routine, log: CompletionLog): ISODateKey | '' {
+  if (!routine.createdAt) return '';
+  let start = toDateKey(new Date(routine.createdAt));
+  const suffix = `#${routine.id}`;
+  for (const key of Object.keys(log)) {
+    if (!key.endsWith(suffix)) continue;
+    const dateKey = key.slice(0, 10);
+    if (dateKey < start) start = dateKey;
+  }
+  return start;
+}
+
+/** 두 날짜 키 사이(양 끝 포함)의 날 수 */
+function daysInclusive(startKey: ISODateKey, lastKey: ISODateKey): number {
+  if (startKey > lastKey) return 0;
+  return daysBetween(fromKey(startKey), fromKey(lastKey));
+}
+
 /** 루틴 하나의 기간 달성 */
 export interface RoutinePeriodStat {
   routine: Routine;
@@ -142,6 +165,8 @@ export interface RoutinePeriodStat {
   /** 0~1 */
   ratio: number;
   isGoalReached: boolean;
+  /** 이 기간에서 세기 시작한 날 — 이보다 앞 칸은 미래 칸처럼 흐리게 (노션 4-2) */
+  startKey: ISODateKey | '';
 }
 
 export interface PeriodStat {
@@ -180,15 +205,34 @@ export function getPeriodStat(
     // 쉬는 날은 루틴 화면처럼 '안 한 날'로 치지 않는다
     //  - 주간: 쉬는 요일을 뺀 날 수보다 목표가 크면 그만큼으로 줄인다 (예: 매일 + 주말 쉼 → 5회)
     //  - 월간·연간: 지나간 날 중 안 한 쉬는 날은 분모에서 뺀다 (쉬는 날에 했으면 그대로 센다)
-    const restCount = routine.restDays?.length ?? 0;
-    const denominator =
-      period === 'week'
-        ? Math.max(1, Math.min(goal, 7 - restCount))
-        : Math.max(
-            0,
-            range.elapsedDays -
-              (elapsedLastKey ? restDaysMissed(routine, log, range.startKey, elapsedLastKey) : 0),
-          );
+    //  - 루틴을 기간 중간에 만들었으면 만든 날부터 센다 (노션 4-1)
+    const created = routineStartKey(routine, log);
+    const countFrom = created > range.startKey ? created : range.startKey;
+    let denominator: number;
+    if (period === 'week') {
+      // 만든 날부터 이번 주 끝까지 남은 날 중 쉬는 날이 아닌 날만큼만 목표로 삼는다
+      let available = 0;
+      for (let i = 0; i < 7; i += 1) {
+        const key = toDateKey(addDays(fromKey(range.startKey), i));
+        if (key >= countFrom && !isRestDay(routine, key)) available += 1;
+      }
+      const whole = 7 - (routine.restDays?.length ?? 0);
+      denominator =
+        countFrom > range.lastKey
+          ? 0
+          : available < whole
+            ? Math.min(goal, Math.max(1, available))
+            : Math.max(1, Math.min(goal, whole));
+    } else {
+      const elapsed = elapsedLastKey ? daysInclusive(countFrom, elapsedLastKey) : 0;
+      denominator = Math.max(
+        0,
+        elapsed -
+          (elapsedLastKey && elapsed > 0
+            ? restDaysMissed(routine, log, countFrom, elapsedLastKey)
+            : 0),
+      );
+    }
     return {
       routine,
       color: routinePointColor(routine),
@@ -196,6 +240,7 @@ export function getPeriodStat(
       denominator,
       ratio: denominator === 0 ? 0 : Math.min(1, count / denominator),
       isGoalReached: denominator > 0 && count >= denominator,
+      startKey: created,
     };
   });
 

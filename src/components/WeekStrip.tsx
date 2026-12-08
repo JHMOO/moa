@@ -313,15 +313,26 @@ const DayBubble = memo(function DayBubble({
 });
 
 /**
- * 오늘 원 안의 물 — 낮은 물결 줄을 옆으로 천천히 흘려 잔잔하게 일렁이게 한다.
- * 두 겹(뒤는 옅게, 반대로 흐르게)이 겹쳐 수면이 얇게 요동치는 느낌이 난다.
+ * 오늘 원 안의 물 — 부드러운 사인 물결이 옆으로 흘러가며 찰랑인다.
+ * 두 겹(뒤는 옅고 조금 높게, 반 파장 어긋나게, 다른 속도로)이 겹쳐 수면이 일렁인다.
+ * (SVG 없이 1pt 막대로 사인 곡선을 그린다 — react-native-svg는 체크 시 앱이 죽었다)
+ * 물결 두 파장 폭의 그림을 한 파장만큼 옮기고 처음으로 → 이음매 없이 무한 반복(네이티브).
  */
 const WAVES = [
-  // 뒤 겹: 길고 옅게, 조금 높이, 반대로
-  { length: 22, amp: 1.7, lift: 1.6, duration: 3400, reverse: true, alpha: [0.2, 0.24] },
+  // 뒤 겹
+  { length: 50, amp: 2.4, lift: 1.4, duration: 3400, offset: 0.5, alpha: [0.2, 0.24] },
   // 앞 겹
-  { length: 18, amp: 1.4, lift: 0, duration: 2600, reverse: false, alpha: [0.3, 0.36] },
+  { length: 44, amp: 2.0, lift: 0, duration: 2600, offset: 0, alpha: [0.3, 0.36] },
 ] as const;
+
+/** 폭 2λ를 1pt 막대로 나눈 사인 수면 높이 (막대 위쪽 위치, 수면 가운데 = amp) */
+function waveBars(length: number, amp: number, offset: number) {
+  const bars: number[] = [];
+  for (let x = 0; x < length * 2; x++) {
+    bars.push(amp - amp * Math.sin(2 * Math.PI * ((x + 0.5) / length + offset)));
+  }
+  return bars;
+}
 
 function TodayWater({
   level,
@@ -340,12 +351,12 @@ function TodayWater({
       .catch(() => false)
       .then((reduce) => {
         if (cancelled || reduce) return;
-        WAVES.forEach((wave, i) => {
+        WAVES.forEach((w, i) => {
           flows[i].setValue(0);
           const loop = Animated.loop(
             Animated.timing(flows[i], {
               toValue: 1,
-              duration: wave.duration,
+              duration: w.duration,
               easing: Easing.linear,
               useNativeDriver: true,
             }),
@@ -360,51 +371,53 @@ function TodayWater({
     };
   }, [flows]);
 
+  const bars = useMemo(() => WAVES.map((w) => waveBars(w.length, w.amp, w.offset)), []);
+
   // 물 높이(0~1) → 물 윗면 위치 (위에서부터)
   const top = level.interpolate({ inputRange: [0, 1], outputRange: [BUBBLE, 0] });
   return (
     <>
-      {WAVES.map((wave, i) => {
-        // 물결 머리 = 큰 원의 윗부분 — 폭 length, 높이 amp인 낮은 호가 되도록 반지름을 정한다
-        const radius = ((wave.length / 2) ** 2 + wave.amp ** 2) / (2 * wave.amp);
-        const ripples = Math.ceil(BUBBLE / wave.length) + 2;
-        // 물결 한 칸만큼 흐르고 처음으로 — 모양이 같아서 이음매가 안 보인다
+      {WAVES.map((w, i) => {
+        const height = BUBBLE + w.amp * 2 + 4;
         const translateX = flows[i].interpolate({
           inputRange: [0, 1],
-          outputRange: wave.reverse ? [-wave.length, 0] : [0, -wave.length],
+          outputRange: [-w.length, 0],
         });
         return (
+          // 물 높이(JS 구동)와 옆 흐름(네이티브 구동)을 다른 뷰에 둔다.
+          // 한 뷰에 섞으면 level 이 네이티브로 넘어가서, 체크로 물 높이를 바꿀 때 앱이 죽는다.
           <Animated.View
             key={i}
             pointerEvents="none"
-            style={[styles.waveAnchor, { top: Animated.add(top, -wave.amp - wave.lift) }]}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: Animated.add(top, -w.amp - w.lift),
+              width: w.length * 2,
+              height,
+            }}
           >
             <Animated.View
-              // 겹치는 원들이 진해지지 않게 한 덩어리로 투명도를 준다
               needsOffscreenAlphaCompositing
-              style={[
-                styles.waveRow,
-                {
-                  left: 0,
-                  width: ripples * wave.length,
-                  opacity: isDark ? wave.alpha[1] : wave.alpha[0],
-                  transform: [{ translateX }],
-                },
-              ]}
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+                opacity: isDark ? w.alpha[1] : w.alpha[0],
+                transform: [{ translateX }],
+              }}
             >
-              {/* 수면 아래 물 */}
-              <View style={[styles.waveBody, { top: wave.amp, backgroundColor: color }]} />
-              {/* 낮은 물결 머리들 */}
-              {Array.from({ length: ripples }, (_, k) => (
+              {bars[i].map((y, x) => (
                 <View
-                  key={k}
+                  key={x}
                   style={{
                     position: 'absolute',
-                    left: k * wave.length + wave.length / 2 - radius,
-                    top: 0,
-                    width: radius * 2,
-                    height: radius * 2,
-                    borderRadius: radius,
+                    left: x,
+                    width: 1.25,
+                    top: y,
+                    bottom: 0,
                     backgroundColor: color,
                   }}
                 />
@@ -455,23 +468,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  waveAnchor: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: BUBBLE + 4,
-  },
-  waveRow: {
-    position: 'absolute',
-    top: 0,
-    height: BUBBLE + 4,
-  },
-  waveBody: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
   },
   water: {
     position: 'absolute',

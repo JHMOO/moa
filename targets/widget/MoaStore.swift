@@ -93,6 +93,8 @@ struct MoaStatsItem: Decodable, Identifiable {
   let restDays: [Int]?
   /// 루틴을 만든 날 — 이보다 앞 칸(안 한 날)은 미래 칸처럼 옅게
   var startKey: String? = nil
+  /// 주간 · 하루 목표 횟수 루틴만: 월~일 누른 횟수 (덜 한 날 부분 채움)
+  var dayCounts: [Int]? = nil
 }
 
 struct MoaMonthCell: Decodable {
@@ -101,6 +103,8 @@ struct MoaMonthCell: Decodable {
   let done: Bool
   let isToday: Bool
   let isFuture: Bool
+  /// 하루 목표 횟수 루틴만: 그날 누른 횟수 (덜 한 날은 채운 만큼, '이하'를 넘긴 날은 빨간 테두리)
+  var count: Int? = nil
 }
 
 struct MoaYearWeek: Decodable {
@@ -212,7 +216,8 @@ extension MoaSnapshot {
         if done { doneKeys.insert(key) }
         if done && !cell.done { added += 1 }
         return MoaMonthCell(dateKey: key, day: cell.day, done: done, isToday: key == nowKey,
-                            isFuture: key > nowKey || (!done && key < (item.startKey ?? "")))
+                            isFuture: key > nowKey || (!done && key < (item.startKey ?? "")),
+                            count: cell.count)
       }
       let weeks = item.yearWeeks?.map { week in
         MoaYearWeek(days: week.days.map { day in
@@ -243,7 +248,7 @@ extension MoaSnapshot {
         ratio: denominator > 0 ? min(1, Double(count) / Double(denominator)) : 0,
         isGoalReached: denominator > 0 && count >= denominator,
         completedDays: days, monthCells: cells, yearWeeks: weeks,
-        restDays: item.restDays, startKey: item.startKey
+        restDays: item.restDays, startKey: item.startKey, dayCounts: item.dayCounts
       )
     }
 

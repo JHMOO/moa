@@ -396,7 +396,7 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
   const availableWidth = itemsBox.width > 0 ? itemsBox.width : boxWidth - metrics.padding * 2;
 
   // 대형은 그리드 — 한 칸에 이모지·이름·기간 시각화를 모두 넣는다.
-  // 월간은 하루가 작은 정사각 타일 하나라 3열 × 6줄 = 18개까지, 주간·연간은 2열.
+  // 월간은 하루가 작은 정사각 타일 하나라 3열 × 5줄 = 15개까지, 주간·연간은 2열.
   const isGrid = size === 'large';
   const columns = statsGridColumns(size, payload.period);
   const rows = Math.max(1, Math.ceil(count / columns));
@@ -409,10 +409,19 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
     ? ((itemsBox.height > 0 ? itemsBox.height : fallbackHeight) - gridRowGap * (rows - 1)) / rows
     : undefined;
 
+  // 대형 월간: 제목·기간·일자·퍼센트를 한 줄에 같은 높이로 — 아래 루틴 칸에 자리를 더 준다
+  const oneLine = isGrid && payload.period === 'month';
+  const shortRange = payload.rangeLabel.replace(/^\d{4}년\s*/, '').replace(' · ', ' ');
+
   return (
-    <View style={widgetShellStyle(boxWidth, aspect, metrics, colors)}>
-      <View style={[styles.header, { gap: metrics.headerGap }]}>
-        <View style={styles.headerText}>
+    <View
+      style={[
+        widgetShellStyle(boxWidth, aspect, metrics, colors),
+        oneLine ? { paddingTop: metrics.padding - 3, gap: 6 } : null,
+      ]}
+    >
+      {oneLine ? (
+        <View style={[styles.header, styles.headerOneLine, { gap: 6 }]}>
           <Text
             numberOfLines={1}
             style={[styles.widgetTitle, { color: colors.label, fontSize: metrics.title }]}
@@ -423,33 +432,67 @@ export function StatsWidgetPreview({ payload }: StatsWidgetPreviewProps) {
             numberOfLines={1}
             style={[
               styles.widgetSubtitle,
-              { color: colors.secondaryLabel, fontSize: metrics.subtitle },
+              { flex: 1, marginTop: 0, color: colors.secondaryLabel, fontSize: metrics.subtitle },
             ]}
           >
-            {payload.rangeLabel}
+            {shortRange}
           </Text>
-        </View>
-        {/* 우상단: 달성 일자와 퍼센트를 **한 줄**로 나란히 (퍼센트는 크게, 일자는 작게 같은 baseline).
-            소형은 자리가 없어 퍼센트만 보여 준다. */}
-        <View style={styles.headerNumberRow}>
-          {size !== 'small' ? (
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.headerCount,
-                { color: colors.secondaryLabel, fontSize: metrics.count },
-              ]}
-            >
-              {payload.completedTotal}/{payload.denominatorTotal}
-            </Text>
-          ) : null}
-          <Text style={[styles.percentText, { color: colors.label, fontSize: metrics.percent }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.headerCount, { color: colors.secondaryLabel, fontSize: 10.5 }]}
+          >
+            {payload.completedTotal}/{payload.denominatorTotal}
+          </Text>
+          <Text style={[styles.percentText, { color: colors.label, fontSize: metrics.title }]}>
             {percent}%
           </Text>
         </View>
-      </View>
+      ) : (
+        <View style={[styles.header, { gap: metrics.headerGap }]}>
+          <View style={styles.headerText}>
+            <Text
+              numberOfLines={1}
+              style={[styles.widgetTitle, { color: colors.label, fontSize: metrics.title }]}
+            >
+              {payload.title}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.widgetSubtitle,
+                { color: colors.secondaryLabel, fontSize: metrics.subtitle },
+              ]}
+            >
+              {payload.rangeLabel}
+            </Text>
+          </View>
+          {/* 우상단: 달성 일자와 퍼센트를 **한 줄**로 나란히 (퍼센트는 크게, 일자는 작게 같은 baseline).
+            소형은 자리가 없어 퍼센트만 보여 준다. */}
+          <View style={styles.headerNumberRow}>
+            {size !== 'small' ? (
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.headerCount,
+                  { color: colors.secondaryLabel, fontSize: metrics.count },
+                ]}
+              >
+                {payload.completedTotal}/{payload.denominatorTotal}
+              </Text>
+            ) : null}
+            <Text style={[styles.percentText, { color: colors.label, fontSize: metrics.percent }]}>
+              {percent}%
+            </Text>
+          </View>
+        </View>
+      )}
 
-      <View style={[styles.barTrack, { height: metrics.barHeight, backgroundColor: colors.track }]}>
+      <View
+        style={[
+          styles.barTrack,
+          { height: oneLine ? 3.5 : metrics.barHeight, backgroundColor: colors.track },
+        ]}
+      >
         <View
           style={{
             width: `${percent}%`,
@@ -679,7 +722,10 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
   // 칸이 넉넉하면 글자를 한 단계 키워 읽기 쉽게 한다.
   const roomy = height >= 46;
   const topRow = roomy ? 17 : 15;
-  const vizHeight = Math.max(6, height - paddingV * 2 - topRow - 3);
+  // 하루 목표 횟수 루틴(월간): 칸 아래에 '오늘 2/3 이상' 한 줄
+  const daily = period === 'month' ? item.daily : undefined;
+  const dailyRow = daily ? 13 : 0;
+  const vizHeight = Math.max(6, height - paddingV * 2 - topRow - 3 - (daily ? dailyRow + 3 : 0));
   // 월간은 타일이 곧 달성 일자라 개수 글자를 쓰지 않는다 (주간·연간은 주간 목표를 함께 보여 준다).
   const showCount = period !== 'month';
   // 주간 도트는 칸 폭과 높이 중 작은 쪽에 맞춘다.
@@ -743,6 +789,7 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
             columns={MONTH_LAYOUT.wide.columns}
             rows={MONTH_LAYOUT.wide.rows}
             align="left"
+            daily={daily}
           />
         ) : null}
         {period === 'year' && item.yearWeeks ? (
@@ -755,7 +802,35 @@ const StatsWidgetCell = memo(function StatsWidgetCell({
           />
         ) : null}
       </View>
+      {daily ? <DailyLine daily={daily} color={item.color} /> : null}
     </View>
+  );
+});
+
+/** '오늘 5/8 이상' · '오늘 2/1 이하 · 초과' — 미만 회색, 달성 루틴 색, 초과 빨강 */
+const DailyLine = memo(function DailyLine({
+  daily,
+  color,
+}: {
+  daily: NonNullable<WidgetStatsItem['daily']>;
+  color: string;
+}) {
+  const { colors } = useTheme();
+  const atMost = daily.mode === 'atMost';
+  const over = atMost && daily.today > daily.target;
+  const reached = atMost ? !over : daily.today >= daily.target;
+  const numberColor = over ? colors.danger : reached ? color : colors.label;
+  return (
+    <Text numberOfLines={1} style={{ fontSize: 9.5, color: colors.secondaryLabel }}>
+      오늘{' '}
+      <Text style={{ fontWeight: '700', color: numberColor }}>
+        {daily.today}/{daily.target}
+      </Text>{' '}
+      <Text style={over ? { color: colors.danger } : null}>
+        {atMost ? '이하' : '이상'}
+        {over ? ' · 초과' : ''}
+      </Text>
+    </Text>
   );
 });
 
@@ -805,8 +880,11 @@ const MonthDots = memo(function MonthDots({
   rows,
   align = 'right',
   restDays,
+  daily,
 }: {
   cells: Array<WidgetMonthCell | null>;
+  /** 하루 목표 횟수 루틴: 덜 한 날은 채운 만큼 아래부터, '이하'를 넘긴 날은 빨간 테두리 */
+  daily?: WidgetStatsItem['daily'];
   /** 쉬는 요일 (0=일 ~ 6=토) — 안 한 쉬는 날은 미래 칸처럼 옅게 */
   restDays?: number[];
   color: string;
@@ -859,21 +937,37 @@ const MonthDots = memo(function MonthDots({
                 />
               );
             }
+            const count = day.isToday && daily ? daily.today : (day.count ?? 0);
+            const over =
+              !!daily && daily.mode === 'atMost' && !day.isFuture && count > daily.target;
+            const partial =
+              !!daily && daily.mode === 'atLeast' && !day.done && !day.isFuture && count > 0
+                ? Math.min(1, count / daily.target)
+                : 0;
+            const radius = Math.max(0.8, cell * 0.28);
             return (
               <View
                 key={day.dateKey}
                 style={{
                   width: cell,
                   height: cell,
-                  borderRadius: Math.max(0.8, cell * 0.28),
-                  backgroundColor: day.done ? color : colors.track,
+                  borderRadius: radius,
+                  backgroundColor: day.done ? color : over ? colors.danger + '40' : colors.track,
                   opacity:
-                    !day.done && (day.isFuture || isRestOn(restDays, day.dateKey)) ? 0.45 : 1,
-                  borderWidth: day.isToday ? 1 : 0,
-                  // 오늘 칸 테두리는 그 루틴의 포인트 색 (홈 화면 위젯과 동일)
-                  borderColor: color,
+                    !day.done && !over && (day.isFuture || isRestOn(restDays, day.dateKey))
+                      ? 0.45
+                      : 1,
+                  borderWidth: day.isToday || over ? 1 : 0,
+                  // 오늘 칸 테두리는 그 루틴의 포인트 색 (홈 화면 위젯과 동일), 넘친 날은 빨강
+                  borderColor: over ? colors.danger : color,
+                  overflow: 'hidden',
+                  justifyContent: 'flex-end',
                 }}
-              />
+              >
+                {partial > 0 ? (
+                  <View style={{ height: `${partial * 100}%`, backgroundColor: color }} />
+                ) : null}
+              </View>
             );
           })}
         </View>
@@ -938,6 +1032,9 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
+  },
+  headerOneLine: {
+    alignItems: 'baseline',
   },
   headerNumberRow: {
     flexDirection: 'row',

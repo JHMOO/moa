@@ -431,6 +431,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
             <WidgetScreen
               routines={store.routines}
               completions={store.completions}
+              counts={store.counts}
               todayDateKey={todayDateKey}
               bottomPadding={bottomPadding}
               settings={widget.settings}

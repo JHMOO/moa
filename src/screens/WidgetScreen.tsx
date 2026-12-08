@@ -1,29 +1,46 @@
-import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { emojiFont } from '../constants/emojiFont';
 
 import { SegmentedControl } from '../components/SegmentedControl';
-import { StatsWidgetPreview, TodayWidgetPreview } from '../components/WidgetPreview';
-import type { CompletionLog, Routine } from '../models/types';
-import { isAndroidWidgetAvailable, isIOSWidgetAvailable } from '../storage/androidWidget';
+import {
+  PREVIEW_DIMENSIONS,
+  UnifiedWidgetPreview,
+  type DailyInfo,
+  type PreviewKind,
+  type PreviewSize,
+} from '../components/UnifiedWidgetPreview';
+import type { CompletionLog, CountLog, Routine } from '../models/types';
+import { isAndroidWidgetAvailable } from '../storage/androidWidget';
 import { buildStatsWidgetPayload, buildTodayWidgetPayload } from '../storage/widgetSnapshot';
 import {
   WIDGET_PERIOD_OPTIONS,
-  WIDGET_SIZE_OPTIONS,
-  WIDGET_TODAY_CAPACITY,
-  isPeriodAllowed,
   normalizeStatsView,
   type WidgetSettings,
   type WidgetSize,
   type WidgetStatsPeriod,
 } from '../storage/widgetSettings';
 import { SCREEN_PADDING, useTheme } from '../theme';
-import { formatKoreanDate, fromDateKey } from '../utils/date';
+import { fromDateKey, weekdayIndex } from '../utils/date';
 
 interface WidgetScreenProps {
   routines: Routine[];
   completions: CompletionLog;
+  /** 하루 목표 횟수 루틴의 날짜별 횟수 — 월간 미리보기의 '오늘 n/m'·덜 한 칸 */
+  counts?: CountLog;
   todayDateKey: string;
   bottomPadding: number;
   settings: WidgetSettings;
@@ -35,39 +52,39 @@ interface WidgetScreenProps {
   onToggleCompletion: (routineId: string) => void;
 }
 
-const SIZE_SEGMENTS = WIDGET_SIZE_OPTIONS.map((option) => ({
-  key: option.key,
-  label: option.label,
-}));
-
 const PERIOD_SEGMENTS = WIDGET_PERIOD_OPTIONS.map((option) => ({
   key: option.key,
   label: option.label,
-  disabled: option.smallDisabled,
 }));
 
-const SIZE_CAPTION: Record<WidgetSize, string> = {
-  small: '소 · 1:1',
-  medium: '중 · 2:1',
-  large: '대 · 2:2',
+const SIZE_LABEL: Record<PreviewSize, string> = {
+  small: '소형',
+  medium: '중형',
+  large: '대형',
+  xl: '초대형',
 };
 
-const PERIOD_LABEL: Record<WidgetStatsPeriod, string> = {
-  week: '주간',
-  month: '월간',
-  year: '연간',
-};
+/** 초대형(세로)은 iOS 27 아이폰에서만 고를 수 있다 */
+const SIZES: PreviewSize[] =
+  Platform.OS === 'ios' ? ['small', 'medium', 'large', 'xl'] : ['small', 'medium', 'large'];
+
+const KINDS: { kind: PreviewKind; title: string }[] = [
+  { kind: 'today', title: '오늘의 루틴' },
+  { kind: 'week', title: '이번 주 달성' },
+  { kind: 'month', title: '이번 달 달성' },
+  { kind: 'year', title: '올해 달성' },
+];
+
+const WEEKDAY_SHORT = ['일', '월', '화', '수', '목', '금', '토'];
 
 /**
- * 위젯 설정 화면 — 홈 화면 위젯과 같은 데이터로 만든 미리보기 + 설정.
- *
- * ① 오늘 체크 위젯: 소 | 중 | 대 — 규격이 정하면 개수·배치가 자동으로 맞춰진다.
- * ② 달성률 위젯: 소 | 중 | 대 + 주간 | 월간 | 연간 (소형은 연간 불가).
- * 카드 대신 헤어라인 구분선과 회색 면만 쓴다.
+ * 위젯 탭 — 위에서 표시할 루틴·완료 항목을 고르고, 아래에서 홈 화면에 올릴 수 있는
+ * 위젯을 종류 × 크기별로 모두 미리 본다. (iOS 는 크기·기간을 홈 화면에서 고른다)
  */
 export function WidgetScreen({
   routines,
   completions,
+  counts,
   todayDateKey,
   bottomPadding,
   settings,
@@ -80,32 +97,50 @@ export function WidgetScreen({
   const { colors } = useTheme();
   const today = useMemo(() => fromDateKey(todayDateKey), [todayDateKey]);
 
+  const dateLabel = `${today.getMonth() + 1}월 ${today.getDate()}일 ${WEEKDAY_SHORT[today.getDay()]}`;
+  const todayIndex = weekdayIndex(today);
+
+  // 미리보기는 크기마다 자르지 않고 전체 목록을 실어 미리보기가 들어가는 만큼 그린다
   const todayPayload = useMemo(
-    () => buildTodayWidgetPayload(routines, completions, settings, today),
+    () =>
+      buildTodayWidgetPayload(routines, completions, { ...settings, todaySize: 'large' }, today),
     [routines, completions, settings, today],
   );
-  const statsPayload = useMemo(
-    () => buildStatsWidgetPayload(routines, completions, settings, today),
-    [routines, completions, settings, today],
+  const statsPayloads = useMemo(
+    () =>
+      Object.fromEntries(
+        (['week', 'month', 'year'] as const).map((period) => [
+          period,
+          buildStatsWidgetPayload(
+            routines,
+            completions,
+            { ...settings, statsSize: 'large', statsPeriod: period },
+            today,
+            counts,
+          ),
+        ]),
+      ),
+    [routines, completions, settings, today, counts],
   );
+  const dailyById = useMemo(() => {
+    const map = new Map<string, DailyInfo>();
+    for (const routine of routines) {
+      if (typeof routine.dailyTarget !== 'number' || routine.dailyTarget < 1) continue;
+      map.set(routine.id, {
+        target: routine.dailyTarget,
+        mode: routine.targetMode === 'atMost' ? 'atMost' : 'atLeast',
+        today: counts?.[`${todayDateKey}#${routine.id}`] ?? 0,
+      });
+    }
+    return map;
+  }, [routines, counts, todayDateKey]);
+  const dailyOf = (id: string) => dailyById.get(id);
 
   const selectedIds = settings.selectedRoutineIds;
   const selectedCount =
     selectedIds === null
       ? routines.length
       : routines.filter((routine) => selectedIds.includes(routine.id)).length;
-
-  const yearDisabled = !isPeriodAllowed(settings.statsSize, 'year');
-
-  const changeStatsSize = (size: WidgetSize) => {
-    // 소형으로 줄이면 연간은 자동으로 주간으로 돌아간다.
-    onUpdateSettings(normalizeStatsView(size, settings.statsPeriod));
-  };
-
-  const changeStatsPeriod = (period: WidgetStatsPeriod) => {
-    if (!isPeriodAllowed(settings.statsSize, period)) return;
-    onUpdateSettings({ statsPeriod: period });
-  };
 
   return (
     <ScrollView
@@ -118,90 +153,6 @@ export function WidgetScreen({
           {syncedAt ? `동기화 ${syncedAt}` : '동기화 준비 중'}
         </Text>
       </View>
-
-      <Text style={[styles.note, { color: colors.secondaryLabel }]}>
-        미리보기에서 체크를 누르면 실제 기록도 함께 바뀌어요.
-      </Text>
-
-      {isAndroidWidgetAvailable ? (
-        <Text style={[styles.note, { color: colors.secondaryLabel }]}>
-          안드로이드 빌드에서는 홈 화면에 위젯을 두 개까지 올릴 수 있어요{': '}① 오늘 루틴 체크 ②
-          달성률. 위젯을 누르면 앱을 열지 않아도 체크가 바뀌고, 앱으로 돌아오면 기록이 자동으로
-          합쳐집니다.
-        </Text>
-      ) : null}
-
-      {isIOSWidgetAvailable ? (
-        <Text style={[styles.note, { color: colors.secondaryLabel }]}>
-          홈 화면을 길게 누르고 + 에서 '모아'를 찾으면 위젯 두 개를 올릴 수 있어요{': '}① 오늘 루틴
-          체크 ② 달성률. 위젯에서 바로 체크할 수 있고, 앱으로 돌아오면 기록이 자동으로 합쳐집니다.
-        </Text>
-      ) : null}
-
-      <View style={styles.sectionHead}>
-        <Text style={[styles.sectionTitle, { color: colors.label }]}>① 오늘 루틴 체크</Text>
-        <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
-          {SIZE_CAPTION[settings.todaySize]} · 최대 {WIDGET_TODAY_CAPACITY[settings.todaySize]}개
-        </Text>
-      </View>
-      <TodayWidgetPreview
-        payload={todayPayload}
-        dateLabel={formatKoreanDate(today)}
-        onToggle={onToggleCompletion}
-      />
-      <View style={styles.controlRow}>
-        <Text style={[styles.controlLabel, { color: colors.secondaryLabel }]}>크기</Text>
-        <View style={styles.control}>
-          <SegmentedControl
-            segments={SIZE_SEGMENTS}
-            value={settings.todaySize}
-            onChange={(size) => onUpdateSettings({ todaySize: size })}
-          />
-        </View>
-      </View>
-
-      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
-
-      <View style={styles.sectionHead}>
-        <Text style={[styles.sectionTitle, { color: colors.label }]}>② 달성률</Text>
-        <Text style={[styles.sectionHint, { color: colors.tertiaryLabel }]}>
-          {PERIOD_LABEL[statsPayload.period]} · {statsPayload.completedTotal}/
-          {statsPayload.denominatorTotal}
-          {statsPayload.unit} · 최대 {statsPayload.capacity}개
-        </Text>
-      </View>
-      <StatsWidgetPreview payload={statsPayload} />
-
-      <View style={styles.controlRow}>
-        <Text style={[styles.controlLabel, { color: colors.secondaryLabel }]}>크기</Text>
-        <View style={styles.control}>
-          <SegmentedControl
-            segments={SIZE_SEGMENTS}
-            value={settings.statsSize}
-            onChange={changeStatsSize}
-          />
-        </View>
-      </View>
-      <View style={styles.controlRow}>
-        <Text style={[styles.controlLabel, { color: colors.secondaryLabel }]}>기간</Text>
-        <View style={styles.control}>
-          <SegmentedControl
-            segments={PERIOD_SEGMENTS.map((segment) => ({
-              ...segment,
-              disabled: segment.disabled === true && yearDisabled,
-            }))}
-            value={statsPayload.period}
-            onChange={changeStatsPeriod}
-          />
-        </View>
-      </View>
-      {yearDisabled ? (
-        <Text style={[styles.caption, { color: colors.tertiaryLabel }]}>
-          소형 위젯은 연간 보기를 지원하지 않아요. 중·대형에서 고를 수 있어요.
-        </Text>
-      ) : null}
-
-      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
 
       <View style={styles.block}>
         <View style={styles.rowBetween}>
@@ -240,11 +191,7 @@ export function WidgetScreen({
               </Pressable>
             );
           })}
-          {routines.length === 0 ? (
-            <Text style={[styles.caption, { color: colors.secondaryLabel }]}>
-              먼저 '오늘' 화면에서 루틴을 추가해 주세요.
-            </Text>
-          ) : (
+          {routines.length > 0 ? (
             <Pressable
               onPress={onSelectAllRoutines}
               accessibilityRole="button"
@@ -255,19 +202,12 @@ export function WidgetScreen({
             >
               <Text style={[styles.chipText, { color: colors.secondaryLabel }]}>전체 선택</Text>
             </Pressable>
-          )}
+          ) : null}
         </View>
       </View>
 
-      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
-
       <View style={styles.rowBetween}>
-        <View style={styles.block}>
-          <Text style={[styles.sectionTitle, { color: colors.label }]}>완료한 항목 표시</Text>
-          <Text style={[styles.caption, { color: colors.tertiaryLabel }]}>
-            끄면 오늘 이미 끝낸 루틴은 위젯에서 숨겨요.
-          </Text>
-        </View>
+        <Text style={[styles.sectionTitle, { color: colors.label }]}>완료한 항목 표시</Text>
         <Switch
           value={settings.showCompleted}
           onValueChange={(value) => onUpdateSettings({ showCompleted: value })}
@@ -277,14 +217,110 @@ export function WidgetScreen({
         />
       </View>
 
-      <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
-        크기·기간을 고르면 미리보기와 위젯 스냅샷이 바로 함께 바뀌어요.{'\n'}
-        대형은 체크 18개(2열 × 9줄), 달성률은 주간·연간 8개(2열 × 4줄) · 월간 18개(3열 × 6줄)까지
-        보여요.
-      </Text>
+      {isAndroidWidgetAvailable ? (
+        <View style={styles.rowBetween}>
+          <Text style={[styles.sectionTitle, { color: colors.label }]}>달성률 위젯 기간</Text>
+          <View style={styles.control}>
+            <SegmentedControl
+              segments={PERIOD_SEGMENTS}
+              value={settings.statsPeriod}
+              onChange={(period) =>
+                onUpdateSettings(normalizeStatsView(settings.statsSize, period))
+              }
+            />
+          </View>
+        </View>
+      ) : null}
+
+      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+
+      {KINDS.map(({ kind, title }) => (
+        <View key={kind} style={styles.group}>
+          <Text style={[styles.groupTitle, { color: colors.label }]}>{title}</Text>
+          <KindCarousel
+            renderPage={(size) => (
+              <UnifiedWidgetPreview
+                kind={kind}
+                size={size}
+                today={kind === 'today' ? todayPayload : undefined}
+                stats={kind === 'today' ? undefined : statsPayloads[kind]}
+                dateLabel={dateLabel}
+                dailyOf={dailyOf}
+                todayIndex={todayIndex}
+                onToggle={onToggleCompletion}
+              />
+            )}
+          />
+        </View>
+      ))}
     </ScrollView>
   );
 }
+
+/** 한 종류의 위젯을 크기별로 가로로 넘겨 본다. 높이는 지금 보이는 크기에 맞춘다. */
+function KindCarousel({ renderPage }: { renderPage: (size: PreviewSize) => ReactNode }) {
+  const { colors } = useTheme();
+  const { width: screenWidth } = useWindowDimensions();
+  const pageWidth = screenWidth - SCREEN_PADDING * 2;
+  const [index, setIndex] = useState(0);
+  const scale = Math.min(1, pageWidth / PREVIEW_DIMENSIONS.large.width);
+  const pageHeight = (size: PreviewSize) => PREVIEW_DIMENSIONS[size].height * scale + LABEL_HEIGHT;
+
+  const onEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
+    if (next !== index) {
+      LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'scaleY'));
+      setIndex(next);
+    }
+  };
+
+  return (
+    <View>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={onEnd}
+        style={{ width: pageWidth, height: pageHeight(SIZES[index]) }}
+      >
+        {SIZES.map((size) => {
+          const { width, height } = PREVIEW_DIMENSIONS[size];
+          return (
+            <View key={size} style={{ width: pageWidth, alignItems: 'center' }}>
+              <Text style={[styles.sizeLabel, { color: colors.tertiaryLabel }]}>
+                {SIZE_LABEL[size]}
+                {size === 'xl' ? ' · iOS 27' : ''}
+              </Text>
+              <View style={{ width: width * scale, height: height * scale }}>
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: (width * scale - width) / 2,
+                    top: (height * scale - height) / 2,
+                    transform: [{ scale }],
+                  }}
+                >
+                  {renderPage(size)}
+                </View>
+              </View>
+            </View>
+          );
+        })}
+      </ScrollView>
+      <View style={styles.dots}>
+        {SIZES.map((size, i) => (
+          <View
+            key={size}
+            style={[styles.dot, { backgroundColor: i === index ? colors.label : colors.separator }]}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const LABEL_HEIGHT = 20;
 
 const styles = StyleSheet.create({
   content: {
@@ -381,6 +417,33 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: 12,
     fontWeight: '600',
+  },
+  group: {
+    gap: 12,
+  },
+  groupTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  preview: {
+    gap: 6,
+  },
+  sizeLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    height: LABEL_HEIGHT,
+  },
+  dots: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 8,
+  },
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   hint: {
     fontSize: 11,

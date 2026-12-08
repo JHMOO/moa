@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "49",
+          "date": "2026-12-08T08:31:07Z",
+          "size": 33373351,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b49.ipa",
+          "localizedDescription": "빌드 49 · fae52ec · [앱 w34] 오늘 원 물: react-native-svg 사인 물결 두 겹이 옆으로 흐르는 물 채움 (참고 GIF 느낌)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "48",
           "date": "2026-12-08T07:31:04Z",
           "size": 32884479,
@@ -31,15 +40,6 @@
           "size": 32884012,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b47.ipa",
           "localizedDescription": "빌드 47 · bdb0e93 · [앱 w32] 오늘 원 물: 구름 같던 물결 → 컵 속 물처럼 수면이 좌우로 기울며 찰랑임",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "46",
-          "date": "2026-12-08T06:02:43Z",
-          "size": 32884357,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b46.ipa",
-          "localizedDescription": "빌드 46 · 5d5fa0c · [앱 w31] 루틴은 만든 날부터 시작: 그 전 날짜엔 카드·진행률·주 띠에서 제외",
           "minOSVersion": "17.0"
         }
       ],

@@ -11,7 +11,7 @@
 | **위젯** | iOS 홈 화면 위젯 **미리보기 2종**(오늘 체크 · 달성률)을 **소 1:1 / 중 2:1 / 대 2:2** 규격 그대로 + 위젯 설정 |
 | **설정** | **테마**(시스템/라이트/다크) · 햅틱 · 버전 |
 
-> 디자인: 따뜻한 오프화이트(`#FAF9F6`, 다크 `#111111`) 바탕에 **1px 헤어라인과 동그란 체크**만 남긴 리스트입니다.
+> 디자인: 따뜻한 오프화이트(`#FAF9F6`, 다크 `#1C1C1E`) 바탕에 **1px 헤어라인과 동그란 체크**만 남긴 리스트입니다.
 > 강조색은 아이콘의 파랑(**#2C7FF9**, 다크는 `#4C93FF`)으로 고정된 앱 포인트 컬러 하나로 통일되고, 라이트/다크 팔레트는 `src/theme.tsx` 에 있습니다.
 > 아래쪽에는 폭을 다 쓰는 알약 탭바가, 그 **바로 위 오른쪽**에는 동그란 `+` 버튼이 떠 있습니다.
 
@@ -45,7 +45,7 @@ npx expo start
    - **아이폰 기본 카메라**로 QR을 찍고 "Expo Go에서 열기"를 누르거나,
    - **Expo Go 앱** → `Scan QR code` 로 QR을 찍습니다.
 
-5) 잠시 뒤 앱이 아이폰에서 실행됩니다. (첫 실행 시 샘플 루틴 14개가 자동으로 생깁니다.)
+5) 잠시 뒤 앱이 아이폰에서 실행됩니다. (첫 실행 시 빈 목록으로 시작합니다. 테스트 루틴 30개는 설정 탭의 버튼으로 만들 수 있습니다.)
 
 ### 잘 안 될 때
 
@@ -60,6 +60,8 @@ npx expo start
 > development build(EAS Build 또는 `npx expo run:ios`, macOS 필요)가 필요합니다. 7번 참고.
 
 ---
+
+> **v1.2.0 현재 상태 (2026-12-09)** — iOS 위젯은 9절의 계획대로 구현되어 이 버전에 포함됐고, 건강 앱 연동·쉬는 날·하루 목표 횟수·카드 보기·이번 주 띠가 더해졌어요. 본문 중 1단계 시점의 서술은 당시 기록으로 남겨 둔 부분입니다.
 
 ## 2. 기능
 
@@ -196,11 +198,16 @@ src/
   utils/periods.ts             주간·월간·연간 기간 집계, 월 그리드, 연간 잔디
   utils/emoji.ts               루틴 이름 → 이모지 자동 추천 (키워드 점수)
   utils/emojiText.ts           키보드로 들어온 글자에서 마지막 이모지 1개(ZWJ·피부색·국기·키캡) 추출
+  utils/streak.ts              연속 기록(스트릭) 계산
+  utils/targets.ts             하루 목표 횟수(이상/이하) 판정과 횟수 조회
   storage/routineStorage.ts    AsyncStorage 읽기/쓰기, 스키마 버전, 샘플 시드
   storage/appSettings.ts       앱 설정(테마·햅틱) + 고정 포인트 컬러(POINT_COLOR) + 저장
   storage/widgetSettings.ts    위젯 설정(규격 소/중/대·기간·표시 루틴·완료 표시) 저장 + 예전 설정 마이그레이션
   storage/widgetSnapshot.ts    위젯 스냅샷 JSON v3.1 빌더 (미리보기·iOS WidgetKit·안드로이드 위젯 공용)
   storage/androidWidget.ts     안드로이드 위젯과 파일로 주고받기 (snapshot.json 쓰기 / pending.json 읽기)
+  storage/backup.ts            백업 JSON 내보내기/불러오기
+  storage/reminders.ts         리마인더 예약 (앞으로 7일치, 완료한 날 제외)
+  storage/health.ts            건강 앱 연동 지표 정의와 자동 완료 연결
   hooks/useRoutineStore.ts     상태 + 저장 (체크/추가/수정/삭제, 위젯 체크 합치기)
   hooks/useAppSettings.ts      앱 설정 상태 + 저장
   hooks/useWidgetSettings.ts   위젯 설정 상태 + 저장
@@ -214,6 +221,11 @@ src/
   components/StatRoutineRow.tsx 달성률 화면의 루틴 카드 (주간 도트 · 연간 잔디)
   components/StatMonthTile.tsx  달성률 월간 2열 정사각 타일
   components/WidgetPreview.tsx  위젯 미리보기 2종 (대형은 2열 그리드)
+  components/UnifiedWidgetPreview.tsx  iOS 통일 위젯 미리보기
+  components/WeekStrip.tsx     이번 주 띠 (요일 동그라미 달성률, 물결 게이지)
+  components/RoutineCard.tsx   카드 보기용 루틴 카드
+  components/SortableRoutineGrid.tsx  카드 순서 편집 그리드
+  components/RecordSheet.tsx   수치·메모 기록 시트
   components/AddRoutineSheet.tsx 루틴 추가/수정 시트 (이모지 키보드 입력 + 추천 + 하단 고정 저장)
   components/CheckCircle.tsx   동그란 체크
   screens/RoutineScreen.tsx    루틴 화면 (날짜 이동·스와이프 모션·드래그 순서 편집)
@@ -225,6 +237,11 @@ plugins/
   withAndroidWidgets.js        Expo Config Plugin: prebuild 때 안드로이드 위젯 코드·리소스·리시버를 넣는다
   android-widget/kotlin/       위젯 Kotlin 소스 (Provider 2개 · RemoteViews 렌더 · 파일 저장소 · 새로고침 모듈)
   android-widget/res/          위젯 레이아웃·문자열·drawable·appwidget-provider 정보
+targets/
+  widget/                      iOS 위젯 (Swift WidgetKit + ToggleRoutineIntent, App Group 스냅샷 공유)
+modules/
+  moa-widget/                  iOS 위젯 브리지 네이티브 모듈
+  moa-health/                  건강 앱(HealthKit) 연동 네이티브 모듈
 ```
 
 ---
@@ -380,6 +397,8 @@ npx eas-cli@latest build --profile development --platform ios
 ---
 
 ## 9. 2단계: iOS 위젯(WidgetKit + AppIntent) 연동
+
+> **구현 완료 (v1.2.0)** — 이 절은 계획 당시의 기록입니다. iOS 위젯은 실제로 구현되어 v1.2.0에 포함됐고, 아래 계획 중 App Group 파일 기반 스냅샷 공유와 `ToggleRoutineIntent` 방식이 그대로 채택됐어요. 현재 구현은 `targets/widget`과 `modules/moa-widget`을 보세요.
 
 1단계는 위젯에 바로 붙일 수 있도록 데이터 모델·기간 계산·스냅샷을 화면에서 분리해 두었습니다.
 

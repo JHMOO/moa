@@ -18,7 +18,6 @@ import type { CompletionLog, CountLog, EntryLog, Routine } from '../models/types
 import { countLabel, isTargetFailed, isRestDay } from '../utils/targets';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { addDays, fromDateKey, startOfWeek, toDateKey } from '../utils/date';
-import { routineStartKey } from '../utils/periods';
 import { WeekStrip, type WeekStripDay } from '../components/WeekStrip';
 import { completionKey, getDayProgress, isCompleted } from '../utils/week';
 import { formatStreak, getRoutineStreak } from '../utils/streak';
@@ -187,11 +186,6 @@ export function RoutineScreen({
   onShiftDateRef.current = onShiftDate;
   const weekStart = useMemo(() => startOfWeek(date), [date]);
   /** 루틴마다 시작한 날 — 만들기 전 날은 분모에서 뺀다 */
-  const startKeys = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const routine of routines) map.set(routine.id, routineStartKey(routine, completions));
-    return map;
-  }, [routines, completions]);
   /** [지난주, 이번 주, 다음 주] — 띠를 밀 때 옆 주가 바로 보이도록 미리 계산해 둔다 */
   const weeks = useMemo<[WeekStripDay[], WeekStripDay[], WeekStripDay[]]>(() => {
     const build = (offset: number) => {
@@ -199,14 +193,14 @@ export function RoutineScreen({
       for (let i = 0; i < 7; i += 1) {
         const day = addDays(weekStart, offset * 7 + i);
         const key = toDateKey(day);
-        const active = routines.filter((r) => (startKeys.get(r.id) ?? '') <= key);
-        const ratio = key > todayDateKey ? 0 : getDayProgress(active, completions, key).ratio;
+        // 아래 'N / M' 숫자와 같은 기준 — 그날 화면에 보이는 루틴 전부로 센다
+        const ratio = key > todayDateKey ? 0 : getDayProgress(routines, completions, key).ratio;
         list.push({ key, day: day.getDate(), ratio });
       }
       return list;
     };
     return [build(-1), build(0), build(1)];
-  }, [weekStart, routines, startKeys, completions, todayDateKey]);
+  }, [weekStart, routines, completions, todayDateKey]);
   const canGoNextWeek = toDateKey(addDays(weekStart, 7)) <= todayDateKey;
   const swipeWeek = useCallback((direction: -1 | 1) => {
     onShiftDateRef.current(direction * 7);

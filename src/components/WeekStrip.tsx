@@ -313,15 +313,19 @@ const DayBubble = memo(function DayBubble({
 });
 
 /**
- * 오늘 원 안의 물 — 낮은 물결 줄을 옆으로 천천히 흘려 잔잔하게 일렁이게 한다.
- * 두 겹(뒤는 옅게, 반대로 흐르게)이 겹쳐 수면이 얇게 요동치는 느낌이 난다.
+ * 오늘 원 안의 물 — 컵 속 물처럼 수면이 좌우로 살짝 기울었다 돌아오며 찰랑인다.
+ * 두 겹(뒤는 옅고 조금 더 기울게, 반대 박자로)이 엇갈려 수면이 출렁이는 느낌이 난다.
  */
 const WAVES = [
-  // 뒤 겹: 길고 옅게, 조금 높이, 반대로
-  { length: 22, amp: 1.7, lift: 1.6, duration: 3400, reverse: true, alpha: [0.2, 0.24] },
+  // 뒤 겹: 옅게, 조금 높이, 반대로 기울기 시작
+  { tilt: 7, lift: 1.2, duration: 2400, reverse: true, alpha: [0.2, 0.24] },
   // 앞 겹
-  { length: 18, amp: 1.4, lift: 0, duration: 2600, reverse: false, alpha: [0.3, 0.36] },
+  { tilt: 5, lift: 0, duration: 1900, reverse: false, alpha: [0.3, 0.36] },
 ] as const;
+
+// 기울여도 가장자리가 드러나지 않게 원보다 넉넉히 넓고 높게
+const SLOSH_W = BUBBLE * 2;
+const SLOSH_H = BUBBLE * 2;
 
 function TodayWater({
   level,
@@ -332,7 +336,7 @@ function TodayWater({
   color: string;
   isDark: boolean;
 }) {
-  const flows = useRef(WAVES.map(() => new Animated.Value(0))).current;
+  const sways = useRef(WAVES.map(() => new Animated.Value(0.5))).current;
   useEffect(() => {
     const loops: Animated.CompositeAnimation[] = [];
     let cancelled = false;
@@ -341,15 +345,35 @@ function TodayWater({
       .then((reduce) => {
         if (cancelled || reduce) return;
         WAVES.forEach((wave, i) => {
-          flows[i].setValue(0);
-          const loop = Animated.loop(
-            Animated.timing(flows[i], {
-              toValue: 1,
-              duration: wave.duration,
-              easing: Easing.linear,
+          const half = wave.duration / 2;
+          const ease = Easing.inOut(Easing.sin);
+          const from = wave.reverse ? 1 : 0;
+          const to = 1 - from;
+          // 가운데 → 한쪽 → 반대쪽 → … 부드럽게 왕복
+          const loop = Animated.sequence([
+            Animated.timing(sways[i], {
+              toValue: to,
+              duration: half / 2,
+              easing: Easing.out(Easing.sin),
               useNativeDriver: true,
             }),
-          );
+            Animated.loop(
+              Animated.sequence([
+                Animated.timing(sways[i], {
+                  toValue: from,
+                  duration: half,
+                  easing: ease,
+                  useNativeDriver: true,
+                }),
+                Animated.timing(sways[i], {
+                  toValue: to,
+                  duration: half,
+                  easing: ease,
+                  useNativeDriver: true,
+                }),
+              ]),
+            ),
+          ]);
           loops.push(loop);
           loop.start();
         });
@@ -358,58 +382,37 @@ function TodayWater({
       cancelled = true;
       loops.forEach((loop) => loop.stop());
     };
-  }, [flows]);
+  }, [sways]);
 
   // 물 높이(0~1) → 물 윗면 위치 (위에서부터)
   const top = level.interpolate({ inputRange: [0, 1], outputRange: [BUBBLE, 0] });
   return (
     <>
       {WAVES.map((wave, i) => {
-        // 물결 머리 = 큰 원의 윗부분 — 폭 length, 높이 amp인 낮은 호가 되도록 반지름을 정한다
-        const radius = ((wave.length / 2) ** 2 + wave.amp ** 2) / (2 * wave.amp);
-        const ripples = Math.ceil(BUBBLE / wave.length) + 2;
-        // 물결 한 칸만큼 흐르고 처음으로 — 모양이 같아서 이음매가 안 보인다
-        const translateX = flows[i].interpolate({
+        const rotate = sways[i].interpolate({
           inputRange: [0, 1],
-          outputRange: wave.reverse ? [-wave.length, 0] : [0, -wave.length],
+          outputRange: [`${-wave.tilt}deg`, `${wave.tilt}deg`],
+        });
+        // 기울 때 수면이 아주 조금 오르내리게 (가운데에서 가장 낮다)
+        const bob = sways[i].interpolate({
+          inputRange: [0, 0.5, 1],
+          outputRange: [-0.6, 0.4, -0.6],
         });
         return (
           <Animated.View
             key={i}
             pointerEvents="none"
-            style={[styles.waveAnchor, { top: Animated.add(top, -wave.amp - wave.lift) }]}
+            style={[
+              styles.slosh,
+              {
+                // 뷰 가운데 = 수면 가운데 → 그 점을 축으로 기운다
+                top: Animated.add(top, -SLOSH_H / 2 - wave.lift),
+                opacity: isDark ? wave.alpha[1] : wave.alpha[0],
+                transform: [{ translateY: bob }, { rotate }],
+              },
+            ]}
           >
-            <Animated.View
-              // 겹치는 원들이 진해지지 않게 한 덩어리로 투명도를 준다
-              needsOffscreenAlphaCompositing
-              style={[
-                styles.waveRow,
-                {
-                  left: 0,
-                  width: ripples * wave.length,
-                  opacity: isDark ? wave.alpha[1] : wave.alpha[0],
-                  transform: [{ translateX }],
-                },
-              ]}
-            >
-              {/* 수면 아래 물 */}
-              <View style={[styles.waveBody, { top: wave.amp, backgroundColor: color }]} />
-              {/* 낮은 물결 머리들 */}
-              {Array.from({ length: ripples }, (_, k) => (
-                <View
-                  key={k}
-                  style={{
-                    position: 'absolute',
-                    left: k * wave.length + wave.length / 2 - radius,
-                    top: 0,
-                    width: radius * 2,
-                    height: radius * 2,
-                    borderRadius: radius,
-                    backgroundColor: color,
-                  }}
-                />
-              ))}
-            </Animated.View>
+            <View style={[styles.sloshBody, { backgroundColor: color }]} />
           </Animated.View>
         );
       })}
@@ -456,22 +459,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  waveAnchor: {
+  slosh: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    height: BUBBLE + 4,
+    left: (BUBBLE - SLOSH_W) / 2,
+    width: SLOSH_W,
+    height: SLOSH_H,
   },
-  waveRow: {
-    position: 'absolute',
-    top: 0,
-    height: BUBBLE + 4,
-  },
-  waveBody: {
+  sloshBody: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
+    height: SLOSH_H / 2,
   },
   water: {
     position: 'absolute',

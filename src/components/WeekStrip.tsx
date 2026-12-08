@@ -66,15 +66,43 @@ export function WeekStrip({
   const busyRef = useRef(false);
 
   const weekKey = weeks[1][0]?.key ?? '';
+  /**
+   * 띠를 밀어 넘긴 직후에는 세 장을 모두 새 주로 그려 둔다.
+   * 띠를 가운데로 되돌리는 일(네이티브 애니메이션)과 새 주가 그려지는 일(React)이
+   * 같은 프레임에 맞춰지지 않아, 옛 주의 숫자·채움이 한 프레임 번쩍였기 때문이다.
+   * 어느 쪽이 먼저 와도 새 주만 보이게 한 뒤, 되돌리고 나서 양옆을 원래대로 돌린다.
+   */
+  const [settledKey, setSettledKey] = useState(weekKey);
+  const [lockedKey, setLockedKey] = useState<string | null>(null);
+  const locked = lockedKey === weekKey && settledKey !== weekKey;
+  const pages = locked ? [weeks[1], weeks[1], weeks[1]] : weeks;
+
+  /** 옆 주의 시작 날짜 — 넘긴 뒤 잠글 주를 미리 알아 둔다 */
+  const nextWeekKeyRef = useRef<string[]>([]);
+  nextWeekKeyRef.current = weeks.map((days) => days[0]?.key ?? '');
   const lastWeekKeyRef = useRef(weekKey);
   useLayoutEffect(() => {
     const last = lastWeekKeyRef.current;
     lastWeekKeyRef.current = weekKey;
     if (last === weekKey) return;
     const w = widthRef.current;
-    if (swipedRef.current || !w || !last) {
+    if (swipedRef.current) {
       swipedRef.current = false;
-      busyRef.current = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const frame = requestAnimationFrame(() => {
+        translateX.setValue(0);
+        busyRef.current = false;
+        timer = setTimeout(() => setSettledKey(weekKey), 80);
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        if (timer) clearTimeout(timer);
+        translateX.setValue(0);
+        busyRef.current = false;
+      };
+    }
+    setSettledKey(weekKey);
+    if (!w || !last) {
       translateX.setValue(0);
       return;
     }
@@ -144,6 +172,7 @@ export function WeekStrip({
             return;
           }
           swipedRef.current = true;
+          setLockedKey(nextWeekKeyRef.current[direction === 1 ? 2 : 0]);
           swipeRef.current(direction);
           // 안전장치: 주가 바뀌지 않으면 제자리로
           setTimeout(() => {
@@ -171,7 +200,7 @@ export function WeekStrip({
       <Animated.View
         style={[styles.track, { width: width * 3, left: -width, transform: [{ translateX }] }]}
       >
-        {weeks.map((days, page) => (
+        {pages.map((days, page) => (
           <View
             key={page}
             style={[styles.row, { width }]}

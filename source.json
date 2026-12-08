@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "46",
+          "date": "2026-12-08T06:02:43Z",
+          "size": 32884357,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b46.ipa",
+          "localizedDescription": "빌드 46 · 5d5fa0c · [앱 w31] 루틴은 만든 날부터 시작: 그 전 날짜엔 카드·진행률·주 띠에서 제외",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "45",
           "date": "2026-12-08T05:57:27Z",
           "size": 32884014,
@@ -31,15 +40,6 @@
           "size": 32884273,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b44.ipa",
           "localizedDescription": "빌드 44 · c662c05 · [앱 w29] 주간 띠: 주마다 고정 자리에 그리고 띠만 옮김(되돌리기 없음 → 번쩍임 원천 제거), 물결 두 겹을 더 길고 또렷하게",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "43",
-          "date": "2026-12-08T04:44:52Z",
-          "size": 32884413,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa-altstore/main/ipa/moa-b43.ipa",
-          "localizedDescription": "빌드 43 · 338070d · [앱 w28] 오늘 물결을 낮고 잔잔한 잔물결로, 띠 넘김 번쩍임: 새 그림이 화면에 붙은 뒤 되돌리기",
           "minOSVersion": "17.0"
         }
       ],

@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "50",
+          "date": "2026-12-08T08:54:50Z",
+          "size": 32884061,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b50.ipa",
+          "localizedDescription": "빌드 50 · 3639134 · [앱 w35] 체크 시 강제 종료 수정: react-native-svg 제거, 사인 물결을 1pt 막대로 그림",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "49",
           "date": "2026-12-08T08:31:07Z",
           "size": 33373351,
@@ -31,15 +40,6 @@
           "size": 32884479,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b48.ipa",
           "localizedDescription": "빌드 48 · b2d1584 · [앱 w33] 오늘 원 물: 사인 직선 반복(네이티브)으로 끊김 없이, 완만한 물마루가 지나가며 일렁임",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "47",
-          "date": "2026-12-08T07:18:22Z",
-          "size": 32884012,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b47.ipa",
-          "localizedDescription": "빌드 47 · bdb0e93 · [앱 w32] 오늘 원 물: 구름 같던 물결 → 컵 속 물처럼 수면이 좌우로 기울며 찰랑임",
           "minOSVersion": "17.0"
         }
       ],

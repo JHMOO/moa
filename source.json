@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.1.0",
+          "buildVersion": "55",
+          "date": "2026-12-08T21:38:36Z",
+          "size": 32823971,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b55.ipa",
+          "localizedDescription": "빌드 55 · 6d7d857 · [앱 w40] 루틴 탭 세로 스크롤 잠김 수정: 터치 끝/날짜 정착 시 페이징 잠금 해제",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.1.0",
           "buildVersion": "54",
           "date": "2026-12-08T13:05:27Z",
           "size": 32823719,
@@ -31,15 +40,6 @@
           "size": 32899460,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b53.ipa",
           "localizedDescription": "빌드 53 · 0e5b6b2 · [앱 w38] 위젯 탭: 루틴 선택·완료 표시를 위로, 아래에 종류×크기 미리보기 전부, 설명문 제거 / iOS 달성률 위젯을 주·월·연 3개로 분리",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "52",
-          "date": "2026-12-08T11:47:37Z",
-          "size": 32900073,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b52.ipa",
-          "localizedDescription": "빌드 52 · 452b5a3 · [앱 w37] 대형 월간 위젯: 한 줄 헤더, 횟수 루틴 '오늘 n/m' 줄·덜 한 날 부분 채움·이하 초과 빨간 테두리, 최대 15개",
           "minOSVersion": "17.0"
         }
       ],

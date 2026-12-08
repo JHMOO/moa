@@ -932,13 +932,72 @@ struct MoaStatsWidget: Widget {
   }
 }
 
+/// 기간이 정해진 달성률 위젯 — 위젯 추가 목록에 주·월·연이 각각 따로 보인다.
+struct MoaFixedPeriodProvider: TimelineProvider {
+  let period: String
+
+  func placeholder(in context: Context) -> MoaEntry {
+    MoaEntry(date: Date(), snapshot: nil, period: period)
+  }
+
+  func getSnapshot(in context: Context, completion: @escaping (MoaEntry) -> Void) {
+    completion(MoaEntry(date: Date(), snapshot: MoaStore.load(), period: period))
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<MoaEntry>) -> Void) {
+    let now = Date()
+    let snapshot = MoaStore.load()
+    let midnight = MoaDate.nextMidnight(after: now)
+    completion(Timeline(
+      entries: [MoaEntry(date: now, snapshot: snapshot, period: period),
+                MoaEntry(date: midnight, snapshot: snapshot, period: period)],
+      policy: .atEnd
+    ))
+  }
+}
+
+private func periodStatsConfiguration(
+  kind: String, period: String, name: String, families: [WidgetFamily]
+) -> some WidgetConfiguration {
+  StaticConfiguration(kind: kind, provider: MoaFixedPeriodProvider(period: period)) { entry in
+    StatsWidgetView(entry: entry)
+  }
+  .configurationDisplayName(name)
+  .description("루틴을 누르면 오늘 체크가 올라가요.")
+  .supportedFamilies(families)
+  .contentMarginsDisabled()
+}
+
+struct MoaWeekWidget: Widget {
+  var body: some WidgetConfiguration {
+    periodStatsConfiguration(kind: "MoaStatsWeek", period: "week", name: "이번 주 달성",
+                             families: [.systemSmall, .systemMedium, .systemLarge])
+  }
+}
+
+struct MoaMonthWidget: Widget {
+  var body: some WidgetConfiguration {
+    periodStatsConfiguration(kind: "MoaStatsMonth", period: "month", name: "이번 달 달성",
+                             families: [.systemSmall, .systemMedium, .systemLarge])
+  }
+}
+
+struct MoaYearWidget: Widget {
+  var body: some WidgetConfiguration {
+    periodStatsConfiguration(kind: "MoaStatsYear", period: "year", name: "올해 달성",
+                             families: [.systemMedium, .systemLarge])
+  }
+}
+
 // MARK: - 번들
 
 @main
 struct MoaWidgetBundle: WidgetBundle {
   var body: some Widget {
     MoaTodayWidget()
-    MoaStatsWidget()
+    MoaWeekWidget()
+    MoaMonthWidget()
+    MoaYearWidget()
   }
 }
 

@@ -290,15 +290,26 @@ internal object WidgetRender {
 
     // ---------------------------------------------------------------- 갱신 진입점
 
-    fun updateAll(context: Context) {
+    /** 오늘 위젯만 다시 그린다 (오늘 위젯 탭처럼 달성률 화면이 안 바뀐 갱신용) */
+    fun updateToday(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
         for (appWidgetId in manager.getAppWidgetIds(ComponentName(context, TodayWidgetProvider::class.java))) {
             renderTodayWidget(context, manager, appWidgetId)
         }
+        scheduleMidnight(context)
+    }
+
+    /** 달성률 위젯만 다시 그린다 (전체 캔버스 Bitmap 이라 탭마다 그리면 비싸다) */
+    fun updateStats(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
         for (appWidgetId in manager.getAppWidgetIds(ComponentName(context, StatsWidgetProvider::class.java))) {
             renderStatsWidget(context, manager, appWidgetId)
         }
-        scheduleMidnight(context)
+    }
+
+    fun updateAll(context: Context) {
+        updateToday(context)
+        updateStats(context)
     }
 
     /**
@@ -2016,6 +2027,7 @@ internal object WidgetRender {
             )
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             putExtra(TodayWidgetProvider.EXTRA_ROUTINE_ID, routineId)
+            putExtra(TodayWidgetProvider.EXTRA_SOURCE, source)
         }
         return PendingIntent.getBroadcast(
             context,

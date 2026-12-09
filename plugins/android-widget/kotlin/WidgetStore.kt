@@ -25,6 +25,8 @@ internal object WidgetStore {
     private const val PREFS_NAME = "routine_widget_prefs"
     private const val KEY_OVERLAY = "overlay"
     private const val KEY_CACHE = "snapshot_cache"
+    /** 캐시 내용의 서명(길이:해시) — 내용이 바뀔 때만 캐시를 다시 쓰기 위한 것 */
+    private const val KEY_CACHE_SIG = "snapshot_cache_sig"
     /** 스냅샷 안에 위젯에서 바꾼 루틴 id 를 적어 두는 키 (앱이 새 스냅샷을 쓰면 사라진다) */
     private const val KEY_TOGGLED = "widgetToggled"
 
@@ -52,7 +54,7 @@ internal object WidgetStore {
             if (!raw.isNullOrBlank()) {
                 try {
                     val parsed = JSONObject(raw)
-                    prefs(context).edit().putString(KEY_CACHE, raw).apply()
+                    refreshCache(context, raw)
                     return parsed
                 } catch (error: Exception) {
                     // 반쯤 쓰인 JSON — 캐시로 넘어간다.
@@ -88,11 +90,26 @@ internal object WidgetStore {
         if (prefs.contains(KEY_OVERLAY)) prefs.edit().remove(KEY_OVERLAY).apply()
     }
 
-    /** 고친 스냅샷을 파일과 캐시에 함께 쓴다 */
+    /** 스냅샷 내용의 서명 — 캐시를 다시 쓸지 정하는 데 쓴다 */
+    private fun cacheSig(raw: String): String = "${raw.length}:${raw.hashCode()}"
+
+    /**
+     * 파일이 깨졌을 때 쓸 캐시 사본을 갱신한다. **내용이 바뀐 경우에만** 쓴다.
+     * 예전에는 읽을 때마다·고칠 때마다 큰 스냅샷 문자열 전체를 SharedPreferences 에
+     * 다시 써서, 위젯을 그리는 길과 탭 처리 길 양쪽에 디스크 쓰기가 끼어 있었다.
+     */
+    private fun refreshCache(context: Context, raw: String) {
+        val prefs = prefs(context)
+        val sig = cacheSig(raw)
+        if (prefs.getString(KEY_CACHE_SIG, null) == sig) return
+        prefs.edit().putString(KEY_CACHE, raw).putString(KEY_CACHE_SIG, sig).apply()
+    }
+
+    /** 고친 스냅샷을 파일에 쓴다 (캐시는 내용이 바뀐 경우에만 갱신) */
     private fun writeSnapshot(context: Context, root: JSONObject) {
         val text = root.toString()
         writeAtomically(snapshotFile(context), text)
-        prefs(context).edit().putString(KEY_CACHE, text).apply()
+        refreshCache(context, text)
     }
 
     /** 위젯에서 바꾼 루틴인지 — '완료 숨기기'에서도 방금 누른 항목은 체크된 채로 남긴다 */

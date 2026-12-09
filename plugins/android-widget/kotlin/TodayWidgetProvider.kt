@@ -11,7 +11,10 @@ import android.os.Bundle
  *
  * 위젯의 루틴을 누르면(달성률 위젯의 루틴 칸도 같은 브로드캐스트) 이 리시버가 받아
  * 스냅샷(snapshot.json)의 오늘 체크·달성률·횟수를 바로 고치고, 앱에 넘길 기록(pending.json)도
- * 함께 남긴 뒤 **두 위젯을 모두** 즉시 다시 그린다. 앱을 열면 pending.json 을 읽어 실제 기록에 합친다.
+ * 함께 남긴다. 다시 그리기는 **누른 위젯만** 한다 — 오늘 위젯 탭이면 달성률 위젯의
+ * 큰 Bitmap 을 다시 그리지 않는다 (달성률 데이터는 스냅샷 파일에 이미 반영됐고,
+ * 달성률 위젯 화면은 다음 갱신 주기·앱 새로고침 때 맞춰진다. iOS 1단계와 같은 규칙).
+ * 앱을 열면 pending.json 을 읽어 실제 기록에 합친다.
  */
 class TodayWidgetProvider : AppWidgetProvider() {
 
@@ -40,7 +43,12 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 val routineId = intent.getStringExtra(EXTRA_ROUTINE_ID)
                 if (!routineId.isNullOrEmpty()) {
                     WidgetStore.toggle(context, routineId)
-                    WidgetRender.updateAll(context)
+                    // 오늘 체크 상태는 오늘 위젯이 보여 주므로 항상 다시 그리고,
+                    // 달성률 위젯은 그 위젯에서 눌렀을 때만 다시 그린다.
+                    WidgetRender.updateToday(context)
+                    if (toggleSource(intent) == "stats") {
+                        WidgetRender.updateStats(context)
+                    }
                 }
                 return
             }
@@ -57,8 +65,17 @@ class TodayWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
     }
 
+    /** 탭이 어느 위젯에서 왔는지 — extra 가 없으면(갱신 전 화면) data URI 의 첫 칸을 본다 */
+    private fun toggleSource(intent: Intent): String {
+        intent.getStringExtra(EXTRA_SOURCE)?.let { return it }
+        val segments = intent.data?.pathSegments ?: return "today"
+        return if (segments.isNotEmpty()) segments[0] else "today"
+    }
+
     companion object {
         const val ACTION_TOGGLE = "__APP_PACKAGE__.widget.action.TOGGLE_TODAY"
+        /** 탭이 온 위젯 — `today` / `stats` (WidgetRender.togglePendingIntent 가 넣는다) */
+        const val EXTRA_SOURCE = "widget_source"
         /** 다음 자정에 스스로 다시 그리기 위한 알람 (DATE_CHANGED 는 Android 8+ 에서 오지 않는다) */
         const val ACTION_MIDNIGHT = "__APP_PACKAGE__.widget.action.MIDNIGHT"
         const val EXTRA_ROUTINE_ID = "routine_id"

@@ -1003,16 +1003,23 @@ struct MoaWidgetBundle: WidgetBundle {
 }
 
 
-/// 토스페이스 이모지 서체 (노션 1-8) — 위젯 번들의 TossFaceFontMac.ttf 를 한 번 등록해 쓴다.
-/// 등록에 실패하면 시스템(애플) 이모지로 그린다.
+/// 토스페이스 이모지 서체 (노션 1-8) — TossFaceFontMac.ttf 를 한 번 등록해 쓴다.
+/// 서체 파일은 앱 번들에만 한 벌 들어 있다 (expo-font 플러그인, app.json). 위젯 확장은
+/// 앱 번들 안(PlugIns/*.appex)에 있으므로 두 단계 위의 앱 번들에서 읽는다 — 12.7MB 중복 제거.
+/// 찾지 못하거나 등록에 실패하면 시스템(애플) 이모지로 그린다.
 /// 저작권 안내: https://toss.im/tossface/copyright
 enum MoaEmoji {
   private static let postScriptName = "TossFaceFontMac"
 
+  private static var fontURL: URL? {
+    let appBundle = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+    let shared = appBundle.appendingPathComponent("TossFaceFontMac.ttf")
+    if FileManager.default.fileExists(atPath: shared.path) { return shared }
+    return Bundle.main.url(forResource: "TossFaceFontMac", withExtension: "ttf")
+  }
+
   private static let registered: Bool = {
-    guard let url = Bundle.main.url(forResource: "TossFaceFontMac", withExtension: "ttf") else {
-      return false
-    }
+    guard let url = fontURL else { return false }
     var error: Unmanaged<CFError>?
     if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) { return true }
     // 이미 등록돼 있으면(같은 프로세스에서 두 번째) 오류가 나도 쓸 수 있다

@@ -421,6 +421,9 @@ enum MoaStore {
     let dateKey: String
     let done: Bool
     let at: Int
+    /// 빠른 경로(오늘 파일만 고침)로 남긴 기록이면 true — 전체 스냅샷에는 아직 반영 안 됨.
+    /// 예전 방식·이전 버전이 남긴 기록은 스냅샷에 이미 횟수가 반영돼 있어 false 다.
+    let fast: Bool
   }
 
   private static func parsePending(_ data: Data) -> PendingToggle? {
@@ -430,7 +433,8 @@ enum MoaStore {
       let done = dict["done"] as? Bool
     else { return nil }
     return PendingToggle(
-      routineId: routineId, dateKey: dateKey, done: done, at: (dict["at"] as? Int) ?? 0)
+      routineId: routineId, dateKey: dateKey, done: done, at: (dict["at"] as? Int) ?? 0,
+      fast: (dict["fast"] as? Bool) ?? false)
   }
 
   /// 아직 앱이 합치지 않은 위젯 체크를 누른 순서대로 읽는다 (파일 + 예전 UserDefaults 키).
@@ -466,10 +470,11 @@ enum MoaStore {
     guard !records.isEmpty else { return false }
     var changed = false
 
-    // 횟수 루틴: 날짜별 탭 수만큼 counted 를 앞당긴다
+    // 횟수 루틴: 날짜별 탭 수만큼 counted 를 앞당긴다.
+    // 예전 방식 기록은 스냅샷에 이미 +1 이 들어가 있으므로 빠른 경로 기록만 센다 (이중 집계 방지).
     if var counted = root["counted"] as? [String: Any] {
       var taps: [String: [String: Int]] = [:]
-      for record in records where counted[record.routineId] != nil {
+      for record in records where record.fast && counted[record.routineId] != nil {
         taps[record.routineId, default: [:]][record.dateKey, default: 0] += 1
       }
       for (routineId, byDate) in taps {
@@ -596,7 +601,7 @@ enum MoaStore {
       if wasDone == nowDone {
         // 달성 여부가 그대로면 오늘 목록은 건드릴 게 없다 — 횟수와 체크 기록만 남긴다.
         guard saveTodayFile() else { return false }
-        writePending(routineId: routineId, dateKey: dateKey, done: nowDone, now: now)
+        writePending(routineId: routineId, dateKey: dateKey, done: nowDone, now: now, fast: true)
         return true
       }
       forced = nowDone
@@ -666,7 +671,7 @@ enum MoaStore {
     root["todayKey"] = dateKey
     root["weekStart"] = weekStart
     guard saveTodayFile() else { return false }
-    writePending(routineId: routineId, dateKey: dateKey, done: newDone, now: now)
+    writePending(routineId: routineId, dateKey: dateKey, done: newDone, now: now, fast: true)
     return true
   }
 
@@ -792,14 +797,17 @@ enum MoaStore {
   }
 
   /// 앱이 다음에 열릴 때 합칠 기록 한 건을 남긴다
-  private static func writePending(routineId: String, dateKey: String, done: Bool, now: Date) {
+  private static func writePending(
+    routineId: String, dateKey: String, done: Bool, now: Date, fast: Bool = false
+  ) {
     guard let defaults else { return }
-    let toggle: [String: Any] = [
+    var toggle: [String: Any] = [
       "routineId": routineId,
       "dateKey": dateKey,
       "done": done,
       "at": Int(now.timeIntervalSince1970 * 1000),
     ]
+    if fast { toggle["fast"] = true }
     if let data = try? JSONSerialization.data(withJSONObject: toggle) {
       if let folder = pendingFolder {
         try? data.write(to: folder.appendingPathComponent(UUID().uuidString + ".json"), options: .atomic)

@@ -9,6 +9,7 @@
 - 기술: Expo SDK 58 · React Native 0.88.1 · TypeScript
 - 데이터는 기기 안에만 저장합니다(AsyncStorage). 계정도 서버도 없습니다.
 - 배포: 아이폰은 AltStore(서명 없는 IPA), 안드로이드는 APK. GitHub 릴리스를 발행하면 `ios-ipa` 워크플로가 IPA를 빌드해 릴리스에 붙입니다.
+- AltStore 소스는 둘입니다. `feat/ios-**` 브랜치에 푸시하면 IPA가 빌드돼 **개발 소스**(`altstore` 브랜치 `source-dev.json`, 개발자 본인 테스트용)에 자동 게시되고, **베타 테스터용 소스**(`source.json`)는 GitHub 릴리스를 발행할 때만 갱신됩니다. 테스트 빌드가 필요하면 브랜치 이름을 `feat/ios-`로 시작하세요.
 - 자세한 설계와 개발 기록은 `docs/DEVELOPMENT.md`, 변경 기록은 `CHANGELOG.md`를 보세요.
 
 ## 구조

@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.5",
+          "buildVersion": "74",
+          "date": "2026-12-09T05:39:55Z",
+          "size": 20960415,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b74.ipa",
+          "localizedDescription": "빌드 74 · e9d5c0f · feat: 기본기 묶음 — 스플래시·에러 화면·계산 테스트·백업 버전 확인·iOS 이모지 서체 중복 제거·MIT 라이선스 (v1.2.5)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.4",
           "buildVersion": "73",
           "date": "2026-12-09T03:45:00Z",
@@ -31,15 +40,6 @@
           "size": 32842738,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b72.ipa",
           "localizedDescription": "빌드 72 · 442fb5d · chore: 버전 1.2.3 → 1.2.4 + CHANGELOG",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.3",
-          "buildVersion": "69",
-          "date": "2026-12-09T02:52:18Z",
-          "size": 32827725,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b69.ipa",
-          "localizedDescription": "빌드 69 · e3e2d2e · fix(ios-widget): 통계 상한을 표시 제한 없는 안전선 60개로 조정",
           "minOSVersion": "17.0"
         }
       ],

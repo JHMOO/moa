@@ -85,6 +85,10 @@ public class MoaWidgetModule: Module {
       {
         try? FileManager.default.removeItem(at: debugURL)
       }
+      // 앱이 새 스냅샷을 쓸 때는 오늘·달성률·테마·표시 루틴 중 무엇이 바뀌었는지
+      // 이 모듈에서는 알 수 없고, 앱 쪽(TS)이 내용이 같으면 쓰기 자체를 건너뛰므로
+      // 여기서는 전체 새로고침을 유지한다. (위젯 탭 경로는 ToggleRoutineIntent 가
+      // 눌린 종류만 새로고침한다)
       WidgetCenter.shared.reloadAllTimelines()
     }
 

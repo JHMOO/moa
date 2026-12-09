@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.6",
+          "buildVersion": "78",
+          "date": "2026-12-09T21:58:22Z",
+          "size": 20945230,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b78.ipa",
+          "localizedDescription": "빌드 78 · 769e6d7 · Card meta: streak before count text (w44)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.6",
           "buildVersion": "77",
           "date": "2026-12-09T10:47:10Z",
           "size": 20945235,
@@ -31,15 +40,6 @@
           "size": 20944959,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b75.ipa",
           "localizedDescription": "빌드 75 · 1d2ae62 · revert: 스플래시 제거 — 예전처럼 바로 루틴 화면 ([앱 w42])",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.5",
-          "buildVersion": "74",
-          "date": "2026-12-09T05:39:55Z",
-          "size": 20960415,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b74.ipa",
-          "localizedDescription": "빌드 74 · e9d5c0f · feat: 기본기 묶음 — 스플래시·에러 화면·계산 테스트·백업 버전 확인·iOS 이모지 서체 중복 제거·MIT 라이선스 (v1.2.5)",
           "minOSVersion": "17.0"
         }
       ],

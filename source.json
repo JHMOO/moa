@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.0",
+          "buildVersion": "56",
+          "date": "2026-12-08T23:33:25Z",
+          "size": 32823955,
+          "downloadURL": "https://github.com/JHMOO/moa/releases/download/v1.2.0/moa-v1.2.0-b56.ipa",
+          "localizedDescription": "빌드 56 · 972a83f · 모아 v1.2.0 — iOS 위젯, 건강 앱 연동, 쉬는 날, 목표 횟수, 카드 보기",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.1.0",
           "buildVersion": "55",
           "date": "2026-12-08T21:38:36Z",

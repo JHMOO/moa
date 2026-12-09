@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.5",
+          "buildVersion": "75",
+          "date": "2026-12-09T06:05:56Z",
+          "size": 20944959,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b75.ipa",
+          "localizedDescription": "빌드 75 · 1d2ae62 · revert: 스플래시 제거 — 예전처럼 바로 루틴 화면 ([앱 w42])",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.5",
           "buildVersion": "74",
           "date": "2026-12-09T05:39:55Z",
           "size": 20960415,
@@ -31,15 +40,6 @@
           "size": 32843035,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b73.ipa",
           "localizedDescription": "빌드 73 · 5c76eda · fix(ios-widget): 예전 방식 위젯 체크 기록의 횟수가 달성률 위젯에 두 번 더해지던 문제",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.4",
-          "buildVersion": "72",
-          "date": "2026-12-09T03:30:45Z",
-          "size": 32842738,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b72.ipa",
-          "localizedDescription": "빌드 72 · 442fb5d · chore: 버전 1.2.3 → 1.2.4 + CHANGELOG",
           "minOSVersion": "17.0"
         }
       ],

@@ -400,7 +400,122 @@ enum MoaStore {
 
   static func load() -> MoaSnapshot? {
     guard let data = loadData() else { return nil }
+    // 위젯에서 누른 체크가 아직 앱에 합쳐지기 전이면, 달성률 위젯의 오늘 칸이 어긋나지 않게
+    // 스냅샷 위에 체크 기록(pending)을 덧씌워 읽는다. 실제 반영은 앱이 다음에 열릴 때
+    // 기록을 합쳐 새 스냅샷을 쓰면서 끝나고, 그때 기록은 비워진다.
+    if let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+      var root = raw
+      if applyPending(to: &root),
+        let patched = try? JSONSerialization.data(withJSONObject: root),
+        let snapshot = try? JSONDecoder().decode(MoaSnapshot.self, from: patched)
+      {
+        return snapshot
+      }
+    }
     return try? JSONDecoder().decode(MoaSnapshot.self, from: data)
+  }
+
+  /// 위젯에서 누른 체크 한 건 — 앱이 합칠 기록이자, 달성률 표시를 덧씌울 재료.
+  struct PendingToggle {
+    let routineId: String
+    let dateKey: String
+    let done: Bool
+    let at: Int
+  }
+
+  private static func parsePending(_ data: Data) -> PendingToggle? {
+    guard let dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+      let routineId = dict["routineId"] as? String,
+      let dateKey = dict["dateKey"] as? String,
+      let done = dict["done"] as? Bool
+    else { return nil }
+    return PendingToggle(
+      routineId: routineId, dateKey: dateKey, done: done, at: (dict["at"] as? Int) ?? 0)
+  }
+
+  /// 아직 앱이 합치지 않은 위젯 체크를 누른 순서대로 읽는다 (파일 + 예전 UserDefaults 키).
+  static func pendingToggles() -> [PendingToggle] {
+    var items: [PendingToggle] = []
+    if let folder = pendingFolder,
+      let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+    {
+      for file in files where file.pathExtension == "json" {
+        if let data = try? Data(contentsOf: file), let toggle = parsePending(data) {
+          items.append(toggle)
+        }
+      }
+    }
+    if let defaults {
+      for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix(pendingPrefix) {
+        if let raw = value as? String, let data = raw.data(using: .utf8),
+          let toggle = parsePending(data)
+        {
+          items.append(toggle)
+        }
+      }
+    }
+    return items.sorted { $0.at < $1.at }
+  }
+
+  /// 위젯 체크 기록을 스냅샷(원본 딕셔너리)의 달성률·횟수 정보에 덧씌운다. 바뀐 게 있으면 true.
+  /// - 횟수 루틴: 가장 최근 날짜의 기록 건수만큼 counted.today 를 올린다 (앱이 합칠 때와 같은 값).
+  /// - 달성 칸: (루틴, 날짜)별 마지막 기록의 done 으로 맞춘다 — 토글을 여러 번 눌러도 마지막 상태만 남는다.
+  /// - 주간 칸은 기록 날짜가 스냅샷의 주와 다르면 건드리지 않는다 (statsForDisplay 가 새 주로 다시 맞춘다).
+  private static func applyPending(to root: inout [String: Any]) -> Bool {
+    let records = pendingToggles()
+    guard !records.isEmpty else { return false }
+    var changed = false
+
+    // 횟수 루틴: 날짜별 탭 수만큼 counted 를 앞당긴다
+    if var counted = root["counted"] as? [String: Any] {
+      var taps: [String: [String: Int]] = [:]
+      for record in records where counted[record.routineId] != nil {
+        taps[record.routineId, default: [:]][record.dateKey, default: 0] += 1
+      }
+      for (routineId, byDate) in taps {
+        guard var info = counted[routineId] as? [String: Any], let latest = byDate.keys.max()
+        else { continue }
+        let base = (info["day"] as? String) == latest ? ((info["today"] as? Int) ?? 0) : 0
+        let total = min(99, base + (byDate[latest] ?? 0))
+        if (info["day"] as? String) != latest || ((info["today"] as? Int) ?? 0) != total {
+          info["day"] = latest
+          info["today"] = total
+          counted[routineId] = info
+          changed = true
+        }
+      }
+      root["counted"] = counted
+    }
+
+    // (루틴, 날짜)별 마지막 기록만 달성 칸에 반영한다
+    var lastDone: [String: Bool] = [:]
+    for record in records { lastDone["\(record.dateKey)#\(record.routineId)"] = record.done }
+    let snapshotWeek = root["weekStart"] as? String
+    for (compound, done) in lastDone {
+      let parts = compound.split(separator: "#", maxSplits: 1)
+      guard parts.count == 2, let date = MoaDate.date(fromKey: String(parts[0])) else { continue }
+      let dateKey = String(parts[0])
+      let routineId = String(parts[1])
+      let weekday = MoaDate.mondayIndex(date)
+      let staleWeek = snapshotWeek != nil && MoaDate.weekStartKey(date) != snapshotWeek
+      if let stats = root["stats"] as? [String: Any] {
+        root["stats"] = updateStats(
+          stats, routineId: routineId, dateKey: dateKey, weekday: weekday, done: done,
+          staleWeek: staleWeek)
+        changed = true
+      }
+      if var periods = root["periods"] as? [String: Any] {
+        for (key, value) in periods {
+          guard let dict = value as? [String: Any] else { continue }
+          periods[key] = updateStats(
+            dict, routineId: routineId, dateKey: dateKey, weekday: weekday, done: done,
+            staleWeek: staleWeek)
+        }
+        root["periods"] = periods
+        changed = true
+      }
+    }
+    return changed
   }
 
   /// 오늘 위젯 전용 로드 — 작은 파일만 읽는다. 파일이 없거나 깨졌으면 전체 스냅샷으로 폴백한다.
@@ -431,8 +546,133 @@ enum MoaStore {
     try? data.write(to: url, options: .atomic)
   }
 
-  /// 위젯에서 체크를 누르면: 스냅샷을 바로 고쳐 위젯에 반영하고, 앱이 합칠 기록을 한 건 남긴다.
+  /// 위젯에서 체크를 누르면: 오늘 전용 파일만 고치는 빠른 길을 먼저 쓰고,
+  /// 안 되면 전체 스냅샷을 고치는 예전 방식으로 폴백한다. 어느 쪽이든 앱이 합칠 기록을 한 건 남긴다.
   static func toggle(routineId: String) {
+    guard defaults != nil else { return }
+    if toggleToday(routineId: routineId) { return }
+    toggleLegacy(routineId: routineId)
+  }
+
+  /// 오늘 전용 파일(widget_today.json)만으로 체크를 반영한다. 처리했으면 true.
+  /// 달성률(주·월·연)은 여기서 건드리지 않는다 — 달성률 위젯이 읽을 때 체크 기록을
+  /// 스냅샷 위에 덧씌우고(applyPending), 앱이 다음에 열리면 기록을 합쳐 새 스냅샷을 쓴다.
+  /// 오늘 파일이 없거나 깨졌거나, 오늘 목록에 없는 루틴이면 false 를 돌려 폴백시킨다.
+  private static func toggleToday(routineId: String) -> Bool {
+    guard let url = todayURL,
+      let data = try? Data(contentsOf: url),
+      var root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+      root["today"] != nil
+    else { return false }
+
+    let now = Date()
+    let dateKey = MoaDate.key(for: now)
+    let weekday = MoaDate.mondayIndex(now)
+    let weekStart = MoaDate.weekStartKey(now)
+    let staleDay = (root["todayKey"] as? String) != dateKey
+    let staleWeek = (root["weekStart"] as? String) != weekStart
+
+    func saveTodayFile() -> Bool {
+      guard let out = try? JSONSerialization.data(withJSONObject: root) else { return false }
+      do {
+        try out.write(to: url, options: .atomic)
+        return true
+      } catch { return false }
+    }
+
+    // 하루 목표 횟수 루틴: 누를 때마다 +1, 달성 여부가 바뀔 때만 체크 표시를 바꾼다
+    var forced: Bool? = nil
+    if var counted = root["counted"] as? [String: Any], var info = counted[routineId] as? [String: Any] {
+      let target = (info["target"] as? Int) ?? 1
+      let atMost = (info["mode"] as? String) == "atMost"
+      let before = (info["day"] as? String) == dateKey ? ((info["today"] as? Int) ?? 0) : 0
+      let after = min(99, before + 1)
+      info["today"] = after
+      info["day"] = dateKey
+      counted[routineId] = info
+      root["counted"] = counted
+      let wasDone = atMost ? before <= target : before >= target
+      let nowDone = atMost ? after <= target : after >= target
+      if wasDone == nowDone {
+        // 달성 여부가 그대로면 오늘 목록은 건드릴 게 없다 — 횟수와 체크 기록만 남긴다.
+        guard saveTodayFile() else { return false }
+        writePending(routineId: routineId, dateKey: dateKey, done: nowDone, now: now)
+        return true
+      }
+      forced = nowDone
+    }
+
+    // 날짜가 바뀐 뒤 처음 누르면: '이하' 목표 루틴은 오늘도 달성(0회)으로 시작한다
+    let atMostToday: Set<String> = {
+      guard staleDay, let counted = root["counted"] as? [String: [String: Any]] else { return [] }
+      return Set(counted.compactMap { (id, info) -> String? in
+        guard (info["mode"] as? String) == "atMost", id != routineId else { return nil }
+        let count = (info["day"] as? String) == dateKey ? ((info["today"] as? Int) ?? 0) : 0
+        return count <= ((info["target"] as? Int) ?? 1) ? id : nil
+      })
+    }()
+
+    guard var today = root["today"] as? [String: Any] else { return false }
+    let names = ["items", "allItems"]
+    var found = false
+    var newDone = true
+    for name in names {
+      if let list = today[name] as? [[String: Any]],
+        let item = list.first(where: { ($0["id"] as? String) == routineId })
+      {
+        let current = staleDay ? false : ((item["isCompletedToday"] as? Bool) ?? false)
+        newDone = forced ?? !current
+        found = true
+        break
+      }
+    }
+    // 오늘 목록에 없는 루틴은 달성률 데이터에서 현재 상태를 읽어야 해서 전체 스냅샷 방식으로 넘긴다.
+    // (아직 아무것도 저장하지 않았으므로 폴백이 처음부터 다시 처리한다)
+    guard found else { return false }
+
+    for name in names {
+      guard var list = today[name] as? [[String: Any]] else { continue }
+      for index in list.indices {
+        if staleDay {
+          let id = (list[index]["id"] as? String) ?? ""
+          list[index]["isCompletedToday"] = atMostToday.contains(id)
+        }
+        if staleWeek {
+          list[index]["completedDays"] = Array(repeating: false, count: 7)
+          list[index]["completedCount"] = 0
+          list[index]["isGoalReached"] = false
+        }
+        guard (list[index]["id"] as? String) == routineId else { continue }
+        list[index]["isCompletedToday"] = newDone
+        var days = (list[index]["completedDays"] as? [Bool]) ?? Array(repeating: false, count: 7)
+        if weekday < days.count, days[weekday] != newDone {
+          days[weekday] = newDone
+          let count = max(0, ((list[index]["completedCount"] as? Int) ?? 0) + (newDone ? 1 : -1))
+          list[index]["completedCount"] = count
+          let goal = (list[index]["weeklyGoal"] as? Int) ?? 7
+          list[index]["isGoalReached"] = count >= goal
+        }
+        list[index]["completedDays"] = days
+      }
+      today[name] = list
+    }
+
+    let base = staleDay ? atMostToday.count : ((today["completedToday"] as? Int) ?? 0)
+    today["completedToday"] = max(0, base + (newDone ? 1 : -1))
+    root["today"] = today
+    if staleDay, root["statsDayKey"] == nil, let old = root["todayKey"] as? String {
+      root["statsDayKey"] = old
+    }
+    root["todayKey"] = dateKey
+    root["weekStart"] = weekStart
+    guard saveTodayFile() else { return false }
+    writePending(routineId: routineId, dateKey: dateKey, done: newDone, now: now)
+    return true
+  }
+
+  /// 예전 방식: 전체 스냅샷을 읽어 오늘·달성률을 함께 고친다.
+  /// 오늘 파일이 없거나 깨졌을 때, 오늘 목록에 없는 루틴을 눌렀을 때만 쓴다.
+  private static func toggleLegacy(routineId: String) {
     guard defaults != nil else { return }
     let now = Date()
     let dateKey = MoaDate.key(for: now)

@@ -87,7 +87,7 @@ export const RoutineCard = memo(function RoutineCard({
       : neu
         ? colors.background
         : colors.fill;
-  const meta = [subtitle, streak].filter(Boolean).join(' · ') || null;
+  const meta = [streak, subtitle].filter(Boolean).join(' · ') || null;
 
   const body = (
     <>

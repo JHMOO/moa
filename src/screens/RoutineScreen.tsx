@@ -20,7 +20,7 @@ import { SCREEN_PADDING, useTheme } from '../theme';
 import { addDays, fromDateKey, startOfWeek, toDateKey } from '../utils/date';
 import { WeekStrip, type WeekStripDay } from '../components/WeekStrip';
 import { completionKey, getDayProgress, isCompleted } from '../utils/week';
-import { formatStreak, getRoutineStreak } from '../utils/streak';
+import { formatStreak, getRoutineStreakCached } from '../utils/streak';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { RoutineRow } from '../components/RoutineRow';
 import type { RoutineDraft } from '../hooks/useRoutineStore';
@@ -144,7 +144,7 @@ export function RoutineScreen({
   const streaks = useMemo(() => {
     const map = new Map<string, string | null>();
     for (const routine of routines) {
-      map.set(routine.id, formatStreak(getRoutineStreak(routine, completions, date)));
+      map.set(routine.id, formatStreak(getRoutineStreakCached(routine, completions, date)));
     }
     return map;
   }, [routines, completions, date]);
@@ -402,7 +402,7 @@ export function RoutineScreen({
     const day = fromDateKey(previewKey);
     const map = new Map<string, string | null>();
     for (const routine of routines) {
-      map.set(routine.id, formatStreak(getRoutineStreak(routine, completions, day)));
+      map.set(routine.id, formatStreak(getRoutineStreakCached(routine, completions, day)));
     }
     return map;
   };

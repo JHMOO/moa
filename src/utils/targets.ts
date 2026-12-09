@@ -46,11 +46,17 @@ export function resolveCompletions(
 
   const result: CompletionLog = { ...completions };
   const today = fromDateKey(todayKey);
-  for (const routine of atMost) {
-    // 예전에 저장된 기록은 버리고 횟수로만 판단한다
-    for (const key of Object.keys(result)) {
-      if (key.endsWith(`#${routine.id}`)) delete result[key];
+  // 예전에 저장된 기록은 버리고 횟수로만 판단한다 — 지울 키는 전체를 한 번만 훑어 찾는다
+  // (예전에는 atMost 루틴마다 전체를 다시 훑었다). 키 나누는 방식은 countCompletions 와 같다.
+  const atMostIds = new Set(atMost.map((routine) => routine.id));
+  for (const key of Object.keys(result)) {
+    if (key.charAt(10) === '#') {
+      if (atMostIds.has(key.slice(11))) delete result[key];
+    } else if (atMost.some((routine) => key.endsWith(`#${routine.id}`))) {
+      delete result[key];
     }
+  }
+  for (const routine of atMost) {
     const created = new Date(routine.createdAt || today.getTime());
     let day = new Date(created.getFullYear(), created.getMonth(), created.getDate());
     // 아주 오래된 루틴이라도 최근 3년까지만 채운다

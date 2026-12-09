@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.5",
+          "buildVersion": "76",
+          "date": "2026-12-09T06:48:50Z",
+          "size": 20944955,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b76.ipa",
+          "localizedDescription": "빌드 76 · 37bfcd8 · 모아 v1.2.5",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.0",
           "buildVersion": "56",
           "date": "2026-12-08T23:33:25Z",

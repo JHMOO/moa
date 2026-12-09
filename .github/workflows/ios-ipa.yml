@@ -205,3 +205,53 @@ jobs:
           git add -A
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "빌드 ${BUILD_NUMBER} 게시"
           git push -q origin HEAD:altstore
+
+      # 개발 소스(altstore 브랜치의 source-dev.json) 자동 게시 — feat/ios-** 브랜치 푸시 빌드일 때만 돈다.
+      # 베타 테스터용 source.json 은 건드리지 않는다(릴리스 때만 위 단계가 갱신).
+      - name: Publish to AltStore dev source
+        if: github.event_name == 'push'
+        run: |
+          WORK=$(mktemp -d)
+          cd "$WORK"
+          git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin altstore
+          git checkout -q FETCH_HEAD
+          mkdir -p ipa-dev
+          cp "$GITHUB_WORKSPACE/$IPA" "ipa-dev/moa-b${BUILD_NUMBER}.ipa"
+          # 개발 IPA 는 최신 3개만 남긴다
+          files=($(ls ipa-dev/moa-b*.ipa | sort -V))
+          if ((${#files[@]} > 3)); then
+            rm "${files[@]:0:${#files[@]}-3}"
+          fi
+          export IPA_SIZE=$(stat -f%z "$GITHUB_WORKSPACE/$IPA")
+          export BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          export SHORT_SHA=${GITHUB_SHA::7}
+          export COMMIT_MSG="$(cd "$GITHUB_WORKSPACE" && git log -1 --format=%s)"
+          node <<'NODE'
+          const fs = require('fs');
+          const base = `https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/altstore`;
+          const p = 'source-dev.json';
+          const src = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
+          const build = process.env.BUILD_NUMBER;
+          const entry = {
+            version: process.env.APP_VERSION,
+            buildVersion: build,
+            date: process.env.BUILD_DATE,
+            size: Number(process.env.IPA_SIZE),
+            downloadURL: `${base}/ipa-dev/moa-b${build}.ipa`,
+            localizedDescription: `빌드 ${build} · ${process.env.SHORT_SHA} · ${process.env.COMMIT_MSG}`,
+            minOSVersion: '17.0',
+          };
+          const keep = new Set(fs.readdirSync('ipa-dev'));
+          const old = (src ? src.apps[0].versions : []).filter(
+            (v) => v.buildVersion !== build && keep.has(v.downloadURL.split('/').pop()),
+          );
+          if (!src) throw new Error('source-dev.json 이 없습니다');
+          src.apps[0].versions = [entry, ...old];
+          fs.writeFileSync(p, JSON.stringify(src, null, 2) + '\n');
+          console.log('source-dev.json:', entry.version, 'build', build);
+          NODE
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "개발 빌드 ${BUILD_NUMBER} 게시"
+          git push -q origin HEAD:altstore

@@ -42,6 +42,9 @@ enum MoaAppGroup {
 
   static var snapshotURL: URL? { container?.appendingPathComponent("widget_snapshot.json") }
 
+  /// 오늘 위젯 전용 작은 파일 — setSnapshot 이 전체 스냅샷에서 오늘 표시용 키만 떼어 함께 쓴다.
+  static var todayURL: URL? { container?.appendingPathComponent("widget_today.json") }
+
   static var pendingFolder: URL? {
     guard let url = container?.appendingPathComponent("widget_pending", isDirectory: true) else { return nil }
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -60,6 +63,19 @@ public class MoaWidgetModule: Module {
     Function("setSnapshot") { (json: String) in
       if let url = MoaAppGroup.snapshotURL, let data = json.data(using: .utf8) {
         try? data.write(to: url, options: .atomic)
+        // 오늘 위젯이 연간 잔디까지 든 전체 스냅샷을 읽지 않도록, 오늘 표시용 키만 떼어 둔다.
+        // 실패하면 위젯 쪽이 전체 스냅샷으로 폴백하므로 조용히 넘어간다.
+        if let todayURL = MoaAppGroup.todayURL,
+          let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        {
+          var today: [String: Any] = [:]
+          for key in ["todayKey", "statsDayKey", "weekStart", "themeMode", "theme", "accentLight", "accentDark", "today", "counted"] {
+            if let value = root[key] { today[key] = value }
+          }
+          if today["today"] != nil, let todayData = try? JSONSerialization.data(withJSONObject: today) {
+            try? todayData.write(to: todayURL, options: .atomic)
+          }
+        }
       }
       // 예전 위젯이 읽던 자리도 비워 둔다 (파일을 먼저 읽는다).
       MoaAppGroup.defaults?.removeObject(forKey: MoaAppGroup.snapshotKey)

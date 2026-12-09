@@ -14,7 +14,8 @@ struct MoaSnapshot: Decodable {
   let accentLight: String?
   let accentDark: String?
   let today: MoaToday
-  let stats: MoaStats
+  /// 오늘 전용 파일(widget_today.json)에는 달성률이 없다 — 오늘 위젯만 이 형태로 읽는다.
+  let stats: MoaStats?
   /// iOS 전용: 주·월·연 세 기간을 모두 싣는다 — 달성률 위젯마다 기간을 따로 고를 수 있게.
   let periods: [String: MoaStats]?
   /// 하루 목표 횟수가 있는 루틴 — `day` 날짜의 횟수가 `today`
@@ -126,7 +127,9 @@ extension MoaSnapshot {
   /// 앱을 열지 않은 채 자정이 지나면 스냅샷은 어제 것이므로,
   /// 오늘 칸·미래 칸을 다시 계산하고 기간(주·월·연)이 바뀌었으면 값을 비운다.
   func statsForDisplay(at date: Date, period: String? = nil) -> MoaStats {
-    let stats = period.flatMap { periods?[$0] } ?? self.stats
+    let stats = period.flatMap { periods?[$0] } ?? self.stats ?? MoaStats(
+      title: nil, period: period ?? "week", rangeLabel: nil, unit: nil, ratio: 0,
+      completedTotal: nil, denominatorTotal: nil, hiddenCount: nil, items: [], allItems: nil)
     let nowKey = MoaDate.key(for: date)
     let baseKey = statsDayKey ?? todayKey
     if baseKey == nowKey { return stats }
@@ -370,6 +373,19 @@ enum MoaStore {
 
   static var snapshotURL: URL? { container?.appendingPathComponent("widget_snapshot.json") }
 
+  /// 오늘 위젯 전용 작은 파일 — 전체 스냅샷에서 오늘 표시에 필요한 키만 떼어 둔 것.
+  /// 오늘 위젯이 연간 잔디까지 든 전체 스냅샷을 매번 읽지 않게 한다.
+  static var todayURL: URL? { container?.appendingPathComponent("widget_today.json") }
+
+  /// 전체 스냅샷에서 오늘 파일에 들어갈 키만 뽑는다.
+  static func extractToday(from root: [String: Any]) -> [String: Any] {
+    var today: [String: Any] = [:]
+    for key in ["todayKey", "statsDayKey", "weekStart", "themeMode", "theme", "accentLight", "accentDark", "today", "counted"] {
+      if let value = root[key] { today[key] = value }
+    }
+    return today
+  }
+
   static var pendingFolder: URL? {
     guard let url = container?.appendingPathComponent("widget_pending", isDirectory: true) else { return nil }
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -385,6 +401,24 @@ enum MoaStore {
   static func load() -> MoaSnapshot? {
     guard let data = loadData() else { return nil }
     return try? JSONDecoder().decode(MoaSnapshot.self, from: data)
+  }
+
+  /// 오늘 위젯 전용 로드 — 작은 파일만 읽는다. 파일이 없거나 깨졌으면 전체 스냅샷으로 폴백한다.
+  static func loadToday() -> MoaSnapshot? {
+    if let url = todayURL, let data = try? Data(contentsOf: url),
+      let snapshot = try? JSONDecoder().decode(MoaSnapshot.self, from: data)
+    {
+      return snapshot
+    }
+    return load()
+  }
+
+  /// 고친 전체 스냅샷에서 오늘 파일을 다시 떼어 저장한다 (앱이 다음에 열 때와 같은 내용).
+  private static func saveToday(from root: [String: Any]) {
+    guard let url = todayURL else { return }
+    let today = extractToday(from: root)
+    guard today["today"] != nil, let data = try? JSONSerialization.data(withJSONObject: today) else { return }
+    try? data.write(to: url, options: .atomic)
   }
 
   private static func loadRaw() -> [String: Any]? {
@@ -429,6 +463,7 @@ enum MoaStore {
       let nowDone = atMost ? after <= target : after >= target
       if wasDone == nowDone {
         save(raw: root)
+        saveToday(from: root)
         writePending(routineId: routineId, dateKey: dateKey, done: nowDone, now: now)
         return
       }
@@ -510,6 +545,7 @@ enum MoaStore {
       root["todayKey"] = dateKey
       root["weekStart"] = weekStart
       save(raw: root)
+      saveToday(from: root)
     }
 
     writePending(routineId: routineId, dateKey: dateKey, done: newDone, now: now)

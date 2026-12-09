@@ -2,7 +2,7 @@
   "expo": {
     "name": "모아",
     "slug": "daily-routine-app",
-    "version": "1.2.3",
+    "version": "1.2.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dailyroutine",

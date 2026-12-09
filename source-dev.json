@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.4",
+          "buildVersion": "72",
+          "date": "2026-12-09T03:30:45Z",
+          "size": 32842738,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b72.ipa",
+          "localizedDescription": "빌드 72 · 442fb5d · chore: 버전 1.2.3 → 1.2.4 + CHANGELOG",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.3",
           "buildVersion": "69",
           "date": "2026-12-09T02:52:18Z",
@@ -31,15 +40,6 @@
           "size": 32842727,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b65.ipa",
           "localizedDescription": "빌드 65 · 57548bf · chore: 패치 버전 1.2.2 → 1.2.3 (version:patch 규칙) + CHANGELOG·개발 문서 동기화",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.2",
-          "buildVersion": "62",
-          "date": "2026-12-09T02:03:54Z",
-          "size": 32827723,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b62.ipa",
-          "localizedDescription": "빌드 62 · c548c35 · chore: 패치 버전 1.2.1 → 1.2.2 (version:patch 규칙) + CHANGELOG",
           "minOSVersion": "17.0"
         }
       ],

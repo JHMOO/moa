@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.6",
+          "buildVersion": "77",
+          "date": "2026-12-09T10:47:10Z",
+          "size": 20945235,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b77.ipa",
+          "localizedDescription": "빌드 77 · 55109e3 · Hide streak on failed count routines; fix iOS widget first toggle after date change (v1.2.6, w43)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.5",
           "buildVersion": "75",
           "date": "2026-12-09T06:05:56Z",
@@ -31,15 +40,6 @@
           "size": 20960415,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b74.ipa",
           "localizedDescription": "빌드 74 · e9d5c0f · feat: 기본기 묶음 — 스플래시·에러 화면·계산 테스트·백업 버전 확인·iOS 이모지 서체 중복 제거·MIT 라이선스 (v1.2.5)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.4",
-          "buildVersion": "73",
-          "date": "2026-12-09T03:45:00Z",
-          "size": 32843035,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b73.ipa",
-          "localizedDescription": "빌드 73 · 5c76eda · fix(ios-widget): 예전 방식 위젯 체크 기록의 횟수가 달성률 위젯에 두 번 더해지던 문제",
           "minOSVersion": "17.0"
         }
       ],

@@ -446,7 +446,7 @@ export function RoutineScreen({
                     onEdit={noop}
                     subtitle={subtitleOf(routine, previewKey)}
                     failed={failedOf(routine, previewKey)}
-                    streak={previewStreaks.get(routine.id)}
+                    streak={failedOf(routine, previewKey) ? null : previewStreaks.get(routine.id)}
                   />
                 ))}
             </View>
@@ -466,7 +466,7 @@ export function RoutineScreen({
                     onEdit={noop}
                     subtitle={subtitleOf(routine, previewKey)}
                     failed={failedOf(routine, previewKey)}
-                    streak={previewStreaks.get(routine.id)}
+                    streak={failedOf(routine, previewKey) ? null : previewStreaks.get(routine.id)}
                   />
                 ))}
             </View>
@@ -699,7 +699,7 @@ export function RoutineScreen({
                       onEdit={handlers.get(routine.id)?.record ?? noop}
                       subtitle={subtitleOf(routine)}
                       failed={failedOf(routine)}
-                      streak={streaks.get(routine.id)}
+                      streak={failedOf(routine) ? null : streaks.get(routine.id)}
                     />
                   ))}
                 </View>
@@ -717,7 +717,7 @@ export function RoutineScreen({
                       onEdit={handlers.get(routine.id)?.record ?? noop}
                       subtitle={subtitleOf(routine)}
                       failed={failedOf(routine)}
-                      streak={streaks.get(routine.id)}
+                      streak={failedOf(routine) ? null : streaks.get(routine.id)}
                     />
                   ))}
                 </View>

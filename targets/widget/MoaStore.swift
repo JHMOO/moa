@@ -598,8 +598,9 @@ enum MoaStore {
       root["counted"] = counted
       let wasDone = atMost ? before <= target : before >= target
       let nowDone = atMost ? after <= target : after >= target
-      if wasDone == nowDone {
+      if wasDone == nowDone && !staleDay && !staleWeek {
         // 달성 여부가 그대로면 오늘 목록은 건드릴 게 없다 — 횟수와 체크 기록만 남긴다.
+        // (날짜·주가 바뀐 뒤 처음 누른 거라면 아래로 내려가 오늘 목록을 새 날로 맞춘다)
         guard saveTodayFile() else { return false }
         writePending(routineId: routineId, dateKey: dateKey, done: nowDone, now: now, fast: true)
         return true
@@ -621,11 +622,13 @@ enum MoaStore {
     let names = ["items", "allItems"]
     var found = false
     var newDone = true
+    var prevDone = false
     for name in names {
       if let list = today[name] as? [[String: Any]],
         let item = list.first(where: { ($0["id"] as? String) == routineId })
       {
         let current = staleDay ? false : ((item["isCompletedToday"] as? Bool) ?? false)
+        prevDone = current
         newDone = forced ?? !current
         found = true
         break
@@ -663,7 +666,9 @@ enum MoaStore {
     }
 
     let base = staleDay ? atMostToday.count : ((today["completedToday"] as? Int) ?? 0)
-    today["completedToday"] = max(0, base + (newDone ? 1 : -1))
+    // 새 날이면 base 에 이 루틴이 빠져 있다. 같은 날이면 상태가 바뀐 만큼만 더하고 뺀다.
+    let delta = staleDay ? (newDone ? 1 : 0) : (newDone == prevDone ? 0 : (newDone ? 1 : -1))
+    today["completedToday"] = max(0, base + delta)
     root["today"] = today
     if staleDay, root["statsDayKey"] == nil, let old = root["todayKey"] as? String {
       root["statsDayKey"] = old
@@ -706,7 +711,7 @@ enum MoaStore {
       root["counted"] = counted
       let wasDone = atMost ? before <= target : before >= target
       let nowDone = atMost ? after <= target : after >= target
-      if wasDone == nowDone {
+      if wasDone == nowDone && !staleDay && !staleWeek {
         save(raw: root)
         saveToday(from: root)
         writePending(routineId: routineId, dateKey: dateKey, done: nowDone, now: now)
@@ -725,6 +730,7 @@ enum MoaStore {
       })
     }()
 
+    var prevDone = false
     if var today = root["today"] as? [String: Any] {
       let names = ["items", "allItems"]
       for name in names {
@@ -732,6 +738,7 @@ enum MoaStore {
           let item = list.first(where: { ($0["id"] as? String) == routineId })
         {
           let current = staleDay ? false : ((item["isCompletedToday"] as? Bool) ?? false)
+          prevDone = current
           newDone = forced ?? !current
           changed = true
           break
@@ -767,7 +774,11 @@ enum MoaStore {
 
       // allItems 는 24개까지만 실리므로 다시 세지 않고 앱이 센 값에서 하나 더하거나 뺀다.
       let base = staleDay ? atMostToday.count : ((today["completedToday"] as? Int) ?? 0)
-      if changed { today["completedToday"] = max(0, base + (newDone ? 1 : -1)) } else { today["completedToday"] = base }
+      if changed {
+        // 새 날이면 base 에 이 루틴이 빠져 있다. 같은 날이면 상태가 바뀐 만큼만 더하고 뺀다.
+        let delta = staleDay ? (newDone ? 1 : 0) : (newDone == prevDone ? 0 : (newDone ? 1 : -1))
+        today["completedToday"] = max(0, base + delta)
+      } else { today["completedToday"] = base }
       root["today"] = today
       // 오늘 목록에 없는 루틴(달성률 위젯에서 누른 경우)은 달성률 데이터에서 지금 상태를 읽는다.
       if !changed, let current = currentDoneInStats(root, routineId: routineId, dateKey: dateKey, weekday: weekday, staleDay: staleDay, staleWeek: staleWeek) {

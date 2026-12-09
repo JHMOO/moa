@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.1",
+          "buildVersion": "59",
+          "date": "2026-12-09T01:31:05Z",
+          "size": 32826921,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b59.ipa",
+          "localizedDescription": "빌드 59 · 2b9084c · chore: 패치 버전 1.2.0 → 1.2.1 (version:patch 규칙) + CHANGELOG",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.0",
           "buildVersion": "56",
           "date": "2026-12-08T23:33:25Z",

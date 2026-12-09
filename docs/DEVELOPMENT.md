@@ -400,6 +400,8 @@ npx eas-cli@latest build --profile development --platform ios
 
 > **구현 완료 (v1.2.0)** — 이 절은 계획 당시의 기록입니다. iOS 위젯은 실제로 구현되어 v1.2.0에 포함됐고, 아래 계획 중 App Group 파일 기반 스냅샷 공유와 `ToggleRoutineIntent` 방식이 그대로 채택됐어요. 현재 구현은 `targets/widget`과 `modules/moa-widget`을 보세요.
 
+> **v1.2.4 메모** — 위젯 체크의 쓰기 경로를 나눴어요. 오늘 위젯 체크는 전체 스냅샷을 고치지 않고 `widget_today.json`만 고치고 체크 기록(`widget_pending`)을 남깁니다. 달성률 위젯은 스냅샷을 읽을 때 그 기록을 오늘 칸·횟수 정보에 덧씌워 보여 주고(`MoaStore.load`의 `applyPending`), 앱이 다음에 열리면 기록을 합쳐 새 스냅샷을 쓰면서 기록이 비워집니다. 오늘 파일이 없거나 깨졌거나 오늘 목록에 없는 루틴이면 예전처럼 전체 스냅샷을 고치는 방식으로 폴백해요.
+
 1단계는 위젯에 바로 붙일 수 있도록 데이터 모델·기간 계산·스냅샷을 화면에서 분리해 두었습니다.
 
 ### 9.1 App Group 공유 저장소

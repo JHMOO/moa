@@ -19,12 +19,12 @@ struct MoaProvider: TimelineProvider {
   }
 
   func getSnapshot(in context: Context, completion: @escaping (MoaEntry) -> Void) {
-    completion(MoaEntry(date: Date(), snapshot: MoaStore.load()))
+    completion(MoaEntry(date: Date(), snapshot: MoaStore.loadToday()))
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<MoaEntry>) -> Void) {
     let now = Date()
-    let snapshot = MoaStore.load()
+    let snapshot = MoaStore.loadToday()
     let midnight = MoaDate.nextMidnight(after: now)
     // 자정이 지나면 '오늘' 체크를 비운 화면으로 넘어가고, 다음 자정에 다시 묻는다.
     let entries = [MoaEntry(date: now, snapshot: snapshot), MoaEntry(date: midnight, snapshot: snapshot)]

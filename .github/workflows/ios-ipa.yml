@@ -162,3 +162,46 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" "$IPA" --clobber
+
+      # AltStore 소스(altstore 브랜치) 자동 게시 — 릴리스 빌드일 때만 돈다.
+      # IPA를 altstore 브랜치에 올리고 source.json 맨 앞에 새 버전 항목을 더한다.
+      - name: Publish to AltStore source
+        if: env.TAG != ''
+        run: |
+          WORK=$(mktemp -d)
+          cd "$WORK"
+          git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin altstore
+          git checkout -q FETCH_HEAD
+          cp "$GITHUB_WORKSPACE/$IPA" "ipa/moa-b${BUILD_NUMBER}.ipa"
+          # IPA 파일은 최신 3개만 남긴다
+          files=($(ls ipa/moa-b*.ipa | sort -V))
+          if ((${#files[@]} > 3)); then
+            rm "${files[@]:0:${#files[@]}-3}"
+          fi
+          export IPA_SIZE=$(stat -f%z "$GITHUB_WORKSPACE/$IPA")
+          export BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          export SHORT_SHA=${GITHUB_SHA::7}
+          export RELEASE_TAG=$TAG
+          node <<'NODE'
+          const fs = require('fs');
+          const src = JSON.parse(fs.readFileSync('source.json', 'utf8'));
+          const app = src.apps[0];
+          const build = process.env.BUILD_NUMBER;
+          const entry = {
+            version: process.env.APP_VERSION,
+            buildVersion: build,
+            date: process.env.BUILD_DATE,
+            size: Number(process.env.IPA_SIZE),
+            downloadURL: `https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/altstore/ipa/moa-b${build}.ipa`,
+            localizedDescription: `빌드 ${build} · ${process.env.SHORT_SHA} · 모아 ${process.env.RELEASE_TAG}`,
+            minOSVersion: '17.0',
+          };
+          app.versions = [entry, ...app.versions.filter((v) => v.buildVersion !== build)];
+          fs.writeFileSync('source.json', JSON.stringify(src, null, 2) + '\n');
+          console.log('source.json:', entry.version, 'build', build);
+          NODE
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "빌드 ${BUILD_NUMBER} 게시"
+          git push -q origin HEAD:altstore

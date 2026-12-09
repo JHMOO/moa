@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.2.4" src="https://img.shields.io/badge/version-1.2.4-2C7FF9?style=flat-square" />
+  <img alt="version 1.2.5" src="https://img.shields.io/badge/version-1.2.5-2C7FF9?style=flat-square" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo%20SDK-58-111111?style=flat-square" />
   <img alt="Android·iOS 홈 위젯" src="https://img.shields.io/badge/%ED%99%88%20%EC%9C%84%EC%A0%AF-Android%C2%B7iOS-2C7FF9?style=flat-square" />
   <img alt="라이트·다크" src="https://img.shields.io/badge/%ED%85%8C%EB%A7%88-%EB%9D%BC%EC%9D%B4%ED%8A%B8%C2%B7%EB%8B%A4%ED%81%AC-111111?style=flat-square" />
@@ -141,6 +141,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - 설정 → 백업 → **내보내기** 로 루틴·체크·기록 전체를 JSON 파일 하나로 저장해요. 공유 시트로 드라이브·메일·파일 앱에 두면 돼요.
 - **불러오기** 로 그 파일을 고르면 그대로 되살아나요. 앱을 지우거나 폰을 바꾸기 전에 한 번씩 저장해 두세요.
 - 형식이 다른 파일은 `모아 백업 파일이 아니에요`라고 알려 주고 아무것도 바꾸지 않아요.
+- 더 새 버전 앱에서 만든 백업이면 앱을 업데이트하라고 알려 주고 아무것도 바꾸지 않아요.
 
 ## v1.2.0에서 더해진 것
 
@@ -193,6 +194,12 @@ npx expo start
 npx eas-cli build -p android --profile preview
 ```
 
+```bash
+# 타입 검사 + 계산 테스트 (날짜·스트릭·기간·목표)
+npm run typecheck
+npm test
+```
+
 위젯과 리마인더는 네이티브 모듈이라 Expo Go에서는 위젯이 보이지 않고, 알림은 개발 빌드나 APK에서 확인하는 게 정확해요.
 
 ## 폴더 구조
@@ -207,6 +214,7 @@ src/utils/              날짜 · 기간 · 주간 집계 · 스트릭
 plugins/android-widget/ 안드로이드 위젯 (Kotlin, 레이아웃, 리소스)
 targets/widget/         iOS 위젯 (Swift WidgetKit)
 modules/                자체 네이티브 모듈 (iOS 위젯 브리지, 건강 연동)
+tests/                  계산 테스트 (node:test + tsx)
 docs/                   DEVELOPMENT.md · 스크린샷 · 스토어 프리뷰
 ```
 
@@ -214,5 +222,4 @@ docs/                   DEVELOPMENT.md · 스크린샷 · 스토어 프리뷰
 
 ## 앞으로
 
-- 스플래시 화면
 - 스토어 배포 (Google Play)

@@ -2,7 +2,7 @@
   "expo": {
     "name": "모아",
     "slug": "daily-routine-app",
-    "version": "1.2.4",
+    "version": "1.2.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dailyroutine",
@@ -18,7 +18,29 @@
         }
       ],
       "@bacons/apple-targets",
-      "expo-font"
+      [
+        "expo-font",
+        {
+          "ios": {
+            "fonts": [
+              "./assets/fonts/TossFaceFontMac.ttf"
+            ]
+          }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAF9F6",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#1C1C1E"
+          }
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,

@@ -1,10 +1,12 @@
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddRoutineSheet } from './src/components/AddRoutineSheet';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { DatePickerSheet } from './src/components/DatePickerSheet';
 import { RecordSheet } from './src/components/RecordSheet';
 import { rescheduleReminders } from './src/storage/reminders';
@@ -35,11 +37,7 @@ import { buildWidgetSnapshot } from './src/storage/widgetSnapshot';
 import { isHealthUsable, readHealthTotals, requestHealthAccess } from './src/storage/health';
 import { FAB_SIZE, ThemeProvider, fabBottom, floatingBottomPadding, useTheme } from './src/theme';
 import { UndoToast } from './src/components/UndoToast';
-import {
-  EMOJI_FONT_FAMILY,
-  EMOJI_FONT_SOURCE,
-  setEmojiFontAvailable,
-} from './src/constants/emojiFont';
+import { EMOJI_FONT_MAP, setEmojiFontAvailable } from './src/constants/emojiFont';
 import { addDays, fromDateKey, toDateKey, todayKey } from './src/utils/date';
 
 /**
@@ -59,10 +57,19 @@ import { addDays, fromDateKey, toDateKey, todayKey } from './src/utils/date';
  * 루틴 시트는 열릴 때마다 `sheetSession`을 올려 **새로 마운트**한다.
  * 그래서 이전에 열었던 수정/추가 상태나 제출 잠금이 다음 열림에 남지 않는다.
  */
+// 기록·서체를 불러오는 동안 스플래시(아이콘 화면)를 유지한다 — 준비되면 RoutineApp 이 닫는다.
+// 혹시 닫히지 않는 경우를 막으려고 4초 뒤에는 무조건 닫는다.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+setTimeout(() => {
+  SplashScreen.hideAsync().catch(() => {});
+}, 4000);
+
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AppRoot />
+      <ErrorBoundary>
+        <AppRoot />
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }
@@ -88,7 +95,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   const todayDateKey = useTodayKey();
 
   // 토스페이스 이모지 서체 — 불러온 뒤에 화면을 그린다 (실패하면 시스템 이모지)
-  const [emojiFontLoaded, emojiFontError] = useFonts({ [EMOJI_FONT_FAMILY]: EMOJI_FONT_SOURCE });
+  const [emojiFontLoaded, emojiFontError] = useFonts(EMOJI_FONT_MAP);
   setEmojiFontAvailable(emojiFontLoaded);
   const fontsReady = emojiFontLoaded || emojiFontError != null;
 
@@ -97,6 +104,10 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     todayDateKey,
   });
   const widget = useWidgetSettings();
+  const appReady = store.isReady && fontsReady;
+  useEffect(() => {
+    if (appReady) SplashScreen.hideAsync().catch(() => {});
+  }, [appReady]);
 
   const [tab, setTab] = useState<TabKey>('today');
   const [isSheetVisible, setSheetVisible] = useState(false);
@@ -393,7 +404,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {store.isReady && fontsReady ? (
+      {appReady ? (
         <View style={[styles.body, { paddingTop: insets.top }]}>
           {tab === 'today' ? (
             <RoutineScreen

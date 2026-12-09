@@ -637,6 +637,14 @@ npx expo run:android      # prebuild + gradle 빌드 + 연결된 기기/에뮬�
 
 ---
 
+> **v1.2.5 메모 — 기본기** (2026-12-09)
+> - **테스트**: `npm test` (`node:test` + `tsx`, `TZ=Asia/Seoul`). `tests/` 에 날짜·스트릭·기간 분모·목표(이상/이하) 계산을 잠가 뒀어요. 타입 검사는 `npm run typecheck` 가 앱과 `tests/`(Node 타입) 를 따로 봐요. PR 마다 `.github/workflows/test.yml` 이 둘 다 돌려요.
+> - **에러 화면**: `src/components/ErrorBoundary.tsx` 가 앱 전체를 감싸요. 그리다 오류가 나면 빈 화면 대신 안내와 '다시 시도'를 보여 줘요.
+> - **스플래시**: `expo-splash-screen` 플러그인 (라이트 `#FAF9F6` / 다크 `#1C1C1E`, `assets/splash-icon.png`). 기록·서체가 준비되면 닫고, 4초가 지나면 무조건 닫아요.
+> - **백업 버전 확인**: 백업 파일의 `version` 이 앱이 아는 것(`BACKUP_VERSION`)보다 크면 읽지 않고 업데이트를 안내해요.
+> - **이모지 서체 중복 제거 (iOS)**: TossFaceFontMac.ttf(12.7MB)를 `expo-font` 플러그인으로 앱 번들에 한 번만 넣고(UIAppFonts), JS 는 PostScript 이름 `TossFaceFontMac` 으로 바로 써요 (`emojiFontSource.ios.ts`). 위젯 확장은 `targets/widget` 사본 대신 앱 번들(`PlugIns/*.appex` 의 두 단계 위)에서 읽어요. 못 찾으면 시스템 이모지로 그려요. 사용자가 아무 이모지나 입력할 수 있어서 글자를 빼는 서브셋은 하지 않았어요.
+> - **LICENSE**: MIT (토스페이스 서체는 자체 약관).
+
 ## 11. 다음에 붙이면 좋은 것
 
 - 알림 리마인더 (`expo-notifications`, 시간대별 루틴 알림)

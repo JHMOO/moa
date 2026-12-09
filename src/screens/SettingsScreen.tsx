@@ -31,7 +31,7 @@ interface SettingsScreenProps {
 
 const APP_VERSION = appConfig.expo.version;
 /** 지금 설치된 빌드 표시 (점검용) */
-const BUILD_MARK = '[앱 w40]';
+const BUILD_MARK = '[앱 w41]';
 
 /** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
 function readWidgetDebug(): string {
@@ -85,6 +85,8 @@ export function SettingsScreen({
       const result = await pickBackup();
       if (result.ok) setPendingRestore(result.state);
       else if (result.reason === 'invalid') setBackupMessage('모아 백업 파일이 아니에요');
+      else if (result.reason === 'newer')
+        setBackupMessage('더 새 버전 앱에서 만든 백업이에요. 앱을 업데이트한 뒤 불러와 주세요');
     } catch (error) {
       console.warn('[backup] 불러오기 실패', error);
       setBackupMessage('파일을 열지 못했어요');

@@ -10,10 +10,12 @@ import { normalizeState } from './routineStorage';
  * 앱을 지우거나 폰을 바꿔도 이 파일만 있으면 그대로 되살릴 수 있다.
  */
 const BACKUP_KIND = 'moa-backup';
+/** 이 앱이 읽을 수 있는 가장 높은 백업 형식 버전 — 형식을 바꾸면 올리고 아래에서 옮겨 읽는다 */
+const BACKUP_VERSION = 1;
 
 interface BackupFile {
   kind: typeof BACKUP_KIND;
-  version: 1;
+  version: number;
   exportedAt: string;
   state: PersistedState;
 }
@@ -28,7 +30,7 @@ export async function exportBackup(state: PersistedState): Promise<void> {
   const now = new Date();
   const payload: BackupFile = {
     kind: BACKUP_KIND,
-    version: 1,
+    version: BACKUP_VERSION,
     exportedAt: now.toISOString(),
     state,
   };
@@ -45,7 +47,7 @@ export async function exportBackup(state: PersistedState): Promise<void> {
 }
 
 export type ImportResult =
-  { ok: true; state: PersistedState } | { ok: false; reason: 'cancelled' | 'invalid' };
+  { ok: true; state: PersistedState } | { ok: false; reason: 'cancelled' | 'invalid' | 'newer' };
 
 /** 파일을 골라 백업을 읽는다 (아직 적용하지 않는다) */
 export async function pickBackup(): Promise<ImportResult> {
@@ -60,6 +62,14 @@ export async function pickBackup(): Promise<ImportResult> {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return { ok: false, reason: 'invalid' };
     const file = parsed as Partial<BackupFile>;
+    // 더 새 앱에서 만든 백업은 형식이 다를 수 있어 섞어 읽지 않는다 (앱을 업데이트하면 읽힌다)
+    if (
+      file.kind === BACKUP_KIND &&
+      typeof file.version === 'number' &&
+      file.version > BACKUP_VERSION
+    ) {
+      return { ok: false, reason: 'newer' };
+    }
     // 모아 백업 형식이 아니면 상태 자체를 바로 넣은 파일도 받아 준다.
     const candidate = file.kind === BACKUP_KIND ? file.state : parsed;
     const state = normalizeState(candidate);

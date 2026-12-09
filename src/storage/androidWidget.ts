@@ -109,10 +109,11 @@ function requestWidgetRefresh(): void {
  * 위젯이 없는 환경에서는 아무 일도 하지 않는다.
  */
 /**
- * iOS 위젯은 메모리가 빠듯해서(약 30MB) 아이폰 규격 상한만큼만 싣는다.
- * 안드로이드용 여유분(allItems 24개)을 그대로 보내면 연간은 수백 KB 가 된다.
+ * 위젯 그리드가 높이에 맞춰 보여줄 만큼만 그리고 나머지는 '+N개 더 있어요'로 표시하므로,
+ * 이 상한은 표시를 제한하지 않는 안전선이다. 개선안 3의 초대형 세로 위젯도 최대 45개
+ * 안쪽이라 60이면 충분하고, 연간 데이터가 무한정 커지지 않게만 막는다.
  */
-const IOS_STATS_MAX: Record<string, number> = { week: 8, month: 18, year: 8 };
+const IOS_STATS_MAX: Record<string, number> = { week: 60, month: 60, year: 60 };
 
 function trimStats(stats: WidgetSnapshot['stats']): WidgetSnapshot['stats'] {
   const max = IOS_STATS_MAX[stats.period] ?? 18;

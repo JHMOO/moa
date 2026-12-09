@@ -109,10 +109,11 @@ function requestWidgetRefresh(): void {
  * 위젯이 없는 환경에서는 아무 일도 하지 않는다.
  */
 /**
- * 개선안 3 기준 초대형 세로 위젯이 최대 30개까지 그리므로 iOS도 30개까지 싣는다.
- * 연간 데이터는 그만큼 커지지만, 오늘 위젯은 별도 파일(widget_today.json)을 읽어 영향이 없다.
+ * 위젯 그리드가 높이에 맞춰 보여줄 만큼만 그리고 나머지는 '+N개 더 있어요'로 표시하므로,
+ * 이 상한은 표시를 제한하지 않는 안전선이다. 개선안 3의 초대형 세로 위젯도 최대 45개
+ * 안쪽이라 60이면 충분하고, 연간 데이터가 무한정 커지지 않게만 막는다.
  */
-const IOS_STATS_MAX: Record<string, number> = { week: 30, month: 30, year: 30 };
+const IOS_STATS_MAX: Record<string, number> = { week: 60, month: 60, year: 60 };
 
 function trimStats(stats: WidgetSnapshot['stats']): WidgetSnapshot['stats'] {
   const max = IOS_STATS_MAX[stats.period] ?? 18;

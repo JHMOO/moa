@@ -5,7 +5,13 @@ import type { CompletionLog, CountLog, ISODateKey, PersistedState, Routine } fro
 import { startOfWeek, toDateKey } from '../utils/date';
 import { isRestDay } from '../utils/targets';
 import { getCurrentStreak, getRoutineWeekProgress, getWeekDays, isCompleted } from '../utils/week';
-import { getMonthGrid, getPeriodStat, getYearGrass, type StatsPeriod } from '../utils/periods';
+import {
+  buildRoutineStartKeys,
+  getMonthGrid,
+  getPeriodStat,
+  getYearGrass,
+  type StatsPeriod,
+} from '../utils/periods';
 import {
   WIDGET_TODAY_CAPACITY,
   isPeriodAllowed,
@@ -322,6 +328,8 @@ export function buildStatsWidgetPayload(
   settings: WidgetSettings,
   reference: Date = new Date(),
   counts: CountLog = {},
+  /** buildRoutineStartKeys 로 미리 계산한 루틴별 시작 날 (스냅샷의 기간별 페이로드가 공유) */
+  startKeys?: ReadonlyMap<string, ISODateKey | ''>,
 ): WidgetStatsPayload {
   const size = settings.statsSize;
   const period: StatsPeriod = isPeriodAllowed(size, settings.statsPeriod)
@@ -329,7 +337,7 @@ export function buildStatsWidgetPayload(
     : 'week';
 
   const selected = pickWidgetRoutines(routines, settings);
-  const stat = getPeriodStat(period, selected, log, reference);
+  const stat = getPeriodStat(period, selected, log, reference, reference, startKeys);
   const capacity = statsCapacity(size, period);
   // 아이폰 규격 상한(대형 8개)까지만 담는다 — 안드로이드 위젯은 홈 화면에서 늘린
   // 크기만큼 `allItems` 에서 더 꺼내 쓸 수 있도록 넉넉히 싣는다.
@@ -452,6 +460,8 @@ export function buildWidgetSnapshot(
   appearance: WidgetAppearance = DEFAULT_WIDGET_APPEARANCE,
   options: { allPeriods?: boolean } = {},
 ): WidgetSnapshot {
+  // 루틴별 시작 날은 로그를 한 번만 훑어 계산하고, 아래 기간별 페이로드가 나눠 쓴다
+  const startKeys = buildRoutineStartKeys(state.routines, state.completions);
   const periods = options.allPeriods
     ? Object.fromEntries(
         (['week', 'month', 'year'] as const).map((period) => [
@@ -463,6 +473,7 @@ export function buildWidgetSnapshot(
             { ...settings, statsSize: 'large', statsPeriod: period },
             reference,
             state.counts,
+            startKeys,
           ),
         ]),
       )
@@ -485,6 +496,7 @@ export function buildWidgetSnapshot(
       settings,
       reference,
       state.counts,
+      startKeys,
     ),
     ...(periods ? { periods } : {}),
     ...countedFor(state, toDateKey(reference)),

@@ -60,6 +60,38 @@ export function getRoutineStreak(
   return { count: streak, unit: '주' };
 }
 
+/**
+ * getRoutineStreak 결과 캐시 — (로그, 루틴, 기준 날짜) 단위.
+ * 루틴 화면은 전날·오늘·다음날 3페이지를 미리 그리는데, 날짜를 오가거나
+ * 로그가 그대로인 다시 그리기가 잦아 같은 계산이 반복된다.
+ * 로그와 루틴은 이 앱에서 항상 새 객체로 교체(불변 업데이트)되므로 객체가
+ * 같으면 내용도 같다 — 화면들의 useMemo 의존성과 같은 전제다.
+ */
+const streakCache = new WeakMap<CompletionLog, WeakMap<Routine, Map<number, RoutineStreak>>>();
+
+export function getRoutineStreakCached(
+  routine: Routine,
+  log: CompletionLog,
+  reference: Date,
+): RoutineStreak {
+  let byRoutine = streakCache.get(log);
+  if (!byRoutine) {
+    byRoutine = new WeakMap();
+    streakCache.set(log, byRoutine);
+  }
+  let byDate = byRoutine.get(routine);
+  if (!byDate) {
+    byDate = new Map();
+    byRoutine.set(routine, byDate);
+  }
+  const key = reference.getTime();
+  const hit = byDate.get(key);
+  if (hit) return hit;
+  const streak = getRoutineStreak(routine, log, reference);
+  byDate.set(key, streak);
+  return streak;
+}
+
 /** 줄에 보여 줄 짧은 글자. 2 미만이면 보여 주지 않는다. */
 export function formatStreak(streak: RoutineStreak): string | null {
   if (streak.count < 2) return null;

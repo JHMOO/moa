@@ -24,6 +24,7 @@ import { SCREEN_PADDING, fabBottom, useTheme } from '../theme';
 import { addDays, fromDateKey, startOfWeek, toDateKey } from '../utils/date';
 import {
   STATS_PERIODS,
+  buildRoutineStartKeys,
   getMonthGrid,
   getPeriodStat,
   isRoutineDone,
@@ -150,6 +151,11 @@ export function StatsScreen({
    * 기간 집계는 무겁다 (완료 기록 전체를 훑는다). 한 화면에 헤더·본문·양옆 미리보기로
    * 같은 기간을 여러 번 그리므로, 기록·루틴·기간이 그대로면 기준 날짜별로 한 번만 계산한다.
    */
+  /** 루틴별 시작 날 — 로그가 바뀔 때 한 번만 계산해 모든 기간 집계에서 재사용한다 */
+  const startKeys = useMemo(
+    () => buildRoutineStartKeys(routines, completions),
+    [routines, completions],
+  );
   const statCache = useMemo(
     () => new Map<number, PeriodStat>(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,7 +165,7 @@ export function StatsScreen({
     const key = reference.getTime();
     let stat = statCache.get(key);
     if (!stat) {
-      stat = getPeriodStat(period, routines, completions, reference, today);
+      stat = getPeriodStat(period, routines, completions, reference, today, startKeys);
       statCache.set(key, stat);
     }
     return stat;

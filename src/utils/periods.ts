@@ -136,15 +136,39 @@ export function countActiveDays(
  * 만든 날을 모르는 예전 루틴은 '' (= 제한 없음).
  */
 export function routineStartKey(routine: Routine, log: CompletionLog): ISODateKey | '' {
-  if (!routine.createdAt) return '';
-  let start = toDateKey(new Date(routine.createdAt));
-  const suffix = `#${routine.id}`;
+  return buildRoutineStartKeys([routine], log).get(routine.id) ?? '';
+}
+
+/**
+ * 모든 루틴의 시작 날을 로그를 한 번만 훑어 미리 계산한다.
+ * 예전에는 getPeriodStat 이 루틴마다 routineStartKey 로 전체 로그를 다시 훑어
+ * 비용이 루틴 수 × 로그 크기였다. 키는 countCompletions 와 같은 방식
+ * (`YYYY-MM-DD#routineId`)으로 나누므로 결과는 예전과 같다.
+ */
+export function buildRoutineStartKeys(
+  routines: readonly Routine[],
+  log: CompletionLog,
+): Map<string, ISODateKey | ''> {
+  const earliest = new Map<string, ISODateKey>();
   for (const key of Object.keys(log)) {
-    if (!key.endsWith(suffix)) continue;
-    const dateKey = key.slice(0, 10);
-    if (dateKey < start) start = dateKey;
+    const dateKey = key.slice(0, 10) as ISODateKey;
+    const routineId = key.slice(11);
+    if (!routineId) continue;
+    const prev = earliest.get(routineId);
+    if (prev === undefined || dateKey < prev) earliest.set(routineId, dateKey);
   }
-  return start;
+  const starts = new Map<string, ISODateKey | ''>();
+  for (const routine of routines) {
+    if (!routine.createdAt) {
+      starts.set(routine.id, '');
+      continue;
+    }
+    let start = toDateKey(new Date(routine.createdAt));
+    const first = earliest.get(routine.id);
+    if (first !== undefined && first < start) start = first;
+    starts.set(routine.id, start);
+  }
+  return starts;
 }
 
 /** 두 날짜 키 사이(양 끝 포함)의 날 수 */
@@ -188,8 +212,11 @@ export function getPeriodStat(
   log: CompletionLog,
   reference: Date = new Date(),
   today: Date = reference,
+  /** buildRoutineStartKeys 로 미리 계산한 루틴별 시작 날 — 없으면 안에서 한 번 계산한다 */
+  startKeys?: ReadonlyMap<string, ISODateKey | ''>,
 ): PeriodStat {
   const range = getPeriodRange(period, reference, today);
+  const starts = startKeys ?? buildRoutineStartKeys(routines, log);
   const counts = countCompletions(log, range.startKey, range.lastKey);
   const unit: '회' | '일' = period === 'week' ? '회' : '일';
 
@@ -206,7 +233,7 @@ export function getPeriodStat(
     //  - 주간: 쉬는 요일을 뺀 날 수보다 목표가 크면 그만큼으로 줄인다 (예: 매일 + 주말 쉼 → 5회)
     //  - 월간·연간: 지나간 날 중 안 한 쉬는 날은 분모에서 뺀다 (쉬는 날에 했으면 그대로 센다)
     //  - 루틴을 기간 중간에 만들었으면 만든 날부터 센다 (노션 4-1)
-    const created = routineStartKey(routine, log);
+    const created = starts.get(routine.id) ?? '';
     const countFrom = created > range.startKey ? created : range.startKey;
     let denominator: number;
     if (period === 'week') {

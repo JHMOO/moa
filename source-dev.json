@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.3",
+          "buildVersion": "69",
+          "date": "2026-12-09T02:52:18Z",
+          "size": 32827725,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b69.ipa",
+          "localizedDescription": "빌드 69 · e3e2d2e · fix(ios-widget): 통계 상한을 표시 제한 없는 안전선 60개로 조정",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.3",
           "buildVersion": "65",
           "date": "2026-12-09T02:24:42Z",
           "size": 32842727,
@@ -31,15 +40,6 @@
           "size": 32827723,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b62.ipa",
           "localizedDescription": "빌드 62 · c548c35 · chore: 패치 버전 1.2.1 → 1.2.2 (version:patch 규칙) + CHANGELOG",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.1",
-          "buildVersion": "59",
-          "date": "2026-12-09T01:31:05Z",
-          "size": 32826921,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b59.ipa",
-          "localizedDescription": "빌드 59 · 2b9084c · chore: 패치 버전 1.2.0 → 1.2.1 (version:patch 규칙) + CHANGELOG",
           "minOSVersion": "17.0"
         }
       ],

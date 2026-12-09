@@ -1,0 +1,37 @@
+{
+  "name": "모아 개발",
+  "identifier": "com.jhmo.dailyroutine.source.dev",
+  "subtitle": "모아 개발 빌드 (테스트용)",
+  "sourceURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/source-dev.json",
+  "iconURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/icon.png",
+  "tintColor": "#2C7FF9",
+  "apps": [
+    {
+      "name": "Moa",
+      "bundleIdentifier": "com.jhmo.dailyroutine",
+      "developerName": "JHMOO",
+      "subtitle": "하루 루틴 체크",
+      "localizedDescription": "모아: 하루 루틴을 체크하고 달성률을 모아 보는 앱. 홈 화면 위젯 지원.",
+      "iconURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/icon.png",
+      "tintColor": "#2C7FF9",
+      "versions": [
+        {
+          "version": "1.2.0",
+          "buildVersion": "56",
+          "date": "2026-12-08T23:33:25Z",
+          "size": 32823955,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b56.ipa",
+          "localizedDescription": "빌드 56 · 972a83f · Merge pull request #6: v1.2.0 릴리스 준비",
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}

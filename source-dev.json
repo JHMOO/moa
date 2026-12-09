@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.4",
+          "buildVersion": "73",
+          "date": "2026-12-09T03:45:00Z",
+          "size": 32843035,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b73.ipa",
+          "localizedDescription": "빌드 73 · 5c76eda · fix(ios-widget): 예전 방식 위젯 체크 기록의 횟수가 달성률 위젯에 두 번 더해지던 문제",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.4",
           "buildVersion": "72",
           "date": "2026-12-09T03:30:45Z",
           "size": 32842738,
@@ -31,15 +40,6 @@
           "size": 32827725,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b69.ipa",
           "localizedDescription": "빌드 69 · e3e2d2e · fix(ios-widget): 통계 상한을 표시 제한 없는 안전선 60개로 조정",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.3",
-          "buildVersion": "65",
-          "date": "2026-12-09T02:24:42Z",
-          "size": 32842727,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b65.ipa",
-          "localizedDescription": "빌드 65 · 57548bf · chore: 패치 버전 1.2.2 → 1.2.3 (version:patch 규칙) + CHANGELOG·개발 문서 동기화",
           "minOSVersion": "17.0"
         }
       ],

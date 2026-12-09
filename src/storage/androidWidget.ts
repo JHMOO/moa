@@ -109,10 +109,10 @@ function requestWidgetRefresh(): void {
  * 위젯이 없는 환경에서는 아무 일도 하지 않는다.
  */
 /**
- * iOS 위젯은 메모리가 빠듯해서(약 30MB) 아이폰 규격 상한만큼만 싣는다.
- * 안드로이드용 여유분(allItems 24개)을 그대로 보내면 연간은 수백 KB 가 된다.
+ * 개선안 3 기준 초대형 세로 위젯이 최대 30개까지 그리므로 iOS도 30개까지 싣는다.
+ * 연간 데이터는 그만큼 커지지만, 오늘 위젯은 별도 파일(widget_today.json)을 읽어 영향이 없다.
  */
-const IOS_STATS_MAX: Record<string, number> = { week: 8, month: 18, year: 8 };
+const IOS_STATS_MAX: Record<string, number> = { week: 30, month: 30, year: 30 };
 
 function trimStats(stats: WidgetSnapshot['stats']): WidgetSnapshot['stats'] {
   const max = IOS_STATS_MAX[stats.period] ?? 18;

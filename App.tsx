@@ -1,5 +1,4 @@
 import { useFonts } from 'expo-font';
-import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
@@ -57,13 +56,6 @@ import { addDays, fromDateKey, toDateKey, todayKey } from './src/utils/date';
  * 루틴 시트는 열릴 때마다 `sheetSession`을 올려 **새로 마운트**한다.
  * 그래서 이전에 열었던 수정/추가 상태나 제출 잠금이 다음 열림에 남지 않는다.
  */
-// 기록·서체를 불러오는 동안 스플래시(아이콘 화면)를 유지한다 — 준비되면 RoutineApp 이 닫는다.
-// 혹시 닫히지 않는 경우를 막으려고 4초 뒤에는 무조건 닫는다.
-SplashScreen.preventAutoHideAsync().catch(() => {});
-setTimeout(() => {
-  SplashScreen.hideAsync().catch(() => {});
-}, 4000);
-
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -105,9 +97,6 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   });
   const widget = useWidgetSettings();
   const appReady = store.isReady && fontsReady;
-  useEffect(() => {
-    if (appReady) SplashScreen.hideAsync().catch(() => {});
-  }, [appReady]);
 
   const [tab, setTab] = useState<TabKey>('today');
   const [isSheetVisible, setSheetVisible] = useState(false);

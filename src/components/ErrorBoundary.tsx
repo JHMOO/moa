@@ -1,4 +1,3 @@
-import * as SplashScreen from 'expo-splash-screen';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
@@ -24,8 +23,6 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('[moa] 화면 오류', error, info.componentStack);
-    // 준비 중에 오류가 나도 스플래시에 갇히지 않게 닫는다
-    SplashScreen.hideAsync().catch(() => {});
   }
 
   private retry = () => this.setState({ error: null });

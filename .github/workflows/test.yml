@@ -1,0 +1,23 @@
+# 타입 검사 + 순수 함수 테스트 (날짜·스트릭·기간·목표 계산)
+# 통계가 조용히 틀어지는 걸 막는 안전망이다. tests/ 를 참고.
+name: Test
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

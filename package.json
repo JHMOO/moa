@@ -1,6 +1,6 @@
 {
   "name": "daily-routine-app",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "main": "index.ts",
   "dependencies": {
     "@bacons/apple-targets": "^5.0.0",
@@ -19,7 +19,9 @@
     "react-native-view-shot": "6.1.1"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "@types/react": "~19.3.0",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -27,8 +29,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit",
-    "version:patch": "node scripts/bump-patch.mjs"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
+    "version:patch": "node scripts/bump-patch.mjs",
+    "test": "TZ=Asia/Seoul node --import tsx --test tests/*.test.ts"
   },
   "private": true
 }

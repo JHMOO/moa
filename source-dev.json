@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.7",
+          "buildVersion": "87",
+          "date": "2026-12-10T10:00:16Z",
+          "size": 21087984,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b87.ipa",
+          "localizedDescription": "빌드 87 · c63109a · docs: v1.2.7 변경 기록 — 위젯 다시 추가 안내, 잠금 체크는 라이브 액티비티",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.7",
           "buildVersion": "86",
           "date": "2026-12-10T09:36:46Z",
           "size": 21087993,
@@ -31,15 +40,6 @@
           "size": 21087610,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b85.ipa",
           "localizedDescription": "빌드 85 · 8b2558a · fix(ios): 잠긴 화면에서 위젯 읽기·체크 (파일 보호 등급, Face ID 없이 체크) [w49]",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.6",
-          "buildVersion": "83",
-          "date": "2026-12-10T03:41:41Z",
-          "size": 21080520,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b83.ipa",
-          "localizedDescription": "빌드 83 · 74d66c2 · CHANGELOG: v1.2.6 date, watch double tap not supported",
           "minOSVersion": "17.0"
         }
       ],

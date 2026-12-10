@@ -999,6 +999,9 @@ struct MoaWidgetBundle: WidgetBundle {
     MoaWeekWidget()
     MoaMonthWidget()
     MoaYearWidget()
+    if #available(iOS 18.0, *) {
+      MoaLiveActivityWidget()
+    }
   }
 }
 

@@ -32,6 +32,7 @@ import { StatsScreen } from './src/screens/StatsScreen';
 import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWidget';
+import { resumeLiveActivity } from './src/storage/liveActivity';
 import { buildWidgetSnapshot } from './src/storage/widgetSnapshot';
 import { isHealthUsable, readHealthTotals, requestHealthAccess } from './src/storage/health';
 import { FAB_SIZE, ThemeProvider, fabBottom, floatingBottomPadding, useTheme } from './src/theme';
@@ -180,8 +181,12 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     };
 
     sync();
+    resumeLiveActivity();
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') sync();
+      if (next !== 'active') return;
+      sync();
+      // 실시간 현황(잠금화면·워치)은 8시간이면 꺼진다 — 앱을 열 때 고른 루틴을 다시 띄운다
+      resumeLiveActivity();
     });
     return () => {
       cancelled = true;

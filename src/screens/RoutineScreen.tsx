@@ -15,7 +15,7 @@ import { emojiFont } from '../constants/emojiFont';
 
 import { routinePointColor } from '../constants/emojiPalette';
 import type { CompletionLog, CountLog, EntryLog, Routine } from '../models/types';
-import { countLabel, isTargetFailed, isRestDay } from '../utils/targets';
+import { countLabel, hasTarget, isTargetFailed, isRestDay } from '../utils/targets';
 import { SCREEN_PADDING, useTheme } from '../theme';
 import { addDays, fromDateKey, startOfWeek, toDateKey } from '../utils/date';
 import { WeekStrip, type WeekStripDay } from '../components/WeekStrip';
@@ -189,6 +189,32 @@ export function RoutineScreen({
     if (entry.value !== undefined) parts.push(`${entry.value}${routine.unit ?? ''}`);
     if (entry.memo) parts.push(entry.memo.replace(/\s+/g, ' '));
     return parts.join(' · ') || null;
+  };
+
+  /** 카드 맨 아래 목표 줄 — 일반 루틴은 '매일'·'주 3회'(+ 그날 수치·메모), 쉬는 날은 '쉬는 날' */
+  const goalOf = (routine: Routine, day: string = dateKey): string | null => {
+    const key = completionKey(day, routine.id);
+    if (restOf(routine, day) && !counts?.[key]) return '쉬는 날';
+    const rest = routine.restDays?.length ?? 0;
+    const base =
+      routine.weeklyGoal >= 7 ? (rest ? `주 ${7 - rest}회` : '매일') : `주 ${routine.weeklyGoal}회`;
+    const entry = entries[key];
+    const parts = [base];
+    if (entry?.value !== undefined) parts.push(`${entry.value}${routine.unit ?? ''}`);
+    if (entry?.memo) parts.push(entry.memo.replace(/\s+/g, ' '));
+    return parts.join(' · ');
+  };
+
+  /** 카드 맨 아래 칸 막대 — 하루 목표 횟수 루틴만 */
+  const progressOf = (routine: Routine, day: string = dateKey) => {
+    if (!hasTarget(routine)) return null;
+    const count = counts?.[completionKey(day, routine.id)] ?? 0;
+    if (restOf(routine, day) && !count) return null;
+    return {
+      count,
+      target: routine.dailyTarget ?? 1,
+      mode: routine.targetMode === 'atMost' ? ('atMost' as const) : ('atLeast' as const),
+    };
   };
 
   // ── 이번 주 띠: 보고 있는 날짜가 속한 주 (월~일)
@@ -444,9 +470,10 @@ export function RoutineScreen({
                     width={cardWidth}
                     onToggle={noop}
                     onEdit={noop}
-                    subtitle={subtitleOf(routine, previewKey)}
+                    goal={goalOf(routine, previewKey)}
+                    progress={progressOf(routine, previewKey)}
                     failed={failedOf(routine, previewKey)}
-                    streak={previewStreaks.get(routine.id)}
+                    streak={failedOf(routine, previewKey) ? null : previewStreaks.get(routine.id)}
                   />
                 ))}
             </View>
@@ -466,7 +493,7 @@ export function RoutineScreen({
                     onEdit={noop}
                     subtitle={subtitleOf(routine, previewKey)}
                     failed={failedOf(routine, previewKey)}
-                    streak={previewStreaks.get(routine.id)}
+                    streak={failedOf(routine, previewKey) ? null : previewStreaks.get(routine.id)}
                   />
                 ))}
             </View>
@@ -697,9 +724,10 @@ export function RoutineScreen({
                       width={cardWidth}
                       onToggle={handlers.get(routine.id)?.toggle ?? noop}
                       onEdit={handlers.get(routine.id)?.record ?? noop}
-                      subtitle={subtitleOf(routine)}
+                      goal={goalOf(routine)}
+                      progress={progressOf(routine)}
                       failed={failedOf(routine)}
-                      streak={streaks.get(routine.id)}
+                      streak={failedOf(routine) ? null : streaks.get(routine.id)}
                     />
                   ))}
                 </View>
@@ -717,7 +745,7 @@ export function RoutineScreen({
                       onEdit={handlers.get(routine.id)?.record ?? noop}
                       subtitle={subtitleOf(routine)}
                       failed={failedOf(routine)}
-                      streak={streaks.get(routine.id)}
+                      streak={failedOf(routine) ? null : streaks.get(routine.id)}
                     />
                   ))}
                 </View>

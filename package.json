@@ -1,6 +1,6 @@
 {
   "name": "daily-routine-app",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "main": "index.ts",
   "dependencies": {
     "@bacons/apple-targets": "^5.0.0",

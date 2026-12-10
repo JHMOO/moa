@@ -2,7 +2,7 @@
   "expo": {
     "name": "모아",
     "slug": "daily-routine-app",
-    "version": "1.2.5",
+    "version": "1.2.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dailyroutine",
@@ -46,7 +46,8 @@
       },
       "infoPlist": {
         "NSHealthShareUsageDescription": "걷기·운동·물·스트레칭 루틴을 건강 앱 기록으로 자동 체크하기 위해 오늘 합계를 읽어요.",
-        "NSHealthUpdateUsageDescription": "모아는 건강 앱에 기록을 쓰지 않아요."
+        "NSHealthUpdateUsageDescription": "모아는 건강 앱에 기록을 쓰지 않아요.",
+        "NSSupportsLiveActivities": true
       }
     },
     "android": {

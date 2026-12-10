@@ -12,6 +12,8 @@ Pod::Spec.new do |s|
   s.swift_version  = '5.9'
 
   s.dependency 'ExpoModulesCore'
+  # 실시간 현황(Live Activity) — iOS 16.1 미만에서도 앱이 뜨도록 약하게 링크한다
+  s.weak_frameworks = 'ActivityKit'
 
   s.source_files = '**/*.swift'
 end

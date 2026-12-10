@@ -10,7 +10,7 @@ import { CheckCircle } from './CheckCircle';
 import { FailMark } from './FailMark';
 
 /** 카드 한 장의 높이 — 그리드 배치 계산(SortableRoutineGrid)과 같아야 한다 */
-export const CARD_HEIGHT = 108;
+export const CARD_HEIGHT = 120;
 /** 카드 사이 간격 */
 export const CARD_GAP = 10;
 /** 한 줄에 놓는 카드 수 */
@@ -41,7 +41,10 @@ interface RoutineCardProps {
   width: number;
   onToggle: () => void;
   onEdit: () => void;
-  subtitle?: string | null;
+  /** 맨 아래 목표 줄 (예: `매일`, `주 3회`, `쉬는 날`) — 횟수 루틴은 progress 가 대신한다 */
+  goal?: string | null;
+  /** 하루 목표 횟수 루틴의 진행 — 맨 아래 칸 막대 + `3/8 이상` */
+  progress?: { count: number; target: number; mode: 'atLeast' | 'atMost' } | null;
   streak?: string | null;
   /** 편집 모드 — 체크 대신 왼쪽 위 선택 원 */
   editing?: boolean;
@@ -55,7 +58,8 @@ interface RoutineCardProps {
 
 /**
  * 루틴 카드 — 3×n 그리드의 한 칸.
- * 위: 이모지 + 체크 원, 아래: 이름 두 줄 + 연속 기록/기록 한 줄.
+ * 위: 이모지 + 체크 원, 아래: 연속 기록 → 이름 → 목표 줄(횟수 루틴은 칸 막대).
+ * 모든 카드가 같은 자리에 같은 정보를 둔다 (2026-12-10 사용자 결정, E안).
  * 완료하면 카드 바탕이 루틴 색으로 옅게 물든다.
  * - 누르면 완료/해제, 길게 누르면 메모·수치 기록 시트 (리스트 방식과 같다)
  * - 편집 모드에서는 카드를 톡 누르면 삭제 선택, 누른 채 끌면 자리 이동
@@ -69,7 +73,8 @@ export const RoutineCard = memo(function RoutineCard({
   width,
   onToggle,
   onEdit,
-  subtitle,
+  goal,
+  progress,
   streak,
   editing = false,
   dragging = false,
@@ -87,7 +92,8 @@ export const RoutineCard = memo(function RoutineCard({
       : neu
         ? colors.background
         : colors.fill;
-  const meta = [subtitle, streak].filter(Boolean).join(' · ') || null;
+  const over = !!progress && progress.mode === 'atMost' && progress.count > progress.target;
+  const track = withAlpha(colors.label, isDark ? 0.14 : 0.08);
 
   const body = (
     <>
@@ -115,22 +121,50 @@ export const RoutineCard = memo(function RoutineCard({
 
       <View style={styles.bottom}>
         {editing ? <Text style={[styles.emojiSmall, emojiFont()]}>{routine.emoji}</Text> : null}
-        {/* 연속 기록·횟수 같은 작은 글씨는 이름 **위**에 — 날짜마다 있다 없다 해도
-            이름은 늘 카드 맨 아래 같은 자리에 머문다 (사용자 요청) */}
-        {!editing && meta ? (
-          <Text
-            numberOfLines={1}
-            style={[styles.meta, { color: showFail ? colors.danger : colors.tertiaryLabel }]}
-          >
-            {meta}
+        {/* 연속 기록은 이름 위, 목표·진행은 이름 아래 — 루틴 종류와 상관없이 같은 자리 */}
+        {!editing && streak ? (
+          <Text numberOfLines={1} style={[styles.meta, { color: colors.tertiaryLabel }]}>
+            {streak}
           </Text>
         ) : null}
         <Text
-          numberOfLines={2}
+          numberOfLines={editing ? 2 : 1}
           style={[styles.title, { color: tinted ? colors.secondaryLabel : colors.label }]}
         >
           {routine.title}
         </Text>
+        {editing ? null : progress ? (
+          <View style={styles.foot}>
+            <View style={styles.bar}>
+              {segmentsFor(progress).map((filled, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.segment,
+                    {
+                      backgroundColor:
+                        filled === 'over' || (filled && over)
+                          ? colors.danger
+                          : filled
+                            ? color
+                            : track,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+            <Text
+              numberOfLines={1}
+              style={[styles.footText, { color: over ? colors.danger : colors.tertiaryLabel }]}
+            >
+              {`${progress.count}/${progress.target} ${progress.mode === 'atMost' ? '이하' : '이상'}`}
+            </Text>
+          </View>
+        ) : goal ? (
+          <Text numberOfLines={1} style={[styles.footText, { color: colors.tertiaryLabel }]}>
+            {goal}
+          </Text>
+        ) : null}
       </View>
     </>
   );
@@ -185,6 +219,24 @@ export const RoutineCard = memo(function RoutineCard({
   );
 });
 
+/** 칸 막대 — 목표가 10회를 넘으면 한 줄 막대(칸 1개 비율 대신 10칸으로 나눠 채움) */
+const MAX_SEGMENTS = 10;
+function segmentsFor(progress: {
+  count: number;
+  target: number;
+  mode: 'atLeast' | 'atMost';
+}): (boolean | 'over')[] {
+  const { count, target, mode } = progress;
+  const total = mode === 'atMost' ? Math.max(target, count) : target;
+  if (total <= MAX_SEGMENTS) {
+    return Array.from({ length: total }, (_, i) =>
+      i < count ? (mode === 'atMost' && i >= target ? 'over' : true) : false,
+    );
+  }
+  const filled = Math.round((Math.min(count, total) / total) * MAX_SEGMENTS);
+  return Array.from({ length: MAX_SEGMENTS }, (_, i) => i < filled);
+}
+
 const styles = StyleSheet.create({
   card: {
     height: CARD_HEIGHT,
@@ -213,6 +265,26 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: -0.3,
     lineHeight: 18,
+  },
+  foot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  bar: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 2,
+  },
+  segment: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+  },
+  footText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   meta: {
     fontSize: 11,

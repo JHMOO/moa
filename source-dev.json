@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.6",
+          "buildVersion": "83",
+          "date": "2026-12-10T03:41:41Z",
+          "size": 21080520,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b83.ipa",
+          "localizedDescription": "빌드 83 · 74d66c2 · CHANGELOG: v1.2.6 date, watch double tap not supported",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.6",
           "buildVersion": "82",
           "date": "2026-12-10T02:42:38Z",
           "size": 21080518,
@@ -31,15 +40,6 @@
           "size": 21079608,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b81.ipa",
           "localizedDescription": "빌드 81 · 104ee61 · Watch Live Activity: whole card is the check button (no Open on iPhone sheet) (w47)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.6",
-          "buildVersion": "80",
-          "date": "2026-12-10T02:07:38Z",
-          "size": 21076636,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b80.ipa",
-          "localizedDescription": "빌드 80 · e4e1240 · iOS Live Activity: pick a routine for lock screen + Apple Watch Smart Stack, tap/double-tap to check (w46)",
           "minOSVersion": "17.0"
         }
       ],

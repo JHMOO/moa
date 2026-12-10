@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.6",
+          "buildVersion": "79",
+          "date": "2026-12-10T00:50:55Z",
+          "size": 20946672,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b79.ipa",
+          "localizedDescription": "빌드 79 · 86846c2 · Routine card layout E: streak above title, goal line / count segment bar below (w45)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.6",
           "buildVersion": "78",
           "date": "2026-12-09T21:58:22Z",
           "size": 20945230,
@@ -31,15 +40,6 @@
           "size": 20945235,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b77.ipa",
           "localizedDescription": "빌드 77 · 55109e3 · Hide streak on failed count routines; fix iOS widget first toggle after date change (v1.2.6, w43)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.5",
-          "buildVersion": "75",
-          "date": "2026-12-09T06:05:56Z",
-          "size": 20944959,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b75.ipa",
-          "localizedDescription": "빌드 75 · 1d2ae62 · revert: 스플래시 제거 — 예전처럼 바로 루틴 화면 ([앱 w42])",
           "minOSVersion": "17.0"
         }
       ],

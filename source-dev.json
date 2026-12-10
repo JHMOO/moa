@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.6",
+          "buildVersion": "80",
+          "date": "2026-12-10T02:07:38Z",
+          "size": 21076636,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b80.ipa",
+          "localizedDescription": "빌드 80 · e4e1240 · iOS Live Activity: pick a routine for lock screen + Apple Watch Smart Stack, tap/double-tap to check (w46)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.6",
           "buildVersion": "79",
           "date": "2026-12-10T00:50:55Z",
           "size": 20946672,
@@ -31,15 +40,6 @@
           "size": 20945230,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b78.ipa",
           "localizedDescription": "빌드 78 · 769e6d7 · Card meta: streak before count text (w44)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.6",
-          "buildVersion": "77",
-          "date": "2026-12-09T10:47:10Z",
-          "size": 20945235,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b77.ipa",
-          "localizedDescription": "빌드 77 · 55109e3 · Hide streak on failed count routines; fix iOS widget first toggle after date change (v1.2.6, w43)",
           "minOSVersion": "17.0"
         }
       ],

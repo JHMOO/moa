@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.6",
+          "buildVersion": "84",
+          "date": "2026-12-10T03:54:24Z",
+          "size": 21080512,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa/moa-b84.ipa",
+          "localizedDescription": "빌드 84 · d003fc4 · 모아 v1.2.6",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.5",
           "buildVersion": "76",
           "date": "2026-12-09T06:48:50Z",

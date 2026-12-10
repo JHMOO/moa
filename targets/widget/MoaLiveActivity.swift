@@ -70,23 +70,30 @@ struct MoaLiveView: View {
 
   var body: some View {
     if family == .small {
-      // 애플워치 스마트 스택
-      HStack(spacing: 8) {
-        Text(state.emoji).font(.system(size: 22))
-        VStack(alignment: .leading, spacing: 2) {
-          Text(state.title)
-            .font(.system(size: 14, weight: .semibold))
-            .lineLimit(1)
-          Text(MoaLiveText.line(state))
-            .font(.system(size: 12, weight: .medium).monospacedDigit())
-            .foregroundStyle(MoaLiveText.isOver(state) ? Color.red : Color.secondary)
-            .lineLimit(1)
+      // 애플워치 스마트 스택 — 카드 전체가 체크 버튼이다.
+      // 버튼 밖을 누르면 워치가 'iPhone에서 열기' 시트를 띄우므로, 어디를 눌러도(더블 탭 포함) 바로 체크되게 한다.
+      Button(intent: ToggleActivityIntent(routineId: state.routineId)) {
+        HStack(spacing: 8) {
+          Text(state.emoji).font(.system(size: 22))
+          VStack(alignment: .leading, spacing: 2) {
+            Text(state.title)
+              .font(.system(size: 14, weight: .semibold))
+              .lineLimit(1)
+            Text(MoaLiveText.line(state))
+              .font(.system(size: 12, weight: .medium).monospacedDigit())
+              .foregroundStyle(MoaLiveText.isOver(state) ? Color.red : Color.secondary)
+              .lineLimit(1)
+          }
+          Spacer(minLength: 4)
+          MoaLiveBadge(state: state, size: 36)
         }
-        Spacer(minLength: 4)
-        MoaLiveButton(state: state, size: 36)
-          .handGestureShortcut(.primaryAction)
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
       }
-      .padding(.horizontal, 4)
+      .buttonStyle(.plain)
+      .handGestureShortcut(.primaryAction)
+      .accessibilityLabel(state.mode == "check" ? "\(state.title) 체크" : "\(state.title) 1회 더하기")
     } else {
       // 잠금화면
       HStack(spacing: 12) {
@@ -113,25 +120,36 @@ struct MoaLiveButton: View {
   let size: CGFloat
 
   var body: some View {
-    let tint = Color(hex: state.color)
     Button(intent: ToggleActivityIntent(routineId: state.routineId)) {
-      ZStack {
-        Circle()
-          .fill(state.done && state.mode == "check" ? tint : tint.opacity(0.2))
-        if state.mode == "check" {
-          Image(systemName: "checkmark")
-            .font(.system(size: size * 0.42, weight: .bold))
-            .foregroundStyle(state.done ? Color.white : tint)
-        } else {
-          Text("+1")
-            .font(.system(size: size * 0.36, weight: .bold).monospacedDigit())
-            .foregroundStyle(MoaLiveText.isOver(state) ? Color.red : tint)
-        }
-      }
-      .frame(width: size, height: size)
+      MoaLiveBadge(state: state, size: size)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(state.mode == "check" ? "\(state.title) 체크" : "\(state.title) 1회 더하기")
+  }
+}
+
+/// 체크 원 (✓ 또는 +1)
+@available(iOS 18.0, *)
+struct MoaLiveBadge: View {
+  let state: MoaActivityAttributes.ContentState
+  let size: CGFloat
+
+  var body: some View {
+    let tint = Color(hex: state.color)
+    ZStack {
+      Circle()
+        .fill(state.done && state.mode == "check" ? tint : tint.opacity(0.2))
+      if state.mode == "check" {
+        Image(systemName: "checkmark")
+          .font(.system(size: size * 0.42, weight: .bold))
+          .foregroundStyle(state.done ? Color.white : tint)
+      } else {
+        Text("+1")
+          .font(.system(size: size * 0.36, weight: .bold).monospacedDigit())
+          .foregroundStyle(MoaLiveText.isOver(state) ? Color.red : tint)
+      }
+    }
+    .frame(width: size, height: size)
   }
 }
 

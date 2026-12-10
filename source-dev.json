@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.7",
+          "buildVersion": "85",
+          "date": "2026-12-10T09:21:53Z",
+          "size": 21087610,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b85.ipa",
+          "localizedDescription": "빌드 85 · 8b2558a · fix(ios): 잠긴 화면에서 위젯 읽기·체크 (파일 보호 등급, Face ID 없이 체크) [w49]",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.6",
           "buildVersion": "83",
           "date": "2026-12-10T03:41:41Z",
@@ -31,15 +40,6 @@
           "size": 21080518,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b82.ipa",
           "localizedDescription": "빌드 82 · 9062efa · Watch Live Activity: double tap bound to the +1/check button, card background still taps (w48)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.6",
-          "buildVersion": "81",
-          "date": "2026-12-10T02:22:33Z",
-          "size": 21079608,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b81.ipa",
-          "localizedDescription": "빌드 81 · 104ee61 · Watch Live Activity: whole card is the check button (no Open on iPhone sheet) (w47)",
           "minOSVersion": "17.0"
         }
       ],

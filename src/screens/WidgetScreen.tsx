@@ -25,6 +25,12 @@ import {
 } from '../components/UnifiedWidgetPreview';
 import type { CompletionLog, CountLog, Routine } from '../models/types';
 import { isAndroidWidgetAvailable } from '../storage/androidWidget';
+import {
+  endLiveActivity,
+  readLiveActivity,
+  startLiveActivity,
+  type LiveActivityInfo,
+} from '../storage/liveActivity';
 import { buildStatsWidgetPayload, buildTodayWidgetPayload } from '../storage/widgetSnapshot';
 import {
   WIDGET_PERIOD_OPTIONS,
@@ -74,6 +80,87 @@ const KINDS: { kind: PreviewKind; title: string }[] = [
   { kind: 'month', title: '이번 달 달성' },
   { kind: 'year', title: '올해 달성' },
 ];
+
+/**
+ * 실시간 현황 — 루틴 하나를 골라 잠금화면·애플워치 스마트 스택에 띄운다 (iOS 18+).
+ * 하나만 고를 수 있고, 같은 칩을 다시 누르거나 '끄기'를 누르면 내린다.
+ */
+function LiveActivityBlock({ routines }: { routines: Routine[] }) {
+  const { colors } = useTheme();
+  const [info, setInfo] = useState<LiveActivityInfo>(() => readLiveActivity());
+  const [failed, setFailed] = useState(false);
+  if (!info.supported) return null;
+
+  const choose = (routineId: string | null) => {
+    if (routineId === null || routineId === info.routineId) {
+      endLiveActivity();
+      setFailed(false);
+      setInfo({ ...info, routineId: null, running: false });
+      return;
+    }
+    const ok = startLiveActivity(routineId);
+    setFailed(!ok);
+    setInfo({ ...readLiveActivity(), routineId: ok ? routineId : info.routineId });
+  };
+
+  const hint = !info.enabled
+    ? '아이폰 설정 › 모아에서 실시간 현황을 켜야 보여요.'
+    : failed
+      ? '띄우지 못했어요. 잠시 뒤 다시 눌러 주세요.'
+      : '잠금화면과 애플워치에 띄워요. 워치에서 누르거나 더블 탭하면 바로 체크돼요.';
+
+  return (
+    <View style={styles.block}>
+      <Text style={[styles.sectionTitle, { color: colors.label }]}>잠금화면·애플워치</Text>
+      <View style={styles.chips}>
+        {routines.map((routine) => {
+          const active = info.routineId === routine.id;
+          return (
+            <Pressable
+              key={routine.id}
+              onPress={() => choose(routine.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              style={({ pressed }) => [
+                styles.chip,
+                {
+                  backgroundColor: active ? colors.label : colors.fill,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.chipEmoji, emojiFont()]}>{routine.emoji}</Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.chipText,
+                  { color: active ? colors.background : colors.secondaryLabel },
+                ]}
+              >
+                {routine.title}
+              </Text>
+            </Pressable>
+          );
+        })}
+        {info.routineId ? (
+          <Pressable
+            onPress={() => choose(null)}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.chip,
+              { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Text style={[styles.chipText, { color: colors.secondaryLabel }]}>끄기</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <Text style={[styles.caption, { color: failed ? colors.danger : colors.tertiaryLabel }]}>
+        {hint}
+      </Text>
+    </View>
+  );
+}
 
 const WEEKDAY_SHORT = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -231,6 +318,8 @@ export function WidgetScreen({
           </View>
         </View>
       ) : null}
+
+      <LiveActivityBlock routines={routines} />
 
       <View style={[styles.divider, { backgroundColor: colors.separator }]} />
 

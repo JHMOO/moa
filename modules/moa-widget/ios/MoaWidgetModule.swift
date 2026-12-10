@@ -1,3 +1,4 @@
+import ActivityKit
 import ExpoModulesCore
 import WidgetKit
 
@@ -69,7 +70,7 @@ public class MoaWidgetModule: Module {
           let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         {
           var today: [String: Any] = [:]
-          for key in ["todayKey", "statsDayKey", "weekStart", "themeMode", "theme", "accentLight", "accentDark", "today", "counted"] {
+          for key in ["todayKey", "statsDayKey", "weekStart", "themeMode", "theme", "accentLight", "accentDark", "today", "counted", "live"] {
             if let value = root[key] { today[key] = value }
           }
           if today["today"] != nil, let todayData = try? JSONSerialization.data(withJSONObject: today) {
@@ -90,6 +91,67 @@ public class MoaWidgetModule: Module {
       // 여기서는 전체 새로고침을 유지한다. (위젯 탭 경로는 ToggleRoutineIntent 가
       // 눌린 종류만 새로고침한다)
       WidgetCenter.shared.reloadAllTimelines()
+      // 실시간 현황(잠금화면·워치)도 앱의 새 상태로 맞춘다
+      if #available(iOS 16.2, *), let data = json.data(using: .utf8),
+        let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+      {
+        Task { await MoaLive.refreshAll(root: root) }
+      }
+    }
+
+    /// 실시간 현황 상태 — {"supported":bool,"enabled":bool,"routineId":string|null,"running":bool}
+    Function("liveActivityInfo") { () -> String in
+      var info: [String: Any] = ["supported": false, "enabled": false, "running": false]
+      if #available(iOS 18.0, *) {
+        info["supported"] = true
+        info["enabled"] = ActivityAuthorizationInfo().areActivitiesEnabled
+        let running = Activity<MoaActivityAttributes>.activities.first {
+          $0.activityState == .active || $0.activityState == .stale
+        }
+        info["running"] = running != nil
+        if let id = running?.content.state.routineId
+          ?? MoaAppGroup.defaults?.string(forKey: MoaLive.routineKey)
+        {
+          info["routineId"] = id
+        }
+      }
+      guard let out = try? JSONSerialization.data(withJSONObject: info),
+        let text = String(data: out, encoding: .utf8)
+      else { return "{}" }
+      return text
+    }
+
+    /// 루틴 하나를 실시간 현황으로 띄운다 (앞서 띄운 것은 끝낸다). 앱이 앞에 있을 때만 된다.
+    Function("startLiveActivity") { (routineId: String) -> Bool in
+      guard #available(iOS 18.0, *) else { return false }
+      MoaAppGroup.defaults?.set(routineId, forKey: MoaLive.routineKey)
+      return MoaLiveBridge.start(routineId: routineId)
+    }
+
+    /// 실시간 현황을 끄고, 다시 켜지 않도록 고른 루틴도 지운다.
+    Function("endLiveActivity") { () in
+      MoaAppGroup.defaults?.removeObject(forKey: MoaLive.routineKey)
+      if #available(iOS 16.2, *) {
+        Task {
+          for activity in Activity<MoaActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+          }
+        }
+      }
+    }
+
+    /// 앱을 열 때: 고른 루틴이 있는데 활동이 끝나 있으면(8시간 제한·날짜 넘김) 다시 띄운다.
+    Function("resumeLiveActivity") { () -> Bool in
+      guard #available(iOS 18.0, *),
+        let routineId = MoaAppGroup.defaults?.string(forKey: MoaLive.routineKey)
+      else { return false }
+      let today = MoaLive.dayKey(Date())
+      let alive = Activity<MoaActivityAttributes>.activities.contains {
+        $0.activityState == .active && $0.content.state.routineId == routineId
+          && $0.content.state.dayKey == today
+      }
+      if alive { return true }
+      return MoaLiveBridge.start(routineId: routineId)
     }
 
     /// 점검용(설정 › 개발자 정보): 앱이 쓴 스냅샷의 크기·기간을 한 줄 JSON 으로.
@@ -143,6 +205,35 @@ public class MoaWidgetModule: Module {
         let text = String(data: data, encoding: .utf8)
       else { return "[]" }
       return text
+    }
+  }
+}
+
+@available(iOS 18.0, *)
+enum MoaLiveBridge {
+  static func start(routineId: String) -> Bool {
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
+    var root: [String: Any]? = nil
+    if let url = MoaAppGroup.snapshotURL, let data = try? Data(contentsOf: url) {
+      root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+    let now = Date()
+    guard let root, let state = MoaLive.state(root: root, routineId: routineId, now: now) else {
+      return false
+    }
+    let old = Activity<MoaActivityAttributes>.activities
+    Task {
+      for activity in old { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+    do {
+      _ = try Activity.request(
+        attributes: MoaActivityAttributes(),
+        content: ActivityContent(state: state, staleDate: MoaLive.nextMidnight(after: now)),
+        pushType: nil
+      )
+      return true
+    } catch {
+      return false
     }
   }
 }

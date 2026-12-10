@@ -241,6 +241,11 @@ export interface WidgetSnapshot {
     string,
     { target: number; mode: 'atLeast' | 'atMost'; day: ISODateKey; today: number }
   >;
+  /**
+   * iOS 실시간 현황(잠금화면·애플워치) — 위젯 표시 선택과 상관없이 모든 루틴의 오늘 상태.
+   * 고른 루틴이 위젯 목록에 없어도 그릴 수 있게 따로 싣는다.
+   */
+  live?: Record<string, { title: string; emoji: string; color: string; done: boolean }>;
 }
 
 function toItem(
@@ -500,7 +505,21 @@ export function buildWidgetSnapshot(
     ),
     ...(periods ? { periods } : {}),
     ...countedFor(state, toDateKey(reference)),
+    live: liveFor(state, toDateKey(reference)),
   };
+}
+
+function liveFor(state: PersistedState, dateKey: ISODateKey): NonNullable<WidgetSnapshot['live']> {
+  const live: NonNullable<WidgetSnapshot['live']> = {};
+  for (const routine of state.routines) {
+    live[routine.id] = {
+      title: routine.title,
+      emoji: routine.emoji,
+      color: routinePointColor(routine),
+      done: isCompleted(state.completions, dateKey, routine.id),
+    };
+  }
+  return live;
 }
 
 function countedFor(state: PersistedState, dateKey: ISODateKey): Pick<WidgetSnapshot, 'counted'> {

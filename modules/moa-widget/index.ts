@@ -6,6 +6,11 @@ export interface MoaWidgetNativeModule {
   setSnapshot(json: string): void;
   drainPending(): string;
   debugInfo?(): string;
+  /** 실시간 현황(Live Activity, iOS 18+) — 예전 빌드에는 없다 */
+  liveActivityInfo?(): string;
+  startLiveActivity?(routineId: string): boolean;
+  endLiveActivity?(): void;
+  resumeLiveActivity?(): boolean;
 }
 
 export const MoaWidget = requireOptionalNativeModule<MoaWidgetNativeModule>('MoaWidget');

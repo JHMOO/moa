@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.7",
+          "buildVersion": "86",
+          "date": "2026-12-10T09:36:46Z",
+          "size": 21087993,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b86.ipa",
+          "localizedDescription": "빌드 86 · 7ffd406 · fix(ios): 데이터 보호 등급을 '처음 잠금 해제 후'로 — 잠긴 오늘 보기 위젯 표시·Face ID 없이 체크 [w50]",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.7",
           "buildVersion": "85",
           "date": "2026-12-10T09:21:53Z",
           "size": 21087610,
@@ -31,15 +40,6 @@
           "size": 21080520,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b83.ipa",
           "localizedDescription": "빌드 83 · 74d66c2 · CHANGELOG: v1.2.6 date, watch double tap not supported",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.6",
-          "buildVersion": "82",
-          "date": "2026-12-10T02:42:38Z",
-          "size": 21080518,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b82.ipa",
-          "localizedDescription": "빌드 82 · 9062efa · Watch Live Activity: double tap bound to the +1/check button, card background still taps (w48)",
           "minOSVersion": "17.0"
         }
       ],

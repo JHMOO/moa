@@ -5,7 +5,7 @@ import WidgetKit
 
 // MARK: - 실시간 현황 (Live Activity)
 // 잠금화면·다이내믹 아일랜드, 그리고 애플워치 스마트 스택(.small)에 루틴 하나를 띄운다.
-// 워치에서는 화면을 누르거나 더블 탭(엄지·검지 두 번)으로 바로 체크한다.
+// 워치에서는 화면을 누르거나 더블 탭(엄지·검지 두 번, 체크 원 버튼)으로 바로 체크한다.
 
 @available(iOS 18.0, *)
 struct MoaLiveActivityWidget: Widget {
@@ -70,11 +70,22 @@ struct MoaLiveView: View {
 
   var body: some View {
     if family == .small {
-      // 애플워치 스마트 스택 — 카드 전체가 체크 버튼이다.
-      // 버튼 밖을 누르면 워치가 'iPhone에서 열기' 시트를 띄우므로, 어디를 눌러도(더블 탭 포함) 바로 체크되게 한다.
-      Button(intent: ToggleActivityIntent(routineId: state.routineId)) {
+      // 애플워치 스마트 스택
+      // 뒤: 카드 전체 버튼(어디를 눌러도 체크, 'iPhone에서 열기' 시트 방지)
+      // 앞: +1/체크 원 버튼에만 더블 탭(primaryAction)을 붙인다.
+      // 화면 전체 크기 버튼에 붙이면 워치가 위젯 자체 탭으로 처리해 전체 화면이 열린다.
+      ZStack {
+        Button(intent: ToggleActivityIntent(routineId: state.routineId)) {
+          Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHidden(true)
+
         HStack(spacing: 8) {
           Text(state.emoji).font(.system(size: 22))
+            .allowsHitTesting(false)
           VStack(alignment: .leading, spacing: 2) {
             Text(state.title)
               .font(.system(size: 14, weight: .semibold))
@@ -84,16 +95,13 @@ struct MoaLiveView: View {
               .foregroundStyle(MoaLiveText.isOver(state) ? Color.red : Color.secondary)
               .lineLimit(1)
           }
+          .allowsHitTesting(false)
           Spacer(minLength: 4)
-          MoaLiveBadge(state: state, size: 36)
+            .allowsHitTesting(false)
+          MoaLiveButton(state: state, size: 36, primary: true)
         }
         .padding(.horizontal, 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
-      .handGestureShortcut(.primaryAction)
-      .accessibilityLabel(state.mode == "check" ? "\(state.title) 체크" : "\(state.title) 1회 더하기")
     } else {
       // 잠금화면
       HStack(spacing: 12) {
@@ -118,12 +126,15 @@ struct MoaLiveView: View {
 struct MoaLiveButton: View {
   let state: MoaActivityAttributes.ContentState
   let size: CGFloat
+  /// 워치 더블 탭(primaryAction)을 이 버튼에 건다
+  var primary: Bool = false
 
   var body: some View {
     Button(intent: ToggleActivityIntent(routineId: state.routineId)) {
       MoaLiveBadge(state: state, size: size)
     }
     .buttonStyle(.plain)
+    .handGestureShortcut(.primaryAction, isEnabled: primary)
     .accessibilityLabel(state.mode == "check" ? "\(state.title) 체크" : "\(state.title) 1회 더하기")
   }
 }

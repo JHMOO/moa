@@ -41,6 +41,7 @@
         "com.apple.security.application-groups": [
           "group.com.jhmo.dailyroutine"
         ],
+        "com.apple.developer.default-data-protection": "NSFileProtectionCompleteUntilFirstUserAuthentication",
         "com.apple.developer.healthkit": true,
         "com.apple.developer.healthkit.access": []
       },

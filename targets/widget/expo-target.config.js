@@ -15,5 +15,9 @@ module.exports = (config) => ({
   entitlements: {
     'com.apple.security.application-groups':
       config.ios.entitlements['com.apple.security.application-groups'],
+    // 잠긴 화면(오늘 보기)에서 위젯을 가리지 않고, 체크할 때 Face ID 를 묻지 않게 한다.
+    // 기본값(완전 보호)이면 시스템이 잠긴 동안 위젯 전체를 비우고 버튼마다 잠금 해제를 요구한다.
+    'com.apple.developer.default-data-protection':
+      'NSFileProtectionCompleteUntilFirstUserAuthentication',
   },
 });

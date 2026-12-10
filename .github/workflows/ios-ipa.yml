@@ -103,6 +103,8 @@ jobs:
           <plist version="1.0"><dict>
             <key>com.apple.security.application-groups</key>
             <array><string>group.com.jhmo.dailyroutine</string></array>
+            <key>com.apple.developer.default-data-protection</key>
+            <string>NSFileProtectionCompleteUntilFirstUserAuthentication</string>
           </dict></plist>
           PLIST
           # 앱 본체에는 건강 앱(HealthKit) 읽기 권한도 넣는다 (위젯에는 필요 없다)
@@ -112,6 +114,8 @@ jobs:
           <plist version="1.0"><dict>
             <key>com.apple.security.application-groups</key>
             <array><string>group.com.jhmo.dailyroutine</string></array>
+            <key>com.apple.developer.default-data-protection</key>
+            <string>NSFileProtectionCompleteUntilFirstUserAuthentication</string>
             <key>com.apple.developer.healthkit</key>
             <true/>
             <key>com.apple.developer.healthkit.access</key>
@@ -123,7 +127,8 @@ jobs:
           done
           find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \; 2>/dev/null || true
           codesign --force --sign - --entitlements app.entitlements "$APP"
-          codesign -d --entitlements - "$APP" | tail -8
+          codesign -d --entitlements - "$APP" | tail -10
+          for EXT in "$APP"/PlugIns/*.appex; do [ -d "$EXT" ] && codesign -d --entitlements - "$EXT" | tail -6; done
           ls "$APP/PlugIns" 2>/dev/null || echo "(위젯 없음)"
           NAME="moa-${TAG:-${GITHUB_SHA::7}}-b${BUILD_NUMBER}.ipa"
           mkdir Payload && cp -R "$APP" Payload/

@@ -2,7 +2,7 @@
   "expo": {
     "name": "모아",
     "slug": "daily-routine-app",
-    "version": "1.2.6",
+    "version": "1.2.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dailyroutine",
@@ -41,6 +41,7 @@
         "com.apple.security.application-groups": [
           "group.com.jhmo.dailyroutine"
         ],
+        "com.apple.developer.default-data-protection": "NSFileProtectionCompleteUntilFirstUserAuthentication",
         "com.apple.developer.healthkit": true,
         "com.apple.developer.healthkit.access": []
       },

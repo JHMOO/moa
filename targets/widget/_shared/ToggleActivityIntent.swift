@@ -8,6 +8,8 @@ import WidgetKit
 struct ToggleActivityIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "루틴 체크"
   static let isDiscoverable = false
+  /// 잠긴 화면에서 눌러도 Face ID 없이 바로 체크한다.
+  static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
   @Parameter(title: "루틴")
   var routineId: String

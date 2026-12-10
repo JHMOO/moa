@@ -28,7 +28,7 @@ struct MoaProvider: TimelineProvider {
     let midnight = MoaDate.nextMidnight(after: now)
     // 자정이 지나면 '오늘' 체크를 비운 화면으로 넘어가고, 다음 자정에 다시 묻는다.
     let entries = [MoaEntry(date: now, snapshot: snapshot), MoaEntry(date: midnight, snapshot: snapshot)]
-    completion(Timeline(entries: entries, policy: .atEnd))
+    completion(Timeline(entries: entries, policy: MoaStore.retryPolicy(snapshot, now: now)))
   }
 }
 
@@ -73,7 +73,7 @@ struct MoaStatsProvider: AppIntentTimelineProvider {
     return Timeline(
       entries: [MoaEntry(date: now, snapshot: snapshot, period: period),
                 MoaEntry(date: midnight, snapshot: snapshot, period: period)],
-      policy: .atEnd
+      policy: MoaStore.retryPolicy(snapshot, now: now)
     )
   }
 }
@@ -952,7 +952,7 @@ struct MoaFixedPeriodProvider: TimelineProvider {
     completion(Timeline(
       entries: [MoaEntry(date: now, snapshot: snapshot, period: period),
                 MoaEntry(date: midnight, snapshot: snapshot, period: period)],
-      policy: .atEnd
+      policy: MoaStore.retryPolicy(snapshot, now: now)
     ))
   }
 }

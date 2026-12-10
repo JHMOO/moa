@@ -46,9 +46,25 @@ enum MoaAppGroup {
   /// 오늘 위젯 전용 작은 파일 — setSnapshot 이 전체 스냅샷에서 오늘 표시용 키만 떼어 함께 쓴다.
   static var todayURL: URL? { container?.appendingPathComponent("widget_today.json") }
 
+  /// 잠긴 화면(오늘 보기)에서도 위젯이 읽고 쓸 수 있게, 예전에 만든 파일·폴더의 보호 등급을
+  /// '처음 잠금 해제 후 접근 가능'으로 낮춘다. 새로 쓰는 파일은 쓸 때 같은 등급을 준다.
+  static func relaxProtection() {
+    guard let container else { return }
+    let manager = FileManager.default
+    let attrs: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+    let pending = container.appendingPathComponent("widget_pending", isDirectory: true)
+    var urls = [container, pending] + ["widget_snapshot.json", "widget_today.json"].map { container.appendingPathComponent($0) }
+    urls += (try? manager.contentsOfDirectory(at: pending, includingPropertiesForKeys: nil)) ?? []
+    for url in urls where manager.fileExists(atPath: url.path) {
+      try? manager.setAttributes(attrs, ofItemAtPath: url.path)
+    }
+  }
+
   static var pendingFolder: URL? {
     guard let url = container?.appendingPathComponent("widget_pending", isDirectory: true) else { return nil }
-    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    try? FileManager.default.createDirectory(
+      at: url, withIntermediateDirectories: true,
+      attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
     return url
   }
 }
@@ -62,8 +78,9 @@ public class MoaWidgetModule: Module {
     }
 
     Function("setSnapshot") { (json: String) in
+      MoaAppGroup.relaxProtection()
       if let url = MoaAppGroup.snapshotURL, let data = json.data(using: .utf8) {
-        try? data.write(to: url, options: .atomic)
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         // 오늘 위젯이 연간 잔디까지 든 전체 스냅샷을 읽지 않도록, 오늘 표시용 키만 떼어 둔다.
         // 실패하면 위젯 쪽이 전체 스냅샷으로 폴백하므로 조용히 넘어간다.
         if let todayURL = MoaAppGroup.todayURL,
@@ -74,7 +91,7 @@ public class MoaWidgetModule: Module {
             if let value = root[key] { today[key] = value }
           }
           if today["today"] != nil, let todayData = try? JSONSerialization.data(withJSONObject: today) {
-            try? todayData.write(to: todayURL, options: .atomic)
+            try? todayData.write(to: todayURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
           }
         }
       }

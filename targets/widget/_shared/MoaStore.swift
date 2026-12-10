@@ -386,9 +386,16 @@ enum MoaStore {
     return today
   }
 
+  /// 스냅샷을 못 읽었으면(잠긴 직후 등) 자정까지 빈 화면으로 두지 않고 15분 뒤 다시 읽는다.
+  static func retryPolicy(_ snapshot: MoaSnapshot?, now: Date) -> TimelineReloadPolicy {
+    snapshot == nil ? .after(now.addingTimeInterval(15 * 60)) : .atEnd
+  }
+
   static var pendingFolder: URL? {
     guard let url = container?.appendingPathComponent("widget_pending", isDirectory: true) else { return nil }
-    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    try? FileManager.default.createDirectory(
+      at: url, withIntermediateDirectories: true,
+      attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
     return url
   }
 
@@ -538,7 +545,7 @@ enum MoaStore {
     guard let url = todayURL else { return }
     let today = extractToday(from: root)
     guard today["today"] != nil, let data = try? JSONSerialization.data(withJSONObject: today) else { return }
-    try? data.write(to: url, options: .atomic)
+    try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
   }
 
   private static func loadRaw() -> [String: Any]? {
@@ -548,7 +555,7 @@ enum MoaStore {
 
   private static func save(raw: [String: Any]) {
     guard let data = try? JSONSerialization.data(withJSONObject: raw), let url = snapshotURL else { return }
-    try? data.write(to: url, options: .atomic)
+    try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
   }
 
   /// 위젯에서 체크를 누르면: 오늘 전용 파일만 고치는 빠른 길을 먼저 쓰고,
@@ -580,7 +587,7 @@ enum MoaStore {
     func saveTodayFile() -> Bool {
       guard let out = try? JSONSerialization.data(withJSONObject: root) else { return false }
       do {
-        try out.write(to: url, options: .atomic)
+        try out.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         return true
       } catch { return false }
     }
@@ -821,7 +828,7 @@ enum MoaStore {
     if fast { toggle["fast"] = true }
     if let data = try? JSONSerialization.data(withJSONObject: toggle) {
       if let folder = pendingFolder {
-        try? data.write(to: folder.appendingPathComponent(UUID().uuidString + ".json"), options: .atomic)
+        try? data.write(to: folder.appendingPathComponent(UUID().uuidString + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
       } else if let text = String(data: data, encoding: .utf8) {
         defaults.set(text, forKey: pendingPrefix + UUID().uuidString)
       }

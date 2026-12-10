@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.6",
+          "buildVersion": "82",
+          "date": "2026-12-10T02:42:38Z",
+          "size": 21080518,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b82.ipa",
+          "localizedDescription": "빌드 82 · 9062efa · Watch Live Activity: double tap bound to the +1/check button, card background still taps (w48)",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.6",
           "buildVersion": "81",
           "date": "2026-12-10T02:22:33Z",
           "size": 21079608,
@@ -31,15 +40,6 @@
           "size": 21076636,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b80.ipa",
           "localizedDescription": "빌드 80 · e4e1240 · iOS Live Activity: pick a routine for lock screen + Apple Watch Smart Stack, tap/double-tap to check (w46)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.6",
-          "buildVersion": "79",
-          "date": "2026-12-10T00:50:55Z",
-          "size": 20946672,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b79.ipa",
-          "localizedDescription": "빌드 79 · 86846c2 · Routine card layout E: streak above title, goal line / count segment bar below (w45)",
           "minOSVersion": "17.0"
         }
       ],

@@ -167,15 +167,24 @@ extension MoaSnapshot {
 
     func fix(_ item: MoaStatsItem) -> MoaStatsItem {
       if stale {
-        // 새 달·새 해: 지나간 날(오늘 포함) 중 쉬는 날이 아닌 날이 분모
+        // 새 달·새 해: 앱처럼 기간 전체 날 중 쉬는 날이 아닌 날이 분모
         var denominator = item.denominator
         if stats.period == "month" {
           let prefix = String(nowKey.prefix(8))
-          denominator = (1...max(1, today)).filter {
+          let lastDay = MoaDate.calendar.range(of: .day, in: .month, for: date)?.count ?? today
+          denominator = (1...max(1, lastDay)).filter {
             !MoaDate.isRest(item.restDays, key: prefix + String(format: "%02d", $0))
           }.count
         } else if stats.period == "year" {
+          let year = MoaDate.calendar.component(.year, from: date)
+          var cursor = MoaDate.calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? date
           denominator = 0
+          for _ in 0..<366 {
+            guard MoaDate.calendar.component(.year, from: cursor) == year else { break }
+            if !MoaDate.isRest(item.restDays, key: MoaDate.key(for: cursor)) { denominator += 1 }
+            guard let next = MoaDate.calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
+            cursor = next
+          }
         }
         // '이하' 목표 루틴은 새 기간의 지나간 날(오늘 포함)이 모두 달성
         var count = 0
@@ -242,8 +251,8 @@ extension MoaSnapshot {
         days = list
       }
       let count = item.count + added
-      // 앱처럼 지나간 날만큼 분모를 늘린다 (안 한 쉬는 날은 빼고)
-      let grownDays = passedKeys.filter { doneKeys.contains($0) || !MoaDate.isRest(item.restDays, key: $0) }.count
+      // 분모는 이미 기간 전체라 날이 지나도 늘지 않는다. 앱처럼 쉬는 날에 한 날만 더한다.
+      let grownDays = passedKeys.filter { doneKeys.contains($0) && MoaDate.isRest(item.restDays, key: $0) }.count
       let denominator = item.denominator + grownDays
       return MoaStatsItem(
         id: item.id, title: item.title, emoji: item.emoji, color: item.color,
@@ -562,8 +571,31 @@ enum MoaStore {
   /// 안 되면 전체 스냅샷을 고치는 예전 방식으로 폴백한다. 어느 쪽이든 앱이 합칠 기록을 한 건 남긴다.
   static func toggle(routineId: String) {
     guard defaults != nil else { return }
-    if toggleToday(routineId: routineId) { return }
-    toggleLegacy(routineId: routineId)
+    withToggleLock {
+      if toggleToday(routineId: routineId) { return }
+      toggleLegacy(routineId: routineId)
+    }
+  }
+
+  private static let toggleLock = NSLock()
+
+  /// 여러 항목을 연달아 누르면 체크가 동시에 돌면서 같은 파일을 읽고 써서 앞의 체크를 덮어쓴다.
+  /// 한 번에 하나씩만 돌게 막는다 — 같은 프로세스 안은 NSLock, 앱(실시간 현황)·위젯 확장 사이는 파일 잠금(flock).
+  private static func withToggleLock(_ body: () -> Void) {
+    toggleLock.lock()
+    defer { toggleLock.unlock() }
+    var fd: Int32 = -1
+    if let url = container?.appendingPathComponent("widget_toggle.lock") {
+      fd = open(url.path, O_CREAT | O_RDWR, 0o644)
+      if fd >= 0 { flock(fd, LOCK_EX) }
+    }
+    defer {
+      if fd >= 0 {
+        flock(fd, LOCK_UN)
+        close(fd)
+      }
+    }
+    body()
   }
 
   /// 오늘 전용 파일(widget_today.json)만으로 체크를 반영한다. 처리했으면 true.

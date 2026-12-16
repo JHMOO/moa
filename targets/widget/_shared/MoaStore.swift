@@ -353,7 +353,8 @@ enum MoaStore {
 
   /// AltStore·SideStore 는 계정에 맞게 바꾼 App Group id 를 Info.plist `ALTAppGroups` 에 적는다.
   /// 위젯 확장의 Info.plist 에 없으면 본 앱(…/모아.app)의 Info.plist 를 본다.
-  static var groupIdentifier: String {
+  /// 위젯 체크 한 번에도 여러 번 불리므로 프로세스당 한 번만 계산한다 (Info.plist 읽기·컨테이너 조회 줄이기)
+  static let groupIdentifier: String = {
     let appBundleURL = Bundle.main.bundleURL
       .deletingLastPathComponent()  // PlugIns
       .deletingLastPathComponent()  // 모아.app
@@ -366,19 +367,16 @@ enum MoaStore {
       }
     }
     return fallbackGroup
-  }
+  }()
 
-  static var defaults: UserDefaults? {
-    let id = groupIdentifier
-    guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) != nil
-    else { return nil }
-    return UserDefaults(suiteName: id)
-  }
+  static let defaults: UserDefaults? = {
+    guard container != nil else { return nil }
+    return UserDefaults(suiteName: groupIdentifier)
+  }()
 
   /// 스냅샷·체크는 App Group 폴더의 파일로 주고받는다 (UserDefaults 는 프로세스 사이에서 늦게 보일 때가 있다).
-  static var container: URL? {
+  static let container: URL? =
     FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupIdentifier)
-  }
 
   static var snapshotURL: URL? { container?.appendingPathComponent("widget_snapshot.json") }
 
@@ -400,13 +398,14 @@ enum MoaStore {
     snapshot == nil ? .after(now.addingTimeInterval(15 * 60)) : .atEnd
   }
 
-  static var pendingFolder: URL? {
+  /// 폴더 만들기는 프로세스당 한 번만 — 앱이 기록을 합치며 폴더를 지워도 쓰기 직전에 다시 만든다 (writePending)
+  static let pendingFolder: URL? = {
     guard let url = container?.appendingPathComponent("widget_pending", isDirectory: true) else { return nil }
     try? FileManager.default.createDirectory(
       at: url, withIntermediateDirectories: true,
       attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
     return url
-  }
+  }()
 
   private static func loadData() -> Data? {
     if let url = snapshotURL, let data = try? Data(contentsOf: url) { return data }
@@ -860,7 +859,15 @@ enum MoaStore {
     if fast { toggle["fast"] = true }
     if let data = try? JSONSerialization.data(withJSONObject: toggle) {
       if let folder = pendingFolder {
-        try? data.write(to: folder.appendingPathComponent(UUID().uuidString + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        let file = folder.appendingPathComponent(UUID().uuidString + ".json")
+        let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        if (try? data.write(to: file, options: options)) == nil {
+          // 폴더가 지워졌으면 다시 만들고 한 번 더 쓴다
+          try? FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+          try? data.write(to: file, options: options)
+        }
       } else if let text = String(data: data, encoding: .utf8) {
         defaults.set(text, forKey: pendingPrefix + UUID().uuidString)
       }

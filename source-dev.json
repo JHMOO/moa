@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.8",
+          "buildVersion": "89",
+          "date": "2026-12-16T13:19:49Z",
+          "size": 21088636,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b89.ipa",
+          "localizedDescription": "빌드 89 · 79c3d47 · fix: 월간·연간 달성률을 기간 전체 기준으로, iOS 위젯 연속 체크 누락 수정 [w51]",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.7",
           "buildVersion": "87",
           "date": "2026-12-10T10:00:16Z",
@@ -31,15 +40,6 @@
           "size": 21087993,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b86.ipa",
           "localizedDescription": "빌드 86 · 7ffd406 · fix(ios): 데이터 보호 등급을 '처음 잠금 해제 후'로 — 잠긴 오늘 보기 위젯 표시·Face ID 없이 체크 [w50]",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.7",
-          "buildVersion": "85",
-          "date": "2026-12-10T09:21:53Z",
-          "size": 21087610,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b85.ipa",
-          "localizedDescription": "빌드 85 · 8b2558a · fix(ios): 잠긴 화면에서 위젯 읽기·체크 (파일 보호 등급, Face ID 없이 체크) [w49]",
           "minOSVersion": "17.0"
         }
       ],

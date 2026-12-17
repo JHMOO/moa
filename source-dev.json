@@ -18,7 +18,7 @@
         {
           "version": "1.2.8",
           "buildVersion": "91",
-          "date": "2026-12-17T11:59:16Z",
+          "date": "2026-12-17T11:59:00Z",
           "size": 21109684,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b91.ipa",
           "localizedDescription": "빌드 91 · 1b89b14 · feat(ios): 루틴 체크 제어 — 고른 루틴을 제어 센터·잠금화면·애플워치(watchOS 26)에서 바로 체크",

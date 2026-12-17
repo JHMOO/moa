@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.8",
+          "buildVersion": "90",
+          "date": "2026-12-17T05:05:23Z",
+          "size": 21091360,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b90.ipa",
+          "localizedDescription": "빌드 90 · e81b13f · perf(ios): 위젯 체크 경로 가볍게 — App Group 경로·폴더 프로세스당 한 번만 계산 [w52]",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.8",
           "buildVersion": "89",
           "date": "2026-12-16T13:19:49Z",
           "size": 21088636,
@@ -31,15 +40,6 @@
           "size": 21087984,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b87.ipa",
           "localizedDescription": "빌드 87 · c63109a · docs: v1.2.7 변경 기록 — 위젯 다시 추가 안내, 잠금 체크는 라이브 액티비티",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.7",
-          "buildVersion": "86",
-          "date": "2026-12-10T09:36:46Z",
-          "size": 21087993,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b86.ipa",
-          "localizedDescription": "빌드 86 · 7ffd406 · fix(ios): 데이터 보호 등급을 '처음 잠금 해제 후'로 — 잠긴 오늘 보기 위젯 표시·Face ID 없이 체크 [w50]",
           "minOSVersion": "17.0"
         }
       ],

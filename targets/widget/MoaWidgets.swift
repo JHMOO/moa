@@ -1001,6 +1001,8 @@ struct MoaWidgetBundle: WidgetBundle {
     MoaYearWidget()
     if #available(iOS 18.0, *) {
       MoaLiveActivityWidget()
+      // 제어 센터·잠금화면 버튼, watchOS 26 애플워치 제어 센터/스마트 스택
+      MoaRoutineControl()
     }
   }
 }

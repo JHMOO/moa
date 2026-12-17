@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.8",
+          "buildVersion": "91",
+          "date": "2026-12-17T11:59:16Z",
+          "size": 21109684,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b91.ipa",
+          "localizedDescription": "빌드 91 · 1b89b14 · feat(ios): 루틴 체크 제어 — 고른 루틴을 제어 센터·잠금화면·애플워치(watchOS 26)에서 바로 체크",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.8",
           "buildVersion": "90",
           "date": "2026-12-17T05:05:23Z",
           "size": 21091360,
@@ -31,15 +40,6 @@
           "size": 21088636,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b89.ipa",
           "localizedDescription": "빌드 89 · 79c3d47 · fix: 월간·연간 달성률을 기간 전체 기준으로, iOS 위젯 연속 체크 누락 수정 [w51]",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.7",
-          "buildVersion": "87",
-          "date": "2026-12-10T10:00:16Z",
-          "size": 21087984,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b87.ipa",
-          "localizedDescription": "빌드 87 · c63109a · docs: v1.2.7 변경 기록 — 위젯 다시 추가 안내, 잠금 체크는 라이브 액티비티",
           "minOSVersion": "17.0"
         }
       ],

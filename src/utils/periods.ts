@@ -184,7 +184,7 @@ export interface RoutinePeriodStat {
   color: string;
   /** 완료한 날 수 */
   count: number;
-  /** 분모 — 주간은 주간 목표, 월간·연간은 지나간 날 수 */
+  /** 분모 — 주간은 주간 목표, 월간·연간은 기간 전체 날 수 (만든 날부터, 안 한 쉬는 날 제외) */
   denominator: number;
   /** 0~1 */
   ratio: number;
@@ -231,7 +231,7 @@ export function getPeriodStat(
     const goal = Math.max(1, Math.min(7, routine.weeklyGoal));
     // 쉬는 날은 루틴 화면처럼 '안 한 날'로 치지 않는다
     //  - 주간: 쉬는 요일을 뺀 날 수보다 목표가 크면 그만큼으로 줄인다 (예: 매일 + 주말 쉼 → 5회)
-    //  - 월간·연간: 지나간 날 중 안 한 쉬는 날은 분모에서 뺀다 (쉬는 날에 했으면 그대로 센다)
+    //  - 월간·연간: 기간 전체 날 중 안 한 쉬는 날은 분모에서 뺀다 (쉬는 날에 했으면 그대로 센다)
     //  - 루틴을 기간 중간에 만들었으면 만든 날부터 센다 (노션 4-1)
     const created = starts.get(routine.id) ?? '';
     const countFrom = created > range.startKey ? created : range.startKey;
@@ -251,13 +251,13 @@ export function getPeriodStat(
             ? Math.min(goal, Math.max(1, available))
             : Math.max(1, Math.min(goal, whole));
     } else {
-      const elapsed = elapsedLastKey ? daysInclusive(countFrom, elapsedLastKey) : 0;
+      // 월간·연간 분모는 기간 전체(만든 날 ~ 기간 끝) — 달이 반쯤 지났으면 달성률도 반쯤에서 시작한다.
+      // 쉬는 날은 빼고, 쉬는 날에 했으면 그날은 센다 (restDaysMissed 는 안 한 쉬는 날만 센다).
+      // 아직 하루도 안 지난 미래 기간은 0.
+      const days = elapsedLastKey ? daysInclusive(countFrom, range.lastKey) : 0;
       denominator = Math.max(
         0,
-        elapsed -
-          (elapsedLastKey && elapsed > 0
-            ? restDaysMissed(routine, log, countFrom, elapsedLastKey)
-            : 0),
+        days - (days > 0 ? restDaysMissed(routine, log, countFrom, range.lastKey) : 0),
       );
     }
     return {

@@ -553,17 +553,22 @@ function MonthCells({
   );
 }
 
-/** 월별 달성률 (지나간 날 중 쉬는 날·만들기 전 날을 뺀 날 기준) */
+/** 월별 달성률 (그 달 전체 날 중 쉬는 날·만들기 전 날을 뺀 날 기준 — 이번 달은 아직 차오르는 중) */
 export function monthRates(weeks: WidgetYearWeek[], restDays?: number[]) {
   const done = new Array(12).fill(0);
   const total = new Array(12).fill(0);
   let current = 0;
+  let seenToday = false;
   for (const week of weeks) {
     for (const day of week.days) {
       if (!day.inYear) continue;
       const month = Number(day.dateKey.slice(5, 7)) - 1;
-      if (day.isToday) current = month;
-      if (day.isFuture && !day.done) continue;
+      if (day.isToday) {
+        current = month;
+        seenToday = true;
+      }
+      // 칸은 날짜 순서라 오늘보다 앞의 흐린 칸은 만들기 전 날 — 빼고, 오늘 뒤 남은 날은 분모에 넣는다
+      if (day.isFuture && !day.done && !seenToday) continue;
       const weekday = new Date(`${day.dateKey}T12:00:00`).getDay();
       if (!day.done && restDays?.includes(weekday)) continue;
       total[month] += 1;

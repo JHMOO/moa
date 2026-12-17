@@ -108,6 +108,10 @@ public class MoaWidgetModule: Module {
       // 여기서는 전체 새로고침을 유지한다. (위젯 탭 경로는 ToggleRoutineIntent 가
       // 눌린 종류만 새로고침한다)
       WidgetCenter.shared.reloadAllTimelines()
+      // 루틴 체크 제어(제어 센터·잠금화면·애플워치)도 앱에서 바꾼 체크를 따라가게 한다
+      if #available(iOS 18.0, *) {
+        ControlCenter.shared.reloadAllControls()
+      }
       // 실시간 현황(잠금화면·워치)도 앱의 새 상태로 맞춘다
       if #available(iOS 16.2, *), let data = json.data(using: .utf8),
         let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]

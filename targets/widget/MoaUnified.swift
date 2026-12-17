@@ -429,14 +429,16 @@ struct UnifiedYearBars: View {
     var done = [Int](repeating: 0, count: 12)
     var total = [Int](repeating: 0, count: 12)
     var current = 0
+    var seenToday = false
     for week in weeks {
       for (d, day) in week.days.enumerated() where day.inYear {
         guard let key = day.dateKey, key.count >= 7, let month = Int(key.dropFirst(5).prefix(2)),
           (1...12).contains(month)
         else { continue }
         let m = month - 1
-        if day.isToday { current = m }
-        if day.isFuture && !day.done { continue }
+        if day.isToday { current = m; seenToday = true }
+        // 칸은 날짜 순서라 오늘보다 앞의 흐린 칸은 만들기 전 날 — 빼고, 오늘 뒤 남은 날은 분모에 넣는다
+        if day.isFuture && !day.done && !seenToday { continue }
         if !day.done && (restDays?.contains((d + 1) % 7) ?? false) { continue }
         total[m] += 1
         if day.done { done[m] += 1 }

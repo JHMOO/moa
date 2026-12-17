@@ -167,15 +167,24 @@ extension MoaSnapshot {
 
     func fix(_ item: MoaStatsItem) -> MoaStatsItem {
       if stale {
-        // 새 달·새 해: 지나간 날(오늘 포함) 중 쉬는 날이 아닌 날이 분모
+        // 새 달·새 해: 앱처럼 기간 전체 날 중 쉬는 날이 아닌 날이 분모
         var denominator = item.denominator
         if stats.period == "month" {
           let prefix = String(nowKey.prefix(8))
-          denominator = (1...max(1, today)).filter {
+          let lastDay = MoaDate.calendar.range(of: .day, in: .month, for: date)?.count ?? today
+          denominator = (1...max(1, lastDay)).filter {
             !MoaDate.isRest(item.restDays, key: prefix + String(format: "%02d", $0))
           }.count
         } else if stats.period == "year" {
+          let year = MoaDate.calendar.component(.year, from: date)
+          var cursor = MoaDate.calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? date
           denominator = 0
+          for _ in 0..<366 {
+            guard MoaDate.calendar.component(.year, from: cursor) == year else { break }
+            if !MoaDate.isRest(item.restDays, key: MoaDate.key(for: cursor)) { denominator += 1 }
+            guard let next = MoaDate.calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
+            cursor = next
+          }
         }
         // '이하' 목표 루틴은 새 기간의 지나간 날(오늘 포함)이 모두 달성
         var count = 0
@@ -242,8 +251,8 @@ extension MoaSnapshot {
         days = list
       }
       let count = item.count + added
-      // 앱처럼 지나간 날만큼 분모를 늘린다 (안 한 쉬는 날은 빼고)
-      let grownDays = passedKeys.filter { doneKeys.contains($0) || !MoaDate.isRest(item.restDays, key: $0) }.count
+      // 분모는 이미 기간 전체라 날이 지나도 늘지 않는다. 앱처럼 쉬는 날에 한 날만 더한다.
+      let grownDays = passedKeys.filter { doneKeys.contains($0) && MoaDate.isRest(item.restDays, key: $0) }.count
       let denominator = item.denominator + grownDays
       return MoaStatsItem(
         id: item.id, title: item.title, emoji: item.emoji, color: item.color,
@@ -344,7 +353,8 @@ enum MoaStore {
 
   /// AltStore·SideStore 는 계정에 맞게 바꾼 App Group id 를 Info.plist `ALTAppGroups` 에 적는다.
   /// 위젯 확장의 Info.plist 에 없으면 본 앱(…/모아.app)의 Info.plist 를 본다.
-  static var groupIdentifier: String {
+  /// 위젯 체크 한 번에도 여러 번 불리므로 프로세스당 한 번만 계산한다 (Info.plist 읽기·컨테이너 조회 줄이기)
+  static let groupIdentifier: String = {
     let appBundleURL = Bundle.main.bundleURL
       .deletingLastPathComponent()  // PlugIns
       .deletingLastPathComponent()  // 모아.app
@@ -357,19 +367,16 @@ enum MoaStore {
       }
     }
     return fallbackGroup
-  }
+  }()
 
-  static var defaults: UserDefaults? {
-    let id = groupIdentifier
-    guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) != nil
-    else { return nil }
-    return UserDefaults(suiteName: id)
-  }
+  static let defaults: UserDefaults? = {
+    guard container != nil else { return nil }
+    return UserDefaults(suiteName: groupIdentifier)
+  }()
 
   /// 스냅샷·체크는 App Group 폴더의 파일로 주고받는다 (UserDefaults 는 프로세스 사이에서 늦게 보일 때가 있다).
-  static var container: URL? {
+  static let container: URL? =
     FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupIdentifier)
-  }
 
   static var snapshotURL: URL? { container?.appendingPathComponent("widget_snapshot.json") }
 
@@ -391,13 +398,14 @@ enum MoaStore {
     snapshot == nil ? .after(now.addingTimeInterval(15 * 60)) : .atEnd
   }
 
-  static var pendingFolder: URL? {
+  /// 폴더 만들기는 프로세스당 한 번만 — 앱이 기록을 합치며 폴더를 지워도 쓰기 직전에 다시 만든다 (writePending)
+  static let pendingFolder: URL? = {
     guard let url = container?.appendingPathComponent("widget_pending", isDirectory: true) else { return nil }
     try? FileManager.default.createDirectory(
       at: url, withIntermediateDirectories: true,
       attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
     return url
-  }
+  }()
 
   private static func loadData() -> Data? {
     if let url = snapshotURL, let data = try? Data(contentsOf: url) { return data }
@@ -562,8 +570,31 @@ enum MoaStore {
   /// 안 되면 전체 스냅샷을 고치는 예전 방식으로 폴백한다. 어느 쪽이든 앱이 합칠 기록을 한 건 남긴다.
   static func toggle(routineId: String) {
     guard defaults != nil else { return }
-    if toggleToday(routineId: routineId) { return }
-    toggleLegacy(routineId: routineId)
+    withToggleLock {
+      if toggleToday(routineId: routineId) { return }
+      toggleLegacy(routineId: routineId)
+    }
+  }
+
+  private static let toggleLock = NSLock()
+
+  /// 여러 항목을 연달아 누르면 체크가 동시에 돌면서 같은 파일을 읽고 써서 앞의 체크를 덮어쓴다.
+  /// 한 번에 하나씩만 돌게 막는다 — 같은 프로세스 안은 NSLock, 앱(실시간 현황)·위젯 확장 사이는 파일 잠금(flock).
+  private static func withToggleLock(_ body: () -> Void) {
+    toggleLock.lock()
+    defer { toggleLock.unlock() }
+    var fd: Int32 = -1
+    if let url = container?.appendingPathComponent("widget_toggle.lock") {
+      fd = open(url.path, O_CREAT | O_RDWR, 0o644)
+      if fd >= 0 { flock(fd, LOCK_EX) }
+    }
+    defer {
+      if fd >= 0 {
+        flock(fd, LOCK_UN)
+        close(fd)
+      }
+    }
+    body()
   }
 
   /// 오늘 전용 파일(widget_today.json)만으로 체크를 반영한다. 처리했으면 true.
@@ -828,7 +859,15 @@ enum MoaStore {
     if fast { toggle["fast"] = true }
     if let data = try? JSONSerialization.data(withJSONObject: toggle) {
       if let folder = pendingFolder {
-        try? data.write(to: folder.appendingPathComponent(UUID().uuidString + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        let file = folder.appendingPathComponent(UUID().uuidString + ".json")
+        let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        if (try? data.write(to: file, options: options)) == nil {
+          // 폴더가 지워졌으면 다시 만들고 한 번 더 쓴다
+          try? FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+          try? data.write(to: file, options: options)
+        }
       } else if let text = String(data: data, encoding: .utf8) {
         defaults.set(text, forKey: pendingPrefix + UUID().uuidString)
       }

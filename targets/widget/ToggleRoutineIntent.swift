@@ -24,17 +24,11 @@ struct ToggleRoutineIntent: AppIntent {
 
   func perform() async throws -> some IntentResult {
     MoaStore.toggle(routineId: routineId)
-    // 전체 위젯을 다 깨우지 않고, 눌린 위젯과 오늘 위젯만 새로고침한다.
+    // 눌린 위젯 자체는 시스템이 perform 뒤에 알아서 다시 그린다. 같은 종류를 한 번 더 새로고침하면
+    // 다시 그리는 시간이 길어져 연달아 누른 탭이 먹지 않으므로, 달성률 위젯에서 눌렀을 때만 오늘 위젯을 깨운다.
     // 나머지 달성률 위젯은 스냅샷 파일에 이미 반영돼 있어서 다음 새로고침 때 맞춰진다.
-    var kinds: Set<String> = ["MoaToday"]
-    switch source {
-    case "stats-week": kinds.insert("MoaStatsWeek")
-    case "stats-month": kinds.insert("MoaStatsMonth")
-    case "stats-year": kinds.insert("MoaStatsYear")
-    default: break
-    }
-    for kind in kinds {
-      WidgetCenter.shared.reloadTimelines(ofKind: kind)
+    if source != "today" {
+      WidgetCenter.shared.reloadTimelines(ofKind: "MoaToday")
     }
     return .result()
   }

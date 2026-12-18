@@ -1,0 +1,1 @@
+{"version":"1.2.8","buildVersion":"92","sha":"91292071ecd5c74273ec38f8d272efa2d3709622","ref":"feat/ios-period-taps","date":"2026-12-18T03:22:56Z","size":21093493,"message":"fix(ios): 워치 실시간 현황 탭 한 번에 횟수 2회 오르던 문제 — 같은 탭 0.7초 안 중복 무시 [w53]"}

@@ -21,6 +21,8 @@ struct ToggleActivityIntent: LiveActivityIntent {
   }
 
   func perform() async throws -> some IntentResult {
+    // 같은 탭이 두 번 들어오면(워치 겹친 버튼, 앱·확장 이중 실행) 한 번만 센다
+    guard MoaStore.acceptActivityTap(routineId: routineId) else { return .result() }
     // 앱이 다음에 열릴 때 합칠 체크 기록 + 홈 화면 위젯 반영 (위젯 체크와 같은 길)
     MoaStore.toggle(routineId: routineId)
     WidgetCenter.shared.reloadTimelines(ofKind: "MoaToday")

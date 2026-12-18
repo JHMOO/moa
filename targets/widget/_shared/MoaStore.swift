@@ -578,6 +578,31 @@ enum MoaStore {
 
   private static let toggleLock = NSLock()
 
+  /// 실시간 현황(워치·잠금화면) 탭 한 번이 체크를 두 번 돌리는 걸 막는다.
+  /// 워치에서는 겹친 버튼(카드 전체 + 체크 원)이 함께 눌리거나 앱·위젯 확장이 같은 탭을 각각 처리해
+  /// 횟수 루틴이 한 번에 2회 오르던 문제 — 같은 루틴이 0.7초 안에 다시 오면 같은 탭으로 보고 버린다.
+  static func acceptActivityTap(routineId: String, now: Date = Date()) -> Bool {
+    var accepted = true
+    withToggleLock {
+      guard let url = container?.appendingPathComponent("live_last_tap.json") else { return }
+      let nowMs = now.timeIntervalSince1970 * 1000
+      if let data = try? Data(contentsOf: url),
+        let last = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+        last["routineId"] as? String == routineId,
+        let at = last["at"] as? Double,
+        nowMs - at >= 0, nowMs - at < 700
+      {
+        accepted = false
+        return
+      }
+      let record: [String: Any] = ["routineId": routineId, "at": nowMs]
+      if let data = try? JSONSerialization.data(withJSONObject: record) {
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+      }
+    }
+    return accepted
+  }
+
   /// 여러 항목을 연달아 누르면 체크가 동시에 돌면서 같은 파일을 읽고 써서 앞의 체크를 덮어쓴다.
   /// 한 번에 하나씩만 돌게 막는다 — 같은 프로세스 안은 NSLock, 앱(실시간 현황)·위젯 확장 사이는 파일 잠금(flock).
   private static func withToggleLock(_ body: () -> Void) {

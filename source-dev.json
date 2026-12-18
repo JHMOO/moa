@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.8",
+          "buildVersion": "92",
+          "date": "2026-12-18T03:23:10Z",
+          "size": 21093493,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b92.ipa",
+          "localizedDescription": "빌드 92 · 9129207 · fix(ios): 워치 실시간 현황 탭 한 번에 횟수 2회 오르던 문제 — 같은 탭 0.7초 안 중복 무시 [w53]",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.8",
           "buildVersion": "91",
           "date": "2026-12-17T11:59:00Z",
           "size": 21109684,
@@ -31,15 +40,6 @@
           "size": 21091360,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b90.ipa",
           "localizedDescription": "빌드 90 · e81b13f · perf(ios): 위젯 체크 경로 가볍게 — App Group 경로·폴더 프로세스당 한 번만 계산 [w52]",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.8",
-          "buildVersion": "89",
-          "date": "2026-12-16T13:19:49Z",
-          "size": 21088636,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b89.ipa",
-          "localizedDescription": "빌드 89 · 79c3d47 · fix: 월간·연간 달성률을 기간 전체 기준으로, iOS 위젯 연속 체크 누락 수정 [w51]",
           "minOSVersion": "17.0"
         }
       ],

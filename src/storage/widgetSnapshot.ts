@@ -137,7 +137,7 @@ export interface WidgetStatsItem {
   color: string;
   /** 기간 안에서 완료한 수 (주간 = 회, 월간·연간 = 일) */
   count: number;
-  /** 분모 (주간 = 주간 목표, 월간·연간 = 지나간 날 수) */
+  /** 분모 (주간 = 주간 목표, 월간·연간 = 기간 전체 날 수) */
   denominator: number;
   /** 0~1 */
   ratio: number;

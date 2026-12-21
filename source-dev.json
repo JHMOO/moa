@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.8",
+          "buildVersion": "93",
+          "date": "2026-12-21T10:49:50Z",
+          "size": 21093493,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b93.ipa",
+          "localizedDescription": "빌드 93 · bea1ee2 · docs: v1.2.8 변경 기록 — 워치 실시간 현황 2회 증가 수정",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.8",
           "buildVersion": "92",
           "date": "2026-12-18T03:23:10Z",
           "size": 21093493,
@@ -31,15 +40,6 @@
           "size": 21109684,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b91.ipa",
           "localizedDescription": "빌드 91 · 1b89b14 · feat(ios): 루틴 체크 제어 — 고른 루틴을 제어 센터·잠금화면·애플워치(watchOS 26)에서 바로 체크",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.8",
-          "buildVersion": "90",
-          "date": "2026-12-17T05:05:23Z",
-          "size": 21091360,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b90.ipa",
-          "localizedDescription": "빌드 90 · e81b13f · perf(ios): 위젯 체크 경로 가볍게 — App Group 경로·폴더 프로세스당 한 번만 계산 [w52]",
           "minOSVersion": "17.0"
         }
       ],

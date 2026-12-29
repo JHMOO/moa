@@ -351,23 +351,57 @@ enum MoaStore {
   static let snapshotKey = "widget_snapshot"
   static let pendingPrefix = "widget_pending."
 
-  /// AltStore·SideStore 는 계정에 맞게 바꾼 App Group id 를 Info.plist `ALTAppGroups` 에 적는다.
-  /// 위젯 확장의 Info.plist 에 없으면 본 앱(…/모아.app)의 Info.plist 를 본다.
+  /// 위젯 확장 번들과 본 앱(…/모아.app) 번들을 함께 본다.
   /// 위젯 체크 한 번에도 여러 번 불리므로 프로세스당 한 번만 계산한다 (Info.plist 읽기·컨테이너 조회 줄이기)
   static let groupIdentifier: String = {
     let appBundleURL = Bundle.main.bundleURL
       .deletingLastPathComponent()  // PlugIns
       .deletingLastPathComponent()  // 모아.app
     let bundles = [Bundle.main, Bundle(url: appBundleURL)].compactMap { $0 }
+    return resolveGroup(bundles: bundles, fallback: fallbackGroup)
+  }()
+
+  /// 이 번들들이 실제로 쓸 수 있는 App Group 을 고른다.
+  /// 후보: Info.plist `ALTAppGroups`(AltStore) → 서명 프로필(embedded.mobileprovision)의 그룹
+  /// (SideStore 는 `원래 그룹.팀ID` 로 등록하고 Info.plist 는 안 바꾼다) → 원래 그룹.
+  /// 그중 컨테이너가 열리는 첫 그룹을 쓴다.
+  static func resolveGroup(bundles: [Bundle], fallback: String) -> String {
+    var candidates: [String] = []
     for bundle in bundles {
-      if let groups = bundle.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
-        let first = groups.first(where: { $0.contains("dailyroutine") }) ?? groups.first
-      {
-        return first
+      if let groups = bundle.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] {
+        candidates += groups
       }
     }
-    return fallbackGroup
-  }()
+    for bundle in bundles {
+      candidates += profileGroups(bundleURL: bundle.bundleURL)
+    }
+    candidates.append(fallback)
+    var seen = Set<String>()
+    let unique = candidates.filter { seen.insert($0).inserted }
+    let ordered = unique.filter { $0.contains("dailyroutine") } + unique.filter { !$0.contains("dailyroutine") }
+    for group in ordered
+    where FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+      return group
+    }
+    return ordered.first ?? fallback
+  }
+
+  /// 번들 안 embedded.mobileprovision 에 적힌 App Group 목록 (없거나 못 읽으면 빈 배열)
+  static func profileGroups(bundleURL: URL) -> [String] {
+    let url = bundleURL.appendingPathComponent("embedded.mobileprovision")
+    guard let data = try? Data(contentsOf: url),
+      let start = data.range(of: Data("<?xml".utf8)),
+      let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex)
+    else { return [] }
+    let plistData = data.subdata(in: start.lowerBound..<end.upperBound)
+    guard
+      let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil)
+        as? [String: Any],
+      let entitlements = plist["Entitlements"] as? [String: Any],
+      let groups = entitlements["com.apple.security.application-groups"] as? [String]
+    else { return [] }
+    return groups
+  }
 
   static let defaults: UserDefaults? = {
     guard container != nil else { return nil }

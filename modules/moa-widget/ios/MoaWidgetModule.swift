@@ -12,19 +12,55 @@ import WidgetKit
 /// 위젯이 새 체크를 써도 사라지지 않는다.
 ///
 /// AltStore·SideStore 로 설치하면 App Group id 가 계정에 맞게 바뀌고,
-/// 바뀐 id 는 Info.plist 의 `ALTAppGroups` 에 들어간다. 그래서 그 값을 먼저 쓴다.
+/// AltStore 는 바뀐 id 를 Info.plist 의 `ALTAppGroups` 에, SideStore 는 서명 프로필에만 둔다. 둘 다 본다.
 enum MoaAppGroup {
   static let fallback = "group.com.jhmo.dailyroutine"
   static let snapshotKey = "widget_snapshot"
   static let pendingPrefix = "widget_pending."
 
-  static var identifier: String {
-    if let groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
-      let first = groups.first(where: { $0.contains("dailyroutine") }) ?? groups.first
-    {
-      return first
+  /// 프로세스당 한 번만 계산한다 (프로필 파일 읽기 줄이기)
+  static let identifier: String = resolveGroup(bundles: [Bundle.main], fallback: fallback)
+
+  /// 이 번들들이 실제로 쓸 수 있는 App Group 을 고른다.
+  /// 후보: Info.plist `ALTAppGroups`(AltStore) → 서명 프로필(embedded.mobileprovision)의 그룹
+  /// (SideStore 는 `원래 그룹.팀ID` 로 등록하고 Info.plist 는 안 바꾼다) → 원래 그룹.
+  /// 그중 컨테이너가 열리는 첫 그룹을 쓴다.
+  static func resolveGroup(bundles: [Bundle], fallback: String) -> String {
+    var candidates: [String] = []
+    for bundle in bundles {
+      if let groups = bundle.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] {
+        candidates += groups
+      }
     }
-    return fallback
+    for bundle in bundles {
+      candidates += profileGroups(bundleURL: bundle.bundleURL)
+    }
+    candidates.append(fallback)
+    var seen = Set<String>()
+    let unique = candidates.filter { seen.insert($0).inserted }
+    let ordered = unique.filter { $0.contains("dailyroutine") } + unique.filter { !$0.contains("dailyroutine") }
+    for group in ordered
+    where FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+      return group
+    }
+    return ordered.first ?? fallback
+  }
+
+  /// 번들 안 embedded.mobileprovision 에 적힌 App Group 목록 (없거나 못 읽으면 빈 배열)
+  static func profileGroups(bundleURL: URL) -> [String] {
+    let url = bundleURL.appendingPathComponent("embedded.mobileprovision")
+    guard let data = try? Data(contentsOf: url),
+      let start = data.range(of: Data("<?xml".utf8)),
+      let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex)
+    else { return [] }
+    let plistData = data.subdata(in: start.lowerBound..<end.upperBound)
+    guard
+      let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil)
+        as? [String: Any],
+      let entitlements = plist["Entitlements"] as? [String: Any],
+      let groups = entitlements["com.apple.security.application-groups"] as? [String]
+    else { return [] }
+    return groups
   }
 
   static var isAvailable: Bool {

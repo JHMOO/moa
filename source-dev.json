@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.9",
+          "buildVersion": "95",
+          "date": "2026-12-29T17:41:59Z",
+          "size": 21104083,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b95.ipa",
+          "localizedDescription": "빌드 95 · 7d1ce19 · fix(ios): SideStore 설치 시 서명 프로필에서 App Group 찾기 (위젯 빈 화면)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.8",
           "buildVersion": "93",
           "date": "2026-12-21T10:49:50Z",
@@ -31,15 +40,6 @@
           "size": 21093493,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b92.ipa",
           "localizedDescription": "빌드 92 · 9129207 · fix(ios): 워치 실시간 현황 탭 한 번에 횟수 2회 오르던 문제 — 같은 탭 0.7초 안 중복 무시 [w53]",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.8",
-          "buildVersion": "91",
-          "date": "2026-12-17T11:59:00Z",
-          "size": 21109684,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b91.ipa",
-          "localizedDescription": "빌드 91 · 1b89b14 · feat(ios): 루틴 체크 제어 — 고른 루틴을 제어 센터·잠금화면·애플워치(watchOS 26)에서 바로 체크",
           "minOSVersion": "17.0"
         }
       ],

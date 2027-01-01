@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.12",
+          "buildVersion": "102",
+          "date": "2027-01-01T13:39:57Z",
+          "size": 21377368,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b102.ipa",
+          "localizedDescription": "빌드 102 · e9021ea · feat(ios): + 버튼 탭바 아래로 숨기 · 하단 그라데이션 제거 · 달성률 요일 원 물 채움 둥글게 [w58] (v1.2.12)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.11",
           "buildVersion": "101",
           "date": "2027-01-01T13:20:38Z",
@@ -31,15 +40,6 @@
           "size": 21377637,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b99.ipa",
           "localizedDescription": "빌드 99 · 468fc56 · feat(ios): 탭 제목 머리글 통일 · + 버튼 액체 분리 · 선택 탭 유리 렌즈 · 주간 달성률 루틴 탭 문법으로 [w56]",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.10",
-          "buildVersion": "98",
-          "date": "2027-01-01T12:05:35Z",
-          "size": 21376154,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b98.ipa",
-          "localizedDescription": "빌드 98 · 1e0c5c4 · feat(ios): Liquid Glass 컨트롤 통일 · 탭바 스와이프 전환 · + 버튼 뿅 애니메이션 · 달성률 가독성 [w55]",
           "minOSVersion": "17.0"
         }
       ],

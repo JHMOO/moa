@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.10",
+          "buildVersion": "97",
+          "date": "2027-01-01T11:45:45Z",
+          "size": 21372808,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b97.ipa",
+          "localizedDescription": "빌드 97 · 2f2eabe · feat: Apple HIG 플랫 리디자인 — Liquid Glass 탭바 · 주간/월간/연간 달성률 재구성 (v1.2.10)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.9",
           "buildVersion": "95",
           "date": "2026-12-29T17:41:59Z",
@@ -31,15 +40,6 @@
           "size": 21093493,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b93.ipa",
           "localizedDescription": "빌드 93 · bea1ee2 · docs: v1.2.8 변경 기록 — 워치 실시간 현황 2회 증가 수정",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.8",
-          "buildVersion": "92",
-          "date": "2026-12-18T03:23:10Z",
-          "size": 21093493,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b92.ipa",
-          "localizedDescription": "빌드 92 · 9129207 · fix(ios): 워치 실시간 현황 탭 한 번에 횟수 2회 오르던 문제 — 같은 탭 0.7초 안 중복 무시 [w53]",
           "minOSVersion": "17.0"
         }
       ],

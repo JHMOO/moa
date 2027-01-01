@@ -208,7 +208,7 @@ export interface PeriodStat {
 
 export function getPeriodStat(
   period: StatsPeriod,
-  routines: Routine[],
+  routines: readonly Routine[],
   log: CompletionLog,
   reference: Date = new Date(),
   today: Date = reference,

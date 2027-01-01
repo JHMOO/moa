@@ -35,7 +35,13 @@ import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWid
 import { resumeLiveActivity } from './src/storage/liveActivity';
 import { buildWidgetSnapshot } from './src/storage/widgetSnapshot';
 import { isHealthUsable, readHealthTotals, requestHealthAccess } from './src/storage/health';
-import { FAB_SIZE, ThemeProvider, fabBottom, floatingBottomPadding, useTheme } from './src/theme';
+import {
+  TAB_BAR_HEIGHT,
+  ThemeProvider,
+  floatingBottomPadding,
+  tabBarBottom,
+  useTheme,
+} from './src/theme';
 import { UndoToast } from './src/components/UndoToast';
 import { EMOJI_FONT_MAP, setEmojiFontAvailable } from './src/constants/emojiFont';
 import { addDays, fromDateKey, toDateKey, todayKey } from './src/utils/date';
@@ -463,8 +469,13 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         </View>
       )}
 
-      <TabBar active={tab} bottomInset={insets.bottom} onChange={handleTabChange} />
-      {/* + 버튼은 루틴 탭에서만 */}
+      <TabBar
+        active={tab}
+        bottomInset={insets.bottom}
+        onChange={handleTabChange}
+        hasFab={tab === 'today'}
+      />
+      {/* + 버튼은 루틴 탭에서만 — 탭바 캡슐 오른쪽에 나란히 */}
       {tab === 'today' ? <AddFab bottomInset={insets.bottom} onPress={openCreateSheet} /> : null}
 
       <DatePickerSheet
@@ -508,7 +519,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
 
       <UndoToast
         message={undo?.message ?? null}
-        bottom={fabBottom(insets.bottom) + (tab === 'today' ? FAB_SIZE + 10 : 0)}
+        bottom={tabBarBottom(insets.bottom) + TAB_BAR_HEIGHT + 12}
         onUndo={handleUndo}
       />
     </View>

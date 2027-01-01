@@ -6,36 +6,55 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 
 type ScrollViewInstance = React.ComponentRef<typeof ScrollView>;
 
+import { BarChart, type BarDatum } from '../components/BarChart';
+import { CountUp } from '../components/CountUp';
+import { FadeIn } from '../components/FadeIn';
+import { RingProgress } from '../components/RingProgress';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { StatMonthTile } from '../components/StatMonthTile';
 import { YearRoutineRow } from '../components/StatRoutineRow';
+import { useDoneIntensity, useTargetFailed } from '../components/DoneIntensity';
+import { emojiFont } from '../constants/emojiFont';
+import { readableInk } from '../constants/emojiPalette';
 import { usePagerSwipe } from '../hooks/usePageSwipe';
-import type { CompletionLog, Routine } from '../models/types';
+import type { CompletionLog, ISODateKey, Routine } from '../models/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SCREEN_PADDING, fabBottom, useTheme } from '../theme';
-import { addDays, fromDateKey, startOfWeek, toDateKey } from '../utils/date';
+import { HAIRLINE, SCREEN_PADDING, useTheme } from '../theme';
+import {
+  WEEKDAY_LABELS,
+  addDays,
+  formatWeekRange,
+  fromDateKey,
+  startOfWeek,
+  toDateKey,
+} from '../utils/date';
 import {
   STATS_PERIODS,
   buildRoutineStartKeys,
   getMonthGrid,
   getPeriodStat,
   isRoutineDone,
+  type MonthCell,
   type PeriodStat,
+  type RoutinePeriodStat,
   type StatsPeriod,
 } from '../utils/periods';
-import { getWeekDays, type WeekDay } from '../utils/week';
+import { getDayProgress, getWeekDays, type WeekDay } from '../utils/week';
 import { isRestDay } from '../utils/targets';
-import { CountUp } from '../components/CountUp';
-import { FadeIn } from '../components/FadeIn';
-import { useDoneIntensity, useTargetFailed } from '../components/DoneIntensity';
+import {
+  dayRatios,
+  maxStreakAcross,
+  quarterSummaries,
+  yearMonthBuckets,
+  type StreakSummary,
+} from '../utils/stats';
 
 interface StatsScreenProps {
   routines: Routine[];
@@ -45,13 +64,6 @@ interface StatsScreenProps {
   bottomPadding: number;
   onEdit: (routine: Routine) => void;
 }
-
-/** 주간 표 왼쪽 루틴 이름 열 */
-const WEEK_TITLE_WIDTH = 108;
-/** 월간 2열 타일 사이 간격 */
-const TILE_GAP = 10;
-
-const WEEK_ORDINALS = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째'] as const;
 
 /** 지금 보고 있는 기간이 '현재'(이번 주·이번 달·올해)인지 */
 function isCurrentPeriod(period: StatsPeriod, reference: Date, today: Date): boolean {
@@ -67,23 +79,23 @@ function isCurrentPeriod(period: StatsPeriod, reference: Date, today: Date): boo
 }
 
 /**
- * 달성률 화면 — 주간 / 월간 / 연간.
+ * 달성률 화면 — Apple HIG 플랫 스타일의 주간 / 월간 / 연간.
  *
- * 위쪽 알약 세그먼트로 기간을 고르고, 화면을 좌우로 밀면
- * 이전 주 · 이전 달 · 이전 해로 거슬러 올라간다 (미래로는 가지 않는다).
- * 과거를 보고 있을 때는 헤더에 '이번 주로 / 이번 달로 / 올해로' 버튼이 떠서 한 번에 돌아온다.
- * 같은 기간 세그먼트를 한 번 더 누르면 그 자리에서 현재로 돌아온다 — 두 방법 모두 둔다.
+ * 위쪽 큰 제목(`달성률`) 바로 아래 `주간 | 월간 | 연간` 세그먼트로 기간을 고르고,
+ * 화면을 좌우로 밀면 이전 주 · 이전 달 · 이전 해로 거슬러 올라간다 (미래로는 가지 않는다).
+ * 과거를 보고 있을 때는 머리글에 '이번 주로 / 이번 달로 / 올해로' 버튼이 떠서 한 번에 돌아온다.
+ * 같은 기간 세그먼트를 한 번 더 누르면 그 자리에서 현재로 돌아온다.
+ *
+ * 모든 숫자는 기존 기간 집계(utils/periods) · 스트릭(utils/streak) · 하루 집계(utils/week)를
+ * 그대로 재사용한다 (utils/stats 의 파생 계산 포함).
  */
 export function StatsScreen({
   routines,
   completions,
   todayDateKey,
   bottomPadding,
-  onEdit,
 }: StatsScreenProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
   const [period, setPeriod] = useState<StatsPeriod>('week');
 
   const today = useMemo(() => fromDateKey(todayDateKey), [todayDateKey]);
@@ -91,7 +103,6 @@ export function StatsScreen({
   const [anchor, setAnchor] = useState<Date>(() => fromDateKey(todayDateKey));
 
   // 자정이 지나 '오늘'이 바뀌면, 현재 기간을 보고 있던 화면도 새 기간으로 따라간다.
-  // 비교는 '바뀌기 전 오늘' 기준이어야 한다 (새 오늘로 비교하면 지난주로 남는다).
   const previousTodayRef = useRef(today);
   useEffect(() => {
     const previousToday = previousTodayRef.current;
@@ -145,21 +156,20 @@ export function StatsScreen({
     [today],
   );
 
-  const tileWidth = Math.floor((windowWidth - SCREEN_PADDING * 2 - TILE_GAP) / 2);
-
-  /**
-   * 기간 집계는 무겁다 (완료 기록 전체를 훑는다). 한 화면에 헤더·본문·양옆 미리보기로
-   * 같은 기간을 여러 번 그리므로, 기록·루틴·기간이 그대로면 기준 날짜별로 한 번만 계산한다.
-   */
   /** 루틴별 시작 날 — 로그가 바뀔 때 한 번만 계산해 모든 기간 집계에서 재사용한다 */
   const startKeys = useMemo(
     () => buildRoutineStartKeys(routines, completions),
     [routines, completions],
   );
+
+  /**
+   * 기간 집계는 무겁다 (완료 기록 전체를 훑는다). 한 화면에 본문·양옆 미리보기로
+   * 같은 기간을 여러 번 그리므로, 기록·루틴·기간이 그대로면 기준 날짜별로 한 번만 계산한다.
+   */
   const statCache = useMemo(
     () => new Map<number, PeriodStat>(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [period, routines, completions, today],
+    [period, routines, completions, today, startKeys],
   );
   const statFor = (reference: Date): PeriodStat => {
     const key = reference.getTime();
@@ -171,52 +181,25 @@ export function StatsScreen({
     return stat;
   };
 
-  /** 한 기간 화면의 헤더(고정) 또는 본문(넘겨짐) */
-  const renderSection = (reference: Date, part: 'header' | 'body', interactive: boolean) => {
-    const current = isCurrentPeriod(period, reference, today);
-    // 헤더는 집계가 필요 없다 — 본문만 계산한다
-    const stat = part === 'body' ? statFor(reference) : EMPTY_STAT;
-    const edit = interactive ? onEdit : noop;
-    if (period === 'week') {
-      return (
-        <WeekSection
-          part={part}
-          stat={stat}
-          days={getWeekDays(reference, today)}
-          completions={completions}
-          isCurrent={current}
-          onGoToCurrent={goToCurrent}
-          onEdit={edit}
-        />
-      );
-    }
-    if (period === 'month') {
-      return (
-        <MonthSection
-          part={part}
-          stat={stat}
-          anchor={reference}
-          monthGrid={getMonthGrid(reference, today)}
-          completions={completions}
-          tileWidth={tileWidth}
-          isCurrent={current}
-          onGoToCurrent={goToCurrent}
-          onEdit={edit}
-        />
-      );
-    }
-    return (
-      <YearSection
-        part={part}
-        stat={stat}
-        reference={reference}
-        today={today}
-        isCurrent={current}
-        onGoToCurrent={goToCurrent}
-        completions={completions}
-        onEdit={edit}
-      />
-    );
+  /** 루틴 중 가장 긴 연속 기록 — 주간 요약·월간 스트립에 공통 */
+  const streak = useMemo<StreakSummary>(
+    () => maxStreakAcross(routines, completions, today),
+    [routines, completions, today],
+  );
+
+  /** 오늘 완료 — 오늘 이미 시작한 루틴만 센다 */
+  const todayProgress = useMemo(() => {
+    const active = routines.filter((routine) => {
+      const start = startKeys.get(routine.id) ?? '';
+      return start === '' || start <= todayDateKey;
+    });
+    return getDayProgress(active, completions, todayDateKey);
+  }, [routines, completions, todayDateKey, startKeys]);
+
+  const summary: StatsSummary = {
+    streak,
+    todayCompleted: todayProgress.completed,
+    todayTotal: todayProgress.total,
   };
 
   const empty = routines.length === 0;
@@ -230,7 +213,7 @@ export function StatsScreen({
     setSharing(true);
     setCapturing(true);
     try {
-      // 공유 이미지에만 제목·로고 줄을 넣는다 — 한 프레임 그린 뒤 찍는다.
+      // 공유 이미지에만 제목 줄을 넣는다 — 한 프레임 그린 뒤 찍는다.
       await new Promise((resolve) => setTimeout(resolve, 120));
       const uri = await captureRef(scrollRef as Parameters<typeof captureRef>[0], {
         format: 'png',
@@ -254,118 +237,148 @@ export function StatsScreen({
     }
   }, [sharing]);
 
+  const renderHeader = (reference: Date, interactive: boolean) => (
+    <StatsHeader
+      period={period}
+      reference={reference}
+      today={today}
+      isCurrent={interactive && isCurrentPeriod(period, reference, today)}
+      showBack={interactive && !isCurrentPeriod(period, reference, today)}
+      onGoToCurrent={goToCurrent}
+      onShare={interactive ? shareCard : undefined}
+      sharing={sharing}
+    />
+  );
+
+  /** 한 기간 화면의 본문 (넘겨지는 부분) */
+  const renderBody = (reference: Date) => {
+    const stat = statFor(reference);
+    if (period === 'week') {
+      return (
+        <WeekBody
+          stat={stat}
+          reference={reference}
+          today={today}
+          routines={routines}
+          completions={completions}
+          startKeys={startKeys}
+          summary={summary}
+        />
+      );
+    }
+    if (period === 'month') {
+      return (
+        <MonthBody
+          stat={stat}
+          reference={reference}
+          today={today}
+          routines={routines}
+          completions={completions}
+          startKeys={startKeys}
+          summary={summary}
+        />
+      );
+    }
+    return (
+      <YearBody
+        stat={stat}
+        reference={reference}
+        today={today}
+        routines={routines}
+        completions={completions}
+        startKeys={startKeys}
+      />
+    );
+  };
+
   const renderPreview = (reference: Date | null) => (
     <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
       {reference && !empty ? (
         <View style={[styles.content, { marginTop: -previewOffset }]}>
-          {renderSection(reference, 'body', false)}
+          {renderBody(reference)}
         </View>
       ) : null}
     </View>
   );
 
   return (
-    <View style={styles.root}>
-      <View style={styles.root} {...panHandlers}>
-        {/* 헤더(이번 주 · 2026년 11월 …)는 고정 — 넘기면 글자만 바뀐다 */}
-        {empty ? null : (
-          <View style={styles.fixedHeader}>
-            {renderSection(anchor, 'header', true)}
-            <Pressable
-              onPress={shareCard}
-              disabled={sharing}
-              accessibilityRole="button"
-              accessibilityLabel="달성 카드 공유"
-              hitSlop={10}
-              style={({ pressed }) => [
-                styles.shareButton,
-                { backgroundColor: colors.tintSoft, opacity: pressed || sharing ? 0.6 : 1 },
-              ]}
-            >
-              <Text style={[styles.currentPillText, { color: colors.tint }]}>공유</Text>
-            </Pressable>
+    <View style={styles.root} {...panHandlers}>
+      {/* 큰 제목 · 기간 세그먼트는 고정 — 넘기면 글자만 바뀐다 */}
+      {empty ? null : (
+        <View style={styles.fixedHeader}>
+          {renderHeader(anchor, true)}
+          <View style={styles.segmentBar}>
+            <SegmentedControl
+              segments={STATS_PERIODS}
+              value={period}
+              onChange={changePeriod}
+              large
+            />
           </View>
-        )}
-
-        <View style={styles.pager}>
-          <Animated.View
-            style={[
-              styles.strip,
-              {
-                width: pageWidth * 3,
-                left: -pageWidth,
-                transform: [{ translateX }],
-              },
-            ]}
-          >
-            {renderPreview(prevAnchor)}
-            <View style={{ width: pageWidth }}>
-              <ScrollView
-                ref={scrollRef}
-                onScroll={(event) => {
-                  scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
-                }}
-                onScrollEndDrag={syncPreviewOffset}
-                onMomentumScrollEnd={syncPreviewOffset}
-                scrollEventThrottle={16}
-                contentContainerStyle={[
-                  styles.content,
-                  capturing
-                    ? { paddingBottom: 28, backgroundColor: colors.background }
-                    : { paddingBottom: bottomPadding },
-                ]}
-                showsVerticalScrollIndicator={false}
-              >
-                {empty ? (
-                  <View style={styles.empty}>
-                    <Text style={[styles.emptyTitle, { color: colors.label }]}>
-                      기록할 루틴이 없어요
-                    </Text>
-                    <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
-                      '루틴' 화면에서 루틴을 추가하면 여기에서 기간별 달성률을 볼 수 있어요.
-                    </Text>
-                  </View>
-                ) : (
-                  <>
-                    {capturing ? renderSection(anchor, 'header', false) : null}
-                    {renderSection(anchor, 'body', true)}
-                    {capturing ? (
-                      <Text style={[styles.shareBrand, { color: colors.tertiaryLabel }]}>
-                        모아 · 매일의 루틴
-                      </Text>
-                    ) : null}
-                  </>
-                )}
-              </ScrollView>
-            </View>
-            {renderPreview(nextAnchor)}
-          </Animated.View>
         </View>
-      </View>
+      )}
 
-      {/* 주간 · 월간 · 연간 — 하단 탭바 바로 위에 고정 (좌우로 넘겨도 움직이지 않는다) */}
-      <View
-        pointerEvents="box-none"
-        style={[styles.segmentDock, { bottom: fabBottom(insets.bottom) }]}
-      >
-        <View
+      <View style={styles.pager}>
+        <Animated.View
           style={[
-            styles.segmentCard,
-            // 메인 탭바(4칸)의 3칸 폭만큼 — 가운데 정렬한 서브 바
-            { width: Math.round(((windowWidth - SCREEN_PADDING * 2) * 3) / 4) },
-            { backgroundColor: colors.background },
+            styles.pagerStrip,
+            {
+              width: pageWidth * 3,
+              left: -pageWidth,
+              transform: [{ translateX }],
+            },
           ]}
         >
-          <SegmentedControl
-            segments={STATS_PERIODS}
-            value={period}
-            onChange={changePeriod}
-            compact
-          />
-        </View>
+          {renderPreview(prevAnchor)}
+          <View style={{ width: pageWidth }}>
+            <ScrollView
+              ref={scrollRef}
+              onScroll={(event) => {
+                scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+              }}
+              onScrollEndDrag={syncPreviewOffset}
+              onMomentumScrollEnd={syncPreviewOffset}
+              scrollEventThrottle={16}
+              contentContainerStyle={[
+                styles.content,
+                capturing
+                  ? { paddingBottom: 28, backgroundColor: colors.background }
+                  : { paddingBottom: bottomPadding },
+              ]}
+              showsVerticalScrollIndicator={false}
+            >
+              {empty ? (
+                <View style={styles.empty}>
+                  <Text style={[styles.emptyTitle, { color: colors.label }]}>
+                    기록할 루틴이 없어요
+                  </Text>
+                  <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
+                    '루틴' 화면에서 루틴을 추가하면 여기에서 기간별 달성률을 볼 수 있어요.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {capturing ? renderHeader(anchor, false) : null}
+                  {renderBody(anchor)}
+                  {capturing ? (
+                    <Text style={[styles.shareBrand, { color: colors.tertiaryLabel }]}>
+                      모아 · 매일의 루틴
+                    </Text>
+                  ) : null}
+                </>
+              )}
+            </ScrollView>
+          </View>
+          {renderPreview(nextAnchor)}
+        </Animated.View>
       </View>
     </View>
   );
+}
+
+/** `4641` → `4,641` (천 단위 쉼표) */
+function groupDigits(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 /** 기준 날짜를 한 기간(주·달·해) 앞뒤로 옮긴다 */
@@ -375,460 +388,666 @@ function shiftAnchor(period: StatsPeriod, current: Date, direction: -1 | 1): Dat
   return new Date(current.getFullYear() + direction, 0, 1);
 }
 
-function noop() {
-  /* 미리보기 화면은 누를 수 없다 */
+/** 주간·월간 요약이 함께 쓰는 값 */
+interface StatsSummary {
+  streak: StreakSummary;
+  todayCompleted: number;
+  todayTotal: number;
 }
 
-/** 헤더만 그릴 때 넘기는 빈 집계 (헤더는 집계 값을 쓰지 않는다) */
-const EMPTY_STAT: PeriodStat = {
-  range: {
-    period: 'week',
-    startKey: '',
-    lastKey: '',
-    elapsedDays: 0,
-    totalDays: 0,
-    label: '',
-    year: 0,
-  },
-  unit: '회',
-  routines: [],
-  totalCompleted: 0,
-  totalDenominator: 0,
-  ratio: 0,
-  routinesAchieved: 0,
-  activeDays: 0,
-};
-
-/** 과거를 보고 있을 때 헤더에 붙는 '이번 주로 / 이번 달로 / 올해로' */
-function BackToCurrentPill({ label, onPress }: { label: string; onPress: () => void }) {
+/** 큰 제목(`달성률`) + 날짜 머리글 + 공유 버튼 (넘겨도 고정) */
+function StatsHeader({
+  period,
+  reference,
+  today,
+  isCurrent,
+  showBack,
+  onGoToCurrent,
+  onShare,
+  sharing = false,
+}: {
+  period: StatsPeriod;
+  reference: Date;
+  today: Date;
+  isCurrent: boolean;
+  showBack: boolean;
+  onGoToCurrent: () => void;
+  onShare?: () => void;
+  sharing?: boolean;
+}) {
   const { colors } = useTheme();
+  const eyebrow = useMemo(() => {
+    if (period === 'month') return `${reference.getFullYear()}년 ${reference.getMonth() + 1}월`;
+    if (period === 'year') return `${reference.getFullYear()}년`;
+    const start = startOfWeek(reference);
+    const prefix =
+      start.getFullYear() !== today.getFullYear() ? `${start.getFullYear()}년 ` : '';
+    return `${prefix}${formatWeekRange(reference)}`;
+  }, [period, reference, today]);
+
+  const backLabel = period === 'week' ? '이번 주로' : period === 'month' ? '이번 달로' : '올해로';
+
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={8}
-      style={({ pressed }) => [
-        styles.currentPill,
-        { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
-      ]}
-    >
-      <Text style={[styles.currentPillText, { color: colors.tint }]}>{label}</Text>
-    </Pressable>
+    <View style={styles.headerBlock}>
+      <View style={styles.eyebrowRow}>
+        <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>{eyebrow}</Text>
+        {showBack && !isCurrent ? (
+          <Pressable
+            onPress={onGoToCurrent}
+            accessibilityRole="button"
+            accessibilityLabel={backLabel}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.currentPill,
+              { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Text style={[styles.currentPillText, { color: colors.tint }]}>{backLabel}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={styles.titleRow}>
+        <Text
+          numberOfLines={1}
+          style={[styles.bigTitle, { color: colors.label }]}
+          accessibilityRole="header"
+        >
+          달성률
+        </Text>
+        {onShare ? (
+          <Pressable
+            onPress={onShare}
+            disabled={sharing}
+            accessibilityRole="button"
+            accessibilityLabel="달성 카드 공유"
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.shareButton,
+              { backgroundColor: colors.fill, opacity: pressed || sharing ? 0.6 : 1 },
+            ]}
+          >
+            <Ionicons name="share-outline" size={15} color={colors.tint} />
+            <Text style={[styles.shareText, { color: colors.tint }]}>공유</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
-/** 주간 — 요일 헤더 아래 루틴별 7칸 표 */
-function WeekSection({
-  part = 'body',
+/* ───────────────────────────── 주간 ───────────────────────────── */
+
+/** 주간 — 원형 링 요약 + 요일별 막대 + 루틴별 기록(월~일 체크) */
+function WeekBody({
   stat,
-  days,
+  reference,
+  today,
+  routines,
   completions,
-  isCurrent,
-  onGoToCurrent,
-  onEdit,
+  startKeys,
+  summary,
 }: {
-  /** 'header' = 고정 헤더만, 'body' = 넘겨지는 본문만 */
-  part?: 'header' | 'body';
   stat: PeriodStat;
-  days: WeekDay[];
+  reference: Date;
+  today: Date;
+  routines: Routine[];
   completions: CompletionLog;
-  isCurrent: boolean;
-  onGoToCurrent: () => void;
-  onEdit: (routine: Routine) => void;
+  startKeys: ReadonlyMap<string, ISODateKey | ''>;
+  summary: StatsSummary;
 }) {
   const { colors } = useTheme();
   const intensity = useDoneIntensity();
   const isFailed = useTargetFailed();
-  const first = days[0];
-  const last = days[days.length - 1];
-  // 주의 가운데(목요일)가 속한 달을 기준으로 "11월 넷째주"를 만든다 — 달을 넘는 주도 자연스럽다.
-  const middle = days[3];
-  const ordinal = WEEK_ORDINALS[Math.min(5, Math.ceil(middle.dayOfMonth / 7) - 1)];
-  const monthOfWeek = Number(middle.dateKey.slice(5, 7));
-  const yearOfWeek = Number(middle.dateKey.slice(0, 4));
+  const days = useMemo(() => getWeekDays(reference, today), [reference, today]);
+  const ratios = useMemo(
+    () => dayRatios(completions, routines, days, startKeys),
+    [completions, routines, days, startKeys],
+  );
+  const percent = Math.round(stat.ratio * 100);
+  const cardBg = { backgroundColor: colors.surface };
 
-  if (part === 'header') {
-    return (
-      <View style={styles.section}>
-        {/* 월간과 같은 배치: 작은 머리글 + 큰 제목 */}
-        <View style={styles.eyebrowRow}>
-          <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>
-            {isCurrent ? '이번 주' : '지난 기록'} · {month(first)}.{first.dayOfMonth} —{' '}
-            {month(last)}.{last.dayOfMonth}
-          </Text>
-          {isCurrent ? null : <BackToCurrentPill label="이번 주로" onPress={onGoToCurrent} />}
-        </View>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
-          style={[styles.bigTitle, { color: colors.label }]}
-        >
-          {yearOfWeek}년 {monthOfWeek}월 {ordinal}주
-        </Text>
-      </View>
-    );
-  }
+  const bars: BarDatum[] = days.map((day, index) => ({
+    key: day.dateKey,
+    label: day.weekdayLabel,
+    sub: String(day.dayOfMonth),
+    ratio: ratios[index],
+    highlight: day.isToday,
+    dim: day.isFuture,
+  }));
 
   return (
     <View style={styles.section}>
-      <PeriodSummary
-        stat={stat}
-        scopeLabel={isCurrent ? '이번 주' : `${monthOfWeek}월 ${ordinal}주`}
-      />
-      <View style={styles.weekHead}>
-        <View style={{ width: WEEK_TITLE_WIDTH }} />
-        {days.map((day) => (
-          <View key={day.dateKey} style={styles.weekHeadCell}>
-            <View
-              style={[
-                styles.todayMark,
-                { backgroundColor: colors.tint, opacity: day.isToday ? 1 : 0 },
-              ]}
-            />
-            <Text
-              style={[
-                styles.weekdayLabel,
-                {
-                  color: day.isToday ? colors.label : colors.tertiaryLabel,
-                  fontWeight: day.isToday ? '700' : '500',
-                },
-              ]}
-            >
-              {day.weekdayLabel}
-            </Text>
-            <Text
-              style={[
-                styles.dayNumber,
-                {
-                  color: day.isToday ? colors.label : colors.tertiaryLabel,
-                  fontWeight: day.isToday ? '700' : '500',
-                },
-              ]}
-            >
-              {day.dayOfMonth}
-            </Text>
-          </View>
-        ))}
+      {/* 요약 — 왼쪽 원형 링, 오른쪽 3행 */}
+      <View style={[styles.card, cardBg, styles.weekSummary]}>
+        <RingProgress
+          size={104}
+          stroke={10}
+          progress={stat.ratio}
+          color={colors.tint}
+          trackColor={colors.ringTrack}
+        >
+          <Text style={[styles.ringPercent, { color: colors.label }]}>
+            <CountUp value={percent} />%
+          </Text>
+          <Text style={[styles.ringSub, { color: colors.secondaryLabel }]}>
+            {stat.totalCompleted} / {stat.totalDenominator}
+          </Text>
+        </RingProgress>
+        <View style={styles.summaryRows}>
+          <SummaryRow
+            first
+            label="최고 연속"
+            value={`${summary.streak.count}${summary.streak.unit}`}
+          />
+          <SummaryRow
+            label="목표 달성"
+            value={`${stat.routinesAchieved} / ${stat.routines.length}`}
+          />
+          <SummaryRow
+            label="오늘 완료"
+            value={`${summary.todayCompleted} / ${summary.todayTotal}`}
+          />
+        </View>
       </View>
 
-      {stat.routines.map((routineStat, index) => (
-        <FadeIn key={routineStat.routine.id} index={index}>
-          <Pressable
-            disabled
-            accessibilityLabel={`${routineStat.routine.title} 주간`}
-            style={({ pressed }) => [
-              styles.weekRow,
-              index > 0 && {
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: colors.separator,
-              },
-              { opacity: pressed ? 0.6 : 1 },
-            ]}
-          >
-            <Text numberOfLines={1} style={[styles.weekRoutineTitle, { color: colors.label }]}>
-              {routineStat.routine.title}
-            </Text>
-            {days.map((day) => {
-              const done = isRoutineDone(completions, day.dateKey, routineStat.routine.id);
-              const failed = !done && isFailed(routineStat.routine.id, day.dateKey);
-              // 쉬는 날(안 함)은 빈 테두리 대신 옅은 회색 점 — '안 한 날'로 보이지 않게
-              const resting = !done && isRestDay(routineStat.routine, day.dateKey);
-              return (
-                <View key={day.dateKey} style={styles.weekCell}>
-                  <View
-                    style={[
-                      styles.weekCircle,
-                      {
-                        borderColor:
-                          done || resting
-                            ? 'transparent'
-                            : failed
-                              ? colors.danger
-                              : colors.hairline,
-                        backgroundColor: done
-                          ? routineStat.color
-                          : resting
-                            ? colors.track
-                            : 'transparent',
-                        opacity: done
-                          ? intensity(routineStat.routine.id, day.dateKey)
-                          : day.isFuture || resting || day.dateKey < routineStat.startKey
-                            ? 0.4
-                            : 1,
-                      },
-                    ]}
-                  >
-                    {done ? (
-                      <Text style={styles.weekCheck}>✓</Text>
-                    ) : failed ? (
-                      <Text style={[styles.weekCheck, { color: colors.danger }]}>✕</Text>
-                    ) : null}
-                  </View>
-                </View>
-              );
-            })}
-          </Pressable>
-        </FadeIn>
-      ))}
+      {/* 요일별 달성 — 0/50/100% 보조선 위 플랫 블루 막대 */}
+      <View style={[styles.card, cardBg, styles.chartCard]}>
+        <Text style={[styles.cardTitle, { color: colors.label }]}>요일별 달성</Text>
+        <BarChart bars={bars} axisSide="right" height={112} barWidth={20} />
+      </View>
+
+      {/* 루틴별 기록 — 월~일 정렬 컬럼 + 루틴 컬러 체크 원 */}
+      <View style={styles.recordBlock}>
+        <Text style={[styles.blockTitle, { color: colors.label }]}>루틴별 기록</Text>
+        <View style={styles.weekHeadRow}>
+          <View style={{ flex: 1 }} />
+          {days.map((day) => (
+            <View key={day.dateKey} style={styles.weekCell}>
+              <Text
+                style={[
+                  styles.weekHeadLabel,
+                  {
+                    color: day.isToday ? colors.tint : colors.secondaryLabel,
+                    fontWeight: day.isToday ? '700' : '600',
+                  },
+                ]}
+              >
+                {day.weekdayLabel}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <View style={[styles.card, cardBg, styles.listCard]}>
+          {stat.routines.map((routineStat, index) => (
+            <WeekRecordRow
+              key={routineStat.routine.id}
+              stat={routineStat}
+              days={days}
+              completions={completions}
+              intensity={intensity}
+              isFailed={isFailed}
+              first={index === 0}
+            />
+          ))}
+        </View>
+      </View>
     </View>
   );
 }
 
-/** 월간 — 큰 % 요약 두 칸 + 2열 컴팩트 타일 */
-function MonthSection({
-  part = 'body',
+function SummaryRow({ label, value, first }: { label: string; value: string; first?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.summaryRow,
+        !first && { borderTopWidth: HAIRLINE, borderTopColor: colors.separator },
+      ]}
+    >
+      <Text style={[styles.summaryLabel, { color: colors.secondaryLabel }]}>{label}</Text>
+      <Text style={[styles.summaryValue, { color: colors.label }]}>{value}</Text>
+    </View>
+  );
+}
+
+function WeekRecordRow({
   stat,
-  anchor,
-  monthGrid,
+  days,
   completions,
-  tileWidth,
-  isCurrent,
-  onGoToCurrent,
-  onEdit,
+  intensity,
+  isFailed,
+  first,
 }: {
-  /** 'header' = 고정 헤더만, 'body' = 넘겨지는 본문만 */
-  part?: 'header' | 'body';
-  stat: PeriodStat;
-  anchor: Date;
-  monthGrid: ReturnType<typeof getMonthGrid>;
+  stat: RoutinePeriodStat;
+  days: WeekDay[];
   completions: CompletionLog;
-  tileWidth: number;
-  isCurrent: boolean;
-  onGoToCurrent: () => void;
-  onEdit: (routine: Routine) => void;
+  intensity: (routineId: string, dateKey: string) => number;
+  isFailed: (routineId: string, dateKey: string) => boolean;
+  first: boolean;
 }) {
   const { colors } = useTheme();
-  const monthNumber = anchor.getMonth() + 1;
-  const year = anchor.getFullYear();
-  const scopeLabel = isCurrent ? '이번 달' : `${monthNumber}월`;
-
-  if (part === 'header') {
-    return (
-      <View style={styles.section}>
-        <View style={styles.eyebrowRow}>
-          <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>
-            {isCurrent ? '이번 달' : '지난 기록'}
-          </Text>
-          {isCurrent ? null : <BackToCurrentPill label="이번 달로" onPress={onGoToCurrent} />}
-        </View>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
-          style={[styles.bigTitle, { color: colors.label }]}
-        >
-          {year}년 {monthNumber}월
-        </Text>
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.section}>
-      <PeriodSummary stat={stat} scopeLabel={scopeLabel} />
-
-      <View style={[styles.tileGrid, { gap: TILE_GAP }]}>
-        {stat.routines.map((routineStat, index) => (
-          <FadeIn key={routineStat.routine.id} index={index}>
-            <StatMonthTile
-              stat={routineStat}
-              monthGrid={monthGrid}
-              completions={completions}
-              width={tileWidth}
-              onEdit={onEdit}
-            />
-          </FadeIn>
-        ))}
-      </View>
+    <View
+      accessibilityLabel={`${stat.routine.title} 주간 기록`}
+      style={[
+        styles.weekRecordRow,
+        !first && { borderTopWidth: HAIRLINE, borderTopColor: colors.separator },
+      ]}
+    >
+      <Text numberOfLines={1} style={[styles.weekRecordTitle, { color: colors.label }]}>
+        <Text style={emojiFont()}>{stat.routine.emoji}</Text> {stat.routine.title}
+      </Text>
+      {days.map((day) => {
+        const done = isRoutineDone(completions, day.dateKey, stat.routine.id);
+        const failed = !done && isFailed(stat.routine.id, day.dateKey);
+        // 쉬는 날(안 함)은 빈 테두리 대신 옅게 — '안 한 날'로 보이지 않게
+        const resting = !done && isRestDay(stat.routine, day.dateKey);
+        const dim =
+          day.isFuture || resting || (stat.startKey !== '' && day.dateKey < stat.startKey);
+        return (
+          <View key={day.dateKey} style={styles.weekCell}>
+            <View
+              style={[
+                styles.weekDot,
+                {
+                  borderColor: done ? 'transparent' : failed ? colors.danger : colors.hairline,
+                  backgroundColor: done ? stat.color : 'transparent',
+                  opacity: dim ? 0.4 : 1,
+                },
+              ]}
+            >
+              {done ? (
+                <Text
+                  style={[
+                    styles.weekDotCheck,
+                    {
+                      color: readableInk(stat.color),
+                      opacity: intensity(stat.routine.id, day.dateKey),
+                    },
+                  ]}
+                >
+                  ✓
+                </Text>
+              ) : failed ? (
+                <Text style={[styles.weekDotCheck, { color: colors.danger }]}>✕</Text>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-/** 연간 — 루틴별 1월~12월 × 1~31일 도트 매트릭스 */
-function YearSection({
-  part = 'body',
+/* ───────────────────────────── 월간 ───────────────────────────── */
+
+/** 월간 — 전체 원형 캘린더(물 차오름) + 3단 요약 스트립 + 루틴별 목록 */
+function MonthBody({
   stat,
   reference,
   today,
-  isCurrent,
-  onGoToCurrent,
+  routines,
   completions,
-  onEdit,
+  startKeys,
+  summary,
 }: {
-  /** 'header' = 고정 헤더만, 'body' = 넘겨지는 본문만 */
-  part?: 'header' | 'body';
   stat: PeriodStat;
   reference: Date;
   today: Date;
-  isCurrent: boolean;
-  onGoToCurrent: () => void;
+  routines: Routine[];
   completions: CompletionLog;
-  onEdit: (routine: Routine) => void;
+  startKeys: ReadonlyMap<string, ISODateKey | ''>;
+  summary: StatsSummary;
 }) {
   const { colors } = useTheme();
-  const year = reference.getFullYear();
-
-  if (part === 'header') {
-    return (
-      <View style={styles.section}>
-        <View style={styles.eyebrowRow}>
-          <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>
-            {isCurrent ? '올해' : '지난 기록'}
-          </Text>
-          {isCurrent ? null : <BackToCurrentPill label="올해로" onPress={onGoToCurrent} />}
-        </View>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
-          style={[styles.bigTitle, { color: colors.label }]}
-        >
-          {year}년
-        </Text>
-      </View>
-    );
-  }
+  const monthGrid = useMemo(() => getMonthGrid(reference, today), [reference, today]);
+  const days = useMemo(
+    () => monthGrid.filter((cell): cell is MonthCell => cell !== null),
+    [monthGrid],
+  );
+  const ratioMap = useMemo(() => {
+    const list = dayRatios(completions, routines, days, startKeys);
+    const map = new Map<string, number>();
+    days.forEach((day, index) => map.set(day.dateKey, list[index]));
+    return map;
+  }, [completions, routines, days, startKeys]);
+  const weeks = useMemo(() => {
+    const rows: Array<Array<MonthCell | null>> = [];
+    for (let index = 0; index < monthGrid.length; index += 7) {
+      rows.push(monthGrid.slice(index, index + 7));
+    }
+    return rows;
+  }, [monthGrid]);
+  const percent = Math.round(stat.ratio * 100);
+  const cardBg = { backgroundColor: colors.surface };
 
   return (
     <View style={styles.section}>
-      <PeriodSummary stat={stat} scopeLabel={isCurrent ? '올해' : `${year}년`} />
+      {/* 전체 달성률 + 한 달 달력 — 각 날짜 원 안에 그날 달성률만큼 물이 찬다 */}
+      <View style={[styles.card, cardBg, styles.calendarCard]}>
+        <View style={styles.calendarHead}>
+          <Text style={[styles.cardTitle, { color: colors.label }]}>전체 달성률</Text>
+          <View style={styles.calendarHeadRight}>
+            <Text style={[styles.calendarPercent, { color: colors.label }]}>
+              <CountUp value={percent} />%
+            </Text>
+            <Text style={[styles.calendarCount, { color: colors.secondaryLabel }]}>
+              {stat.totalCompleted} / {stat.totalDenominator}건
+            </Text>
+          </View>
+        </View>
+        <View style={styles.calendarWeekdays}>
+          {WEEKDAY_LABELS.map((label) => (
+            <Text
+              key={label}
+              style={[styles.calendarWeekday, { color: colors.secondaryLabel }]}
+            >
+              {label}
+            </Text>
+          ))}
+        </View>
+        <View style={styles.calendarRows}>
+          {weeks.map((week, weekIndex) => (
+            <View key={weekIndex} style={styles.calendarRow}>
+              {week.map((cell, cellIndex) =>
+                cell ? (
+                  <View key={cell.dateKey} style={styles.calendarCell}>
+                    <MonthDay
+                      day={cell.day}
+                      ratio={ratioMap.get(cell.dateKey) ?? 0}
+                      isToday={cell.isToday}
+                      isFuture={cell.isFuture}
+                    />
+                  </View>
+                ) : (
+                  <View key={`blank-${weekIndex}-${cellIndex}`} style={styles.calendarCell} />
+                ),
+              )}
+            </View>
+          ))}
+        </View>
+      </View>
 
-      <View>
-        {stat.routines.map((routineStat, index) => (
-          <FadeIn key={routineStat.routine.id} index={index}>
-            <YearRoutineRow
-              stat={routineStat}
-              completions={completions}
-              reference={reference}
-              today={today}
-              isFirst={index === 0}
-              onEdit={onEdit}
-            />
-          </FadeIn>
-        ))}
+      {/* 3단 요약 스트립 */}
+      <View style={[styles.card, cardBg, styles.statStrip]}>
+        <StripCell first label="연속 기록" value={`${summary.streak.count}${summary.streak.unit}`} />
+        <StripCell
+          label="목표 달성"
+          value={`${stat.routinesAchieved} / ${stat.routines.length}`}
+        />
+        <StripCell
+          label="오늘 완료"
+          value={`${summary.todayCompleted} / ${summary.todayTotal}`}
+        />
+      </View>
+
+      {/* 루틴별 Inset Grouped 목록 — 작은 진행 링 + 이름 + N / M일 · % */}
+      <View style={[styles.card, cardBg, styles.listCard]}>
+        {stat.routines.map((routineStat, index) => {
+          const routinePercent = Math.round(routineStat.ratio * 100);
+          return (
+            <View
+              key={routineStat.routine.id}
+              accessibilityLabel={`${routineStat.routine.title}, ${routineStat.count} / ${routineStat.denominator}일, ${routinePercent}%`}
+              style={[
+                styles.monthRow,
+                index > 0 && { borderTopWidth: HAIRLINE, borderTopColor: colors.separator },
+              ]}
+            >
+              <View style={styles.monthRingWrap}>
+                <RingProgress
+                  size={22}
+                  stroke={3}
+                  progress={routineStat.ratio}
+                  color={routineStat.color}
+                  trackColor={colors.track}
+                />
+                <View style={[styles.monthRingDot, { backgroundColor: routineStat.color }]} />
+              </View>
+              <Text numberOfLines={1} style={[styles.monthTitle, { color: colors.label }]}>
+                {routineStat.routine.title}
+              </Text>
+              <Text style={[styles.monthMeta, { color: colors.secondaryLabel }]}>
+                {routineStat.count} / {routineStat.denominator}일
+              </Text>
+              <Text style={[styles.monthPercent, { color: colors.secondaryLabel }]}>
+                {routinePercent}%
+              </Text>
+            </View>
+          );
+        })}
       </View>
     </View>
   );
 }
 
-/** 기간 요약 두 칸 (달성률 % · 목표 달성 개수) — 주간·월간·연간 공통 */
-function PeriodSummary({ stat, scopeLabel }: { stat: PeriodStat; scopeLabel: string }) {
+/** 달력의 하루 — 그날 달성률만큼 원 안에 시스템 블루 물이 아래에서 차오른다 */
+function MonthDay({
+  day,
+  ratio,
+  isToday,
+  isFuture,
+}: {
+  day: number;
+  ratio: number;
+  isToday: boolean;
+  isFuture: boolean;
+}) {
   const { colors } = useTheme();
-  const percent = Math.round(stat.ratio * 100);
+  const size = 32;
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const filled = clamped > 0;
+  const textColor =
+    filled && clamped >= 0.5
+      ? '#FFFFFF'
+      : isToday
+        ? colors.tint
+        : isFuture
+          ? colors.tertiaryLabel
+          : colors.label;
   return (
-    <View style={styles.summaryRow}>
-      <View style={styles.summaryCell}>
-        <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
-          {scopeLabel} 습관 달성률
-        </Text>
-        <Text style={[styles.summaryNumber, { color: colors.label }]}>
-          <CountUp value={percent} />
-          <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>%</Text>
-        </Text>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          style={[styles.summarySub, { color: colors.secondaryLabel }]}
-        >
-          총 {stat.totalDenominator}건 중 {stat.totalCompleted}건 완료
-        </Text>
-      </View>
-      <View style={styles.summaryCell}>
-        <Text style={[styles.summaryCaption, { color: colors.secondaryLabel }]}>
-          {scopeLabel} 목표 달성
-        </Text>
-        <Text style={[styles.summaryNumber, { color: colors.label }]}>
-          <CountUp value={stat.routinesAchieved} />
-          <Text style={[styles.summaryUnit, { color: colors.tertiaryLabel }]}>개</Text>
-        </Text>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          style={[styles.summarySub, { color: colors.secondaryLabel }]}
-        >
-          루틴 {stat.routines.length}개 중 {stat.routinesAchieved}개 달성
-        </Text>
-      </View>
+    <View
+      accessibilityLabel={`${day}일${filled ? `, ${Math.round(clamped * 100)}% 달성` : ''}`}
+      style={[
+        styles.monthDay,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: colors.fill,
+          borderWidth: isToday ? 2 : 0,
+          borderColor: colors.tint,
+          opacity: isFuture ? 0.5 : 1,
+        },
+      ]}
+    >
+      {filled ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: Math.max(clamped * size, 3),
+            backgroundColor: colors.tint,
+          }}
+        />
+      ) : null}
+      <Text
+        allowFontScaling={false}
+        style={[
+          styles.monthDayText,
+          { color: textColor, fontWeight: isToday ? '700' : '600' },
+        ]}
+      >
+        {day}
+      </Text>
     </View>
   );
 }
 
-/** `2026-11-23` → `11` */
-function month(day: WeekDay): number {
-  return Number(day.dateKey.slice(5, 7));
+function StripCell({
+  label,
+  value,
+  first,
+}: {
+  label: string;
+  value: string;
+  first?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.stripCell}>
+      {!first ? (
+        <View style={[styles.stripDivider, { backgroundColor: colors.separator }]} />
+      ) : null}
+      <Text style={[styles.stripLabel, { color: colors.secondaryLabel }]}>{label}</Text>
+      <Text style={[styles.stripValue, { color: colors.label }]}>{value}</Text>
+    </View>
+  );
+}
+
+/* ───────────────────────────── 연간 ───────────────────────────── */
+
+/** 연간 — 올해 요약(분기 4칸) + 12개월 막대 + 루틴별 도트 매트릭스 */
+function YearBody({
+  stat,
+  reference,
+  today,
+  routines,
+  completions,
+  startKeys,
+}: {
+  stat: PeriodStat;
+  reference: Date;
+  today: Date;
+  routines: Routine[];
+  completions: CompletionLog;
+  startKeys: ReadonlyMap<string, ISODateKey | ''>;
+}) {
+  const { colors } = useTheme();
+  const year = reference.getFullYear();
+  const buckets = useMemo(
+    () => yearMonthBuckets(routines, completions, year, today, startKeys),
+    [routines, completions, year, today, startKeys],
+  );
+  const quarters = useMemo(() => quarterSummaries(buckets), [buckets]);
+  const percent = Math.round(stat.ratio * 100);
+  const isThisYear = year === today.getFullYear();
+  const cardBg = { backgroundColor: colors.surface };
+
+  const bars: BarDatum[] = buckets.map((bucket) => ({
+    key: String(bucket.month),
+    label: `${bucket.month + 1}월`,
+    ratio: bucket.ratio,
+    track: true,
+    highlight: isThisYear && bucket.month === today.getMonth(),
+    dim: bucket.denominator === 0,
+  }));
+
+  return (
+    <View style={styles.section}>
+      {/* 올해 습관 달성률 + 진행 바 + 분기 4칸 */}
+      <View style={[styles.card, cardBg, styles.yearSummaryCard]}>
+        <View style={styles.yearSummaryTop}>
+          <Text style={[styles.yearSummaryLabel, { color: colors.secondaryLabel }]}>
+            {isThisYear ? '올해 습관 달성률' : `${year}년 습관 달성률`}
+          </Text>
+          <Text style={[styles.yearSummaryCount, { color: colors.secondaryLabel }]}>
+            {groupDigits(stat.totalCompleted)} / {groupDigits(stat.totalDenominator)}건
+          </Text>
+        </View>
+        <Text style={[styles.yearPercent, { color: colors.label }]}>
+          <CountUp value={percent} />%
+        </Text>
+        <View style={[styles.yearBarTrack, { backgroundColor: colors.track }]}>
+          {percent > 0 ? (
+            <View
+              style={[
+                styles.yearBarFill,
+                { backgroundColor: colors.tint, width: `${Math.max(percent, 2)}%` },
+              ]}
+            />
+          ) : null}
+        </View>
+        <View style={[styles.yearDivider, { backgroundColor: colors.separator }]} />
+        <View style={styles.quarterRow}>
+          {quarters.map((quarter, index) => (
+            <View key={quarter.quarter} style={styles.quarterCell}>
+              {index > 0 ? (
+                <View style={[styles.quarterDivider, { backgroundColor: colors.separator }]} />
+              ) : null}
+              <Text style={[styles.quarterLabel, { color: colors.secondaryLabel }]}>
+                {quarter.quarter}분기
+              </Text>
+              <Text
+                style={[
+                  styles.quarterValue,
+                  { color: quarter.denominator > 0 ? colors.label : colors.tertiaryLabel },
+                ]}
+              >
+                {quarter.denominator > 0 ? `${Math.round(quarter.ratio * 100)}%` : '—'}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* 월별 달성률 — 12개월 막대 */}
+      <View style={[styles.card, cardBg, styles.chartCard]}>
+        <View style={styles.chartHead}>
+          <Text style={[styles.cardTitle, { color: colors.label }]}>월별 달성률</Text>
+          <Text style={[styles.chartRange, { color: colors.secondaryLabel }]}>1월 – 12월</Text>
+        </View>
+        <BarChart bars={bars} axisSide="left" height={104} barWidth={11} labelSize={10} />
+      </View>
+
+      {/* 루틴별 연간 기록 — 루틴마다 카드 하나, 12×31 도트 매트릭스 */}
+      <View style={styles.recordBlock}>
+        <View style={styles.yearRecordHead}>
+          <Text style={[styles.blockTitle, { color: colors.label }]}>루틴별 연간 기록</Text>
+          <Text style={[styles.yearRecordHint, { color: colors.secondaryLabel }]}>
+            연간 달성률
+          </Text>
+        </View>
+        <View style={styles.yearRoutineList}>
+          {stat.routines.map((routineStat, index) => (
+            <FadeIn key={routineStat.routine.id} index={index}>
+              <YearRoutineRow
+                stat={routineStat}
+                completions={completions}
+                reference={reference}
+                today={today}
+              />
+            </FadeIn>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  segmentDock: {
-    position: 'absolute',
-    left: SCREEN_PADDING,
-    right: SCREEN_PADDING,
-    alignItems: 'center',
-  },
-  segmentCard: {
-    borderRadius: 999,
-    shadowColor: '#000000',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  content: {
-    paddingHorizontal: SCREEN_PADDING,
-    paddingTop: 16,
-    gap: 18,
-  },
   fixedHeader: {
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 8,
   },
-  shareButton: {
-    position: 'absolute',
-    right: SCREEN_PADDING,
-    bottom: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  shareBrand: {
-    alignSelf: 'center',
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  pager: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  strip: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    flexDirection: 'row',
-  },
-  previewPage: {
-    overflow: 'hidden',
-  },
-  section: {
-    gap: 16,
+  headerBlock: {
+    gap: 2,
   },
   eyebrowRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 24,
-    marginTop: 2,
+    minHeight: 22,
   },
   eyebrow: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
+    letterSpacing: -0.1,
   },
   currentPill: {
     paddingHorizontal: 9,
@@ -842,146 +1061,387 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.2,
   },
-  weekHeader: {
+  titleRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    marginTop: 2,
+    gap: 12,
+    minHeight: 42,
   },
-  weekHeaderLeft: {
-    flex: 1,
-    gap: 2,
-  },
-  weekTitle: {
-    fontSize: 26,
+  bigTitle: {
+    fontSize: 34,
     fontWeight: '800',
-    letterSpacing: -1,
+    letterSpacing: -1.2,
+    lineHeight: 41,
   },
-  weekHeaderRight: {
-    alignItems: 'flex-end',
-    gap: 1,
-    paddingBottom: 2,
+  shareButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    height: 34,
+    borderRadius: 999,
   },
-  weekRange: {
+  shareText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  segmentBar: {
+    marginTop: 10,
+  },
+  pager: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  pagerStrip: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    flexDirection: 'row',
+  },
+  previewPage: {
+    overflow: 'hidden',
+  },
+  content: {
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: 14,
+    gap: 16,
+  },
+  shareBrand: {
+    alignSelf: 'center',
     fontSize: 12,
     fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    marginTop: 4,
   },
-  weekToday: {
-    fontSize: 11.5,
+  section: {
+    gap: 16,
+  },
+  card: {
+    borderRadius: 18,
+  },
+  listCard: {
+    overflow: 'hidden',
+  },
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  blockTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  recordBlock: {
+    gap: 8,
+  },
+
+  /* 주간 */
+  weekSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  ringPercent: {
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
+  ringSub: {
+    fontSize: 12,
     fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    marginTop: 1,
   },
-  weekHead: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    paddingBottom: 6,
-  },
-  weekHeadCell: {
+  summaryRows: {
     flex: 1,
+  },
+  summaryRow: {
+    height: 36,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  todayMark: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 1,
+  summaryLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+    letterSpacing: -0.2,
   },
-  weekdayLabel: {
-    fontSize: 11,
-  },
-  dayNumber: {
-    fontSize: 10,
+  summaryValue: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
-  weekRow: {
+  chartCard: {
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    gap: 14,
+  },
+  weekHeadRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 48,
+    paddingHorizontal: 14,
+    height: 16,
   },
-  weekRoutineTitle: {
-    width: WEEK_TITLE_WIDTH,
-    fontSize: 13.5,
+  weekHeadLabel: {
+    fontSize: 12,
+    letterSpacing: -0.1,
+  },
+  weekRecordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 46,
+    paddingHorizontal: 14,
+  },
+  weekRecordTitle: {
+    flex: 1,
+    fontSize: 15,
     fontWeight: '600',
-    letterSpacing: -0.35,
+    letterSpacing: -0.3,
+    paddingRight: 6,
   },
   weekCell: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  weekCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.4,
+    width: 30,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  weekCheck: {
-    color: '#FFFFFF',
-    fontSize: 11,
+  weekDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekDotCheck: {
+    fontSize: 12,
     fontWeight: '800',
-    lineHeight: 24,
+    lineHeight: 15,
     textAlign: 'center',
   },
-  bigTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -1.2,
-    marginTop: 2,
-    // 오른쪽 아래 '공유' 버튼과 겹치지 않게 비워 둔다 (작은 화면에서 '…넷째주'가 길다)
-    marginRight: 56,
-  },
-  summaryRow: {
-    flexDirection: 'row',
+
+  /* 월간 */
+  calendarCard: {
+    paddingHorizontal: 14,
+    paddingTop: 16,
+    paddingBottom: 14,
     gap: 12,
   },
-  summaryCell: {
-    flex: 1,
-    gap: 2,
+  calendarHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 2,
   },
-  summaryCaption: {
-    fontSize: 11.5,
-    fontWeight: '600',
+  calendarHeadRight: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
   },
-  summaryNumber: {
-    fontSize: 46,
+  calendarPercent: {
+    fontSize: 22,
     fontWeight: '800',
-    letterSpacing: -2.5,
-    lineHeight: 52,
+    letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
-  summaryUnit: {
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.4,
+  calendarCount: {
+    fontSize: 12,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
-  summarySub: {
-    fontSize: 11,
+  calendarWeekdays: {
+    flexDirection: 'row',
+  },
+  calendarWeekday: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 12,
     fontWeight: '500',
   },
-  tileGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignContent: 'flex-start',
+  calendarRows: {
+    gap: 8,
   },
-  yearHead: {
+  calendarRow: {
+    flexDirection: 'row',
+  },
+  calendarCell: {
+    flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthDay: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  monthDayText: {
+    fontSize: 13,
+    letterSpacing: -0.2,
+    fontVariant: ['tabular-nums'],
+  },
+  statStrip: {
+    flexDirection: 'row',
+    paddingVertical: 14,
+  },
+  stripCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+  },
+  stripDivider: {
+    position: 'absolute',
+    left: 0,
+    top: 2,
+    bottom: 2,
+    width: HAIRLINE,
+  },
+  stripLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  stripValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
+  },
+  monthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 54,
+    paddingHorizontal: 14,
+    gap: 12,
+  },
+  monthRingWrap: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthRingDot: {
+    position: 'absolute',
+    top: -1,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  monthTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: -0.3,
+  },
+  monthMeta: {
+    fontSize: 14,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+  monthPercent: {
+    fontSize: 14,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+    width: 42,
+    textAlign: 'right',
+  },
+
+  /* 연간 */
+  yearSummaryCard: {
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    gap: 10,
+  },
+  yearSummaryTop: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  yearSummaryLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  yearSummaryCount: {
+    fontSize: 13,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+  yearPercent: {
+    fontSize: 36,
+    fontWeight: '800',
+    letterSpacing: -1,
+    lineHeight: 42,
+    fontVariant: ['tabular-nums'],
+  },
+  yearBarTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  yearBarFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  yearDivider: {
+    height: HAIRLINE,
     marginTop: 2,
   },
-  yearTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-  },
-  yearSummary: {
+  quarterRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    paddingTop: 4,
   },
-  yearSummaryText: {
-    fontSize: 11.5,
-    fontWeight: '600',
+  quarterCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+  },
+  quarterDivider: {
+    position: 'absolute',
+    left: 0,
+    top: 2,
+    bottom: 2,
+    width: HAIRLINE,
+  },
+  quarterLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  quarterValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  chartHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  chartRange: {
+    fontSize: 12,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+  yearRecordHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  yearRecordHint: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  yearRoutineList: {
+    gap: 10,
   },
   empty: {
     paddingVertical: 60,

@@ -10,13 +10,15 @@ import {
 } from './storage/appSettings';
 
 /**
- * 미니멀 팔레트 — 따뜻한 오프화이트 / 딥 다크.
+ * Apple HIG 플랫 팔레트 — iOS 기본 앱(건강·미리알림·스크린 타임)의 시스템 컬러.
  *
- * 유리 카드·블러·그라디언트·그림자를 모두 걷어내고,
- *  - 바탕: 라이트 `#FAF9F6` / 다크 `#1C1C1E` (순수 블랙 대신 짙은 그레이)
- *  - 항목 구분: 1px 헤어라인(`separator`)
- *  - 강조: 루틴 이모지의 포인트 컬러 + 앱 포인트 컬러(`tint`)
- * 만 남긴다. 화면 코드는 항상 `useTheme()`의 colors만 쓴다.
+ * 유리 카드·블러·그라디언트·글로우·장식 테두리를 쓰지 않고, iOS 기본 앱처럼
+ *  - 바탕: 다크 `#000000` / 라이트 `#F2F2F7` (systemGroupedBackground)
+ *  - 카드·시트: 다크 `#1C1C1E` / 라이트 `#FFFFFF` (secondarySystemGroupedBackground)
+ *  - 한 단계 들어간 면(입력·칩·트랙): 다크 `#2C2C2E` / 라이트 `#E5E5EA`
+ *  - 구분선: 0.5pt `#38383A` (다크) / `#D8D8DC` (라이트)
+ *  - 강조: 플랫 시스템 블루 `#0A84FF` (다크) / `#007AFF` (라이트)
+ * 만 쓴다. 화면 코드는 항상 `useTheme()`의 colors만 쓴다.
  *
  * 테마(시스템·라이트·다크)는 설정 탭에서 고르고, 포인트 컬러는
  * 아이콘의 파랑(`POINT_COLOR`)으로 고정이다. `ThemeProvider`가 테마를
@@ -25,7 +27,7 @@ import {
 export interface ThemeColors {
   /** 화면 바탕 */
   background: string;
-  /** 카드 대신 쓰는 아주 얕은 면 (떠 있는 탭바·모달 바닥) */
+  /** 그룹 카드·모달·탭바 면 */
   surface: string;
   /** 입력·칩·세그먼트 트랙처럼 한 단계 들어간 면 */
   fill: string;
@@ -37,12 +39,12 @@ export interface ThemeColors {
   /** 3순위 글자 (요일, 힌트, 미래 날짜) */
   tertiaryLabel: string;
 
-  /** 행 사이 1px 헤어라인 */
+  /** 행 사이 0.5pt 헤어라인 */
   separator: string;
   /** 동그라미·입력 테두리 */
   hairline: string;
 
-  /** 앱 포인트 컬러 (플로팅 + 버튼·스위치·오늘 점) — 아이콘의 파랑 */
+  /** 앱 포인트 컬러 (플로팅 + 버튼·스위치·오늘 점) — 시스템 블루 */
   tint: string;
   /** 포인트 색의 연한 배경 */
   tintSoft: string;
@@ -50,8 +52,16 @@ export interface ThemeColors {
   onTint: string;
   /** 삭제 등 위험 동작 */
   danger: string;
-  /** 아직 채우지 않은 칸 */
+  /** 아직 채우지 않은 칸·차트 트랙 */
   track: string;
+
+  /** 세그먼트 컨트롤 트랙과 고른 칸(썸) */
+  segmentTrack: string;
+  segmentThumb: string;
+  /** 도트 매트릭스의 빈 점 — 카드 면보다 또렷하게 */
+  dotEmpty: string;
+  /** 진행 링의 빈 부분 */
+  ringTrack: string;
 
   /** 위젯 미리보기 바탕 */
   widget: string;
@@ -62,73 +72,71 @@ export interface ThemeColors {
 }
 
 /** 포인트 색을 뺀 나머지 — 라이트/다크 각각 고정 */
-type BasePalette = Omit<ThemeColors, 'tint' | 'tintSoft' | 'onTint'>;
+type BasePalette = Omit<ThemeColors, 'tint' | 'tintSoft' | 'onTint' | 'ringTrack'>;
 
 const lightBase: BasePalette = {
-  background: '#FAF9F6',
+  background: '#F2F2F7',
   surface: '#FFFFFF',
-  fill: '#F1EFE9',
+  fill: '#E5E5EA',
 
-  label: '#111111',
-  secondaryLabel: '#7A756C',
-  tertiaryLabel: '#ACA69C',
+  label: '#000000',
+  secondaryLabel: '#636366',
+  tertiaryLabel: '#8E8E93',
 
-  separator: '#E7E3DA',
-  hairline: '#D8D2C7',
+  separator: '#D8D8DC',
+  hairline: '#C6C6C8',
 
-  danger: '#E5484D',
-  track: '#EFECE6',
+  danger: '#FF3B30',
+  track: '#E5E5EA',
+
+  segmentTrack: '#E3E3E8',
+  segmentThumb: '#FFFFFF',
+  dotEmpty: '#C7C7CC',
 
   widget: '#FFFFFF',
-  widgetFill: '#F4F2ED',
-  widgetBorder: '#E9E5DD',
+  widgetFill: '#F2F2F7',
+  widgetBorder: '#E5E5EA',
 };
 
 /**
- * 다크 테마 — 순수 블랙(#000000) 대신 짙은 그레이를 쓴다.
- *
- * 블랙 바탕에서는 헤어라인·비활성 글자가 "꺼진 픽셀"처럼 묻혀 라이트 모드보다
- * 읽기 어려웠다. 그래서 바탕을 한 톤 올리고(#1C1C1E), 떠 있는 면을 두 단계 더 밝게
- * 쌓아(#25272C → #2C2E33) 층이 눈에 보이게 했다. 글자·구분선도 명도를 올려
- * 라이트 모드와 같은 대비(본문 약 13:1, 보조 글자 약 7:1, 구분선 약 2:1)를 만든다.
+ * 다크 테마 — iOS 다크 모드의 시스템 컬러 그대로.
+ * 바탕은 순수 블랙(#000000), 카드는 한 톤 올린 #1C1C1E(secondarySystemGroupedBackground),
+ * 입력·트랙은 #2C2C2E(tertiarySystemFill), 구분선은 #38383A.
  */
 const darkBase: BasePalette = {
-  /** 화면 바탕 — 짙은 그레이 */
-  background: '#1C1C1E',
-  /** 카드·모달·탭바 — 바탕보다 한 톤 밝은 그레이 */
-  surface: '#25272C',
-  /** 입력·칩·세그먼트 트랙 — 한 단계 더 들어간 면 */
-  fill: '#2C2E33',
+  background: '#000000',
+  surface: '#1C1C1E',
+  fill: '#2C2C2E',
 
-  /** 기본 글자 — 순백 대신 살짝 푸른 회백 */
-  label: '#F2F4F8',
-  /** 보조 글자 */
-  secondaryLabel: '#A6AAB3',
-  /** 3순위 글자 (요일, 힌트, 미래 날짜) — 바탕 대비 4.6:1 이상 */
-  tertiaryLabel: '#858A94',
+  label: '#FFFFFF',
+  secondaryLabel: '#9E9EA4',
+  tertiaryLabel: '#7C7C82',
 
-  /** 행 사이 1px 헤어라인 — 바탕에서 또렷하게 보이는 명도 */
-  separator: '#383B42',
-  /** 동그라미·입력 테두리 */
-  hairline: '#43474F',
+  separator: '#38383A',
+  hairline: '#48484A',
 
-  danger: '#FF6B61',
-  track: '#2C2E33',
+  danger: '#FF453A',
+  track: '#2C2C2E',
 
-  widget: '#1F2126',
-  widgetFill: '#2A2D33',
-  widgetBorder: '#3A3D44',
+  segmentTrack: '#1C1C1E',
+  segmentThumb: '#5D5C61',
+  dotEmpty: '#3A3A3C',
+
+  widget: '#1C1C1E',
+  widgetFill: '#2C2C2E',
+  widgetBorder: '#3A3A3C',
 };
 
-/** 앱 포인트 컬러(아이콘의 파랑)를 입힌 팔레트 하나 */
+/** 앱 포인트 컬러(시스템 블루)를 입힌 팔레트 하나 */
 function buildColors(isDark: boolean): ThemeColors {
   const base = isDark ? darkBase : lightBase;
   const tint = isDark ? POINT_COLOR.dark : POINT_COLOR.light;
   return {
     ...base,
     tint,
-    tintSoft: withAlpha(tint, isDark ? 0.18 : 0.14),
+    tintSoft: withAlpha(tint, isDark ? 0.18 : 0.12),
     onTint: isDark ? POINT_COLOR.onDark : POINT_COLOR.onLight,
+    ringTrack: withAlpha(tint, isDark ? 0.24 : 0.16),
   };
 }
 
@@ -231,7 +239,7 @@ export function useTheme(): {
   }, [isDark, design]);
 }
 
-/** 여러 화면에서 함께 쓰는 모서리 반경 */
+/** 여러 화면에서 함께 쓰는 모서리 반경 (iOS inset grouped 기준) */
 export const RADIUS = {
   card: 16,
   tile: 14,
@@ -242,30 +250,32 @@ export const RADIUS = {
 /** 화면 가장자리 여백 */
 export const SCREEN_PADDING = 18;
 
-/** 플로팅 탭바 (화면 아래 여백 계산용) */
-export const TAB_BAR_HEIGHT = 54;
+/** 0.5pt 구분선 — iOS inset grouped 의 헤어라인 */
+export const HAIRLINE = 0.5;
+
+/** 플로팅 탭바 (화면 아래 여백 계산용) — 아이콘 + 라벨이 들어가는 액정 캡슐 높이 */
+export const TAB_BAR_HEIGHT = 60;
 /** 탭바와 화면 아래 사이 */
 export const TAB_BAR_GAP = 12;
-/** 탭바 위로 띄우는 + 버튼과 탭바 사이 */
-export const FAB_GAP = 12;
-
-/** 오른쪽 아래 동그란 + 버튼 */
+/** 오른쪽 아래 동그란 + 버튼 크기 */
 export const FAB_SIZE = 56;
+/** 탭바 캡슐과 + 버튼 사이 간격 */
+export const FAB_GAP = 10;
 
 /** 탭바의 아래 좌표 */
 export function tabBarBottom(bottomInset: number): number {
   return Math.max(bottomInset, 10) + TAB_BAR_GAP;
 }
 
-/** + 버튼의 아래 좌표 — 탭바 바로 위 */
+/** + 버튼의 아래 좌표 — 탭바 캡슐 오른쪽에 나란히, 세로 가운데를 맞춘다 */
 export function fabBottom(bottomInset: number): number {
-  return tabBarBottom(bottomInset) + TAB_BAR_HEIGHT + FAB_GAP;
+  return tabBarBottom(bottomInset) + Math.round((TAB_BAR_HEIGHT - FAB_SIZE) / 2);
 }
 
 /**
- * 화면 목록이 탭바·+ 버튼에 가리지 않도록 주는 아래 여백.
- * + 버튼이 탭바 위로 올라온 만큼 더 넉넉히 준다.
+ * 화면 목록이 탭바에 가리지 않도록 주는 아래 여백.
+ * 탭바 캡슐 높이 + 여유. (+ 버튼은 탭바 옆이라 목록 위로 올라오지 않는다)
  */
 export function floatingBottomPadding(bottomInset: number): number {
-  return fabBottom(bottomInset) + FAB_SIZE + 18;
+  return tabBarBottom(bottomInset) + TAB_BAR_HEIGHT + 18;
 }

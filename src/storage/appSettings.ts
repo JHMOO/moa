@@ -19,17 +19,17 @@ export const THEME_MODE_OPTIONS: ReadonlyArray<{ key: ThemeMode; label: string }
 ];
 
 /**
- * 앱 포인트 컬러 — 아이콘(`assets/icon.png`)의 진한 파란 점에서 그대로 뽑은 값.
- * 다크 테마에서는 어두운 바탕에서도 읽히도록 한 단계 밝은 파랑을 쓴다.
+ * 앱 포인트 컬러 — Apple HIG 의 플랫 시스템 블루.
+ * 라이트는 `#007AFF`, 다크는 한 단계 밝은 `#0A84FF` (iOS 기본 앱 컨트롤과 같은 값).
  */
 export const POINT_COLOR = {
-  /** 라이트 테마 — #2C7FF9 */
-  light: '#2C7FF9',
-  /** 다크 테마 — #4C93FF */
-  dark: '#4C93FF',
+  /** 라이트 테마 — #007AFF */
+  light: '#007AFF',
+  /** 다크 테마 — #0A84FF */
+  dark: '#0A84FF',
   /** 포인트 색 위에 얹는 글자·아이콘 색 */
   onLight: '#FFFFFF',
-  onDark: '#111111',
+  onDark: '#FFFFFF',
 } as const;
 
 /** 루틴 탭 보기 방식 — 카드(3열 그리드, 기본) | 리스트 */

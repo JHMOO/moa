@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.2.9" src="https://img.shields.io/badge/version-1.2.9-2C7FF9?style=flat-square" />
+  <img alt="version 1.2.10" src="https://img.shields.io/badge/version-1.2.10-2C7FF9?style=flat-square" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo%20SDK-58-111111?style=flat-square" />
   <img alt="Android·iOS 홈 위젯" src="https://img.shields.io/badge/%ED%99%88%20%EC%9C%84%EC%A0%AF-Android%C2%B7iOS-2C7FF9?style=flat-square" />
   <img alt="라이트·다크" src="https://img.shields.io/badge/%ED%85%8C%EB%A7%88-%EB%9D%BC%EC%9D%B4%ED%8A%B8%C2%B7%EB%8B%A4%ED%81%AC-111111?style=flat-square" />
@@ -44,7 +44,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 | **기록** | 길게 눌러 **수치·메모**를 남겨요. 물 6잔, 책 24쪽, 5.2km. |
 | **연속** | `🔥 29일`처럼 이어진 기록이 줄마다 보여요. |
 | **날짜** | 좌우로 밀거나 달력에서 과거를 골라 지난 기록도 고쳐요. |
-| **달성률** | 주간 표 · 월간 타일 · 연간 잔디, 세 가지로 봐요. |
+| **달성률** | 주간 링·막대 · 월간 달력 · 연간 잔디, Apple HIG 플랫 스타일 세 가지로 봐요. |
 | **위젯** | 안드로이드와 아이폰 홈 화면에서 앱을 열지 않고 바로 체크해요. |
 | **건강 연동** | 걸음·운동 같은 건강 앱 기록이 쌓이면 맞는 루틴이 자동으로 체크돼요. |
 | **백업** | 설정에서 JSON 파일로 내보내고 다시 불러와요. |
@@ -64,7 +64,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 | 위젯 (라이트) | 위젯 (다크) | 다크 모드 |
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/widget.png" width="220" /> | <img src="docs/screenshots/widget-dark.png" width="220" /> | <img src="docs/screenshots/dark.png" width="220" /> |
-| 위젯 미리보기와 설정 | 기기 테마를 그대로 따라가요 | 밤에도 눈이 편한 짙은 회색 |
+| 위젯 미리보기와 설정 | 기기 테마를 그대로 따라가요 | 밤에도 눈이 편한 iOS 다크 |
 
 ## 기능
 
@@ -108,12 +108,15 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 
 ### 달성률
 
-- **주간** — 루틴마다 월~일 도트와 `4 / 5회` 진행을 표로 봐요.
-- **월간** — 2열 정사각 타일로 한 달을 채워요. 루틴별 달성률과 `26 / 26일`.
-- **연간** — 12 × 31 도트 매트릭스. 루틴의 포인트 색으로 칠해진 365일 잔디예요.
+Apple 기본 앱(건강·미리알림)처럼 그라데이션·글로우 없이 플랫한 iOS HIG 스타일이에요.
+`달성률` 제목 바로 아래 `주간 | 월간 | 연간` 세그먼트로 기간을 골라요.
+
+- **주간** — 원형 진행 링 요약(`최고 연속` · `목표 달성` · `오늘 완료`), 요일별 플랫 막대 차트(0/50/100% 보조선), 루틴별 월~일 체크 기록.
+- **월간** — 한 달 원형 캘린더(각 날짜 원 안에 그날 달성률만큼 물이 차올라요), 3단 요약 스트립(`연속 기록` · `목표 달성` · `오늘 완료`), 루틴별 작은 진행 링 목록(`N / 31일` · `%`).
+- **연간** — 올해 습관 달성률과 분기별 4칸, 12개월 막대 차트, 루틴별 12 × 31 도트 매트릭스(빈 점도 또렷한 고대비).
 - **만든 날부터 계산** — 루틴을 만든 날부터 분모에 넣어요. 그 전 칸은 흐리게 표시돼요.
 - **달성 카드 공유** — 오른쪽 위 `공유`로 지금 기간의 달성률 화면을 이미지로 공유해요.
-- 화면을 좌우로 밀거나 아래 기간 바에서 **지난 기간**을 넘겨 봐요. 같은 기간을 한 번 더 누르면 오늘로 돌아와요.
+- 화면을 좌우로 밀거나 위 세그먼트에서 **지난 기간**을 넘겨 봐요. 같은 기간을 한 번 더 누르면 오늘로 돌아와요.
 
 ### 위젯
 
@@ -130,7 +133,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 
 ### 설정
 
-- 테마 — **시스템 / 라이트 / 다크** (다크는 순수 블랙 대신 짙은 회색 `#1C1C1E`)
+- 테마 — **시스템 / 라이트 / 다크** (iOS HIG 팔레트: 다크 바탕 `#000000` · 카드 `#1C1C1E` · 강조 `#0A84FF`, 라이트 바탕 `#F2F2F7` · 카드 `#FFFFFF` · 강조 `#007AFF`)
 - 보기 방식 — **리스트 / 카드(3열 그리드)**
 - 디자인 — **기본(평면) / 뉴모피즘**
 - 햅틱 진동 켜기 / 끄기

@@ -87,6 +87,20 @@ export function routinePointColor(routine: Pick<Routine, 'id' | 'emoji'>): strin
   return DEFAULT_POINT_COLORS[hashId(seed) % DEFAULT_POINT_COLORS.length];
 }
 
+/**
+ * 색 위에 얹을 글자(체크 ✓) 색 — 밝은 색(노랑·주황·연두)에는 어두운 글자,
+ * 어두운 색에는 흰 글자. 색의 상대 밝기(Rec. 709)로 고른다.
+ */
+export function readableInk(hex: string): string {
+  const normalized = hex.replace('#', '');
+  if (normalized.length !== 6) return '#FFFFFF';
+  const r = parseInt(normalized.slice(0, 2), 16) / 255;
+  const g = parseInt(normalized.slice(2, 4), 16) / 255;
+  const b = parseInt(normalized.slice(4, 6), 16) / 255;
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.62 ? '#111111' : '#FFFFFF';
+}
+
 /** `#0A84FF` + 투명도 → `rgba(10, 132, 255, 0.12)` */
 export function withAlpha(hex: string, alpha: number): string {
   const normalized = hex.replace('#', '');

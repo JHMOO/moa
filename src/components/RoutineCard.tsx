@@ -91,7 +91,7 @@ export const RoutineCard = memo(function RoutineCard({
       ? withAlpha(color, isDark ? 0.24 : 0.14)
       : neu
         ? colors.background
-        : colors.fill;
+        : colors.surface;
   const over = !!progress && progress.mode === 'atMost' && progress.count > progress.target;
   const track = withAlpha(colors.label, isDark ? 0.14 : 0.08);
 
@@ -129,6 +129,8 @@ export const RoutineCard = memo(function RoutineCard({
         ) : null}
         <Text
           numberOfLines={editing ? 2 : 1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.78}
           style={[styles.title, { color: tinted ? colors.secondaryLabel : colors.label }]}
         >
           {routine.title}
@@ -240,7 +242,7 @@ function segmentsFor(progress: {
 const styles = StyleSheet.create({
   card: {
     height: CARD_HEIGHT,
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 12,
     justifyContent: 'space-between',
   },

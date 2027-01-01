@@ -1,9 +1,9 @@
 import { memo, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { emojiFont } from '../constants/emojiFont';
 
-import type { CompletionLog, Routine } from '../models/types';
+import type { CompletionLog } from '../models/types';
 import { useTheme } from '../theme';
 import { startOfDay, toDateKey } from '../utils/date';
 import type { RoutinePeriodStat } from '../utils/periods';
@@ -17,8 +17,6 @@ interface YearRoutineRowProps {
   reference: Date;
   /** '오늘' — 과거 연도를 볼 때 미래 날짜를 흐리게 칠하는 기준 */
   today: Date;
-  isFirst: boolean;
-  onEdit: (routine: Routine) => void;
 }
 
 /** 왼쪽 월 이름 열 폭 */
@@ -28,9 +26,10 @@ const GAP = 3;
 const COLUMNS = 31;
 
 /**
- * 달성률 › 연간 뷰의 루틴 한 블록.
+ * 달성률 › 연간 뷰의 루틴 한 장 (Apple HIG 카드).
  * 12개월 × 31일 도트 매트릭스 — 완료한 날은 그 루틴의 이모지 포인트 컬러로 채운다.
- * 칸 크기는 실제 폭을 재서 31칸이 딱 맞도록 계산한다.
+ * 칸 크기는 실제 폭을 재서 31칸이 딱 맞도록 계산한다. 빈 점은 카드 면보다 또렷한
+ * `dotEmpty` 색이라 어두운 화면에서도 12×31 격자가 한눈에 보인다.
  *
  * 12 × 31 = 372칸이라 매 렌더마다 다시 계산하면 무겁다.
  * 그래서 (연도 · 완료 기록 · 루틴)이 바뀔 때만 달력 칸을 `useMemo`로 만들고,
@@ -41,8 +40,6 @@ export const YearRoutineRow = memo(function YearRoutineRow({
   completions,
   reference,
   today,
-  isFirst,
-  onEdit,
 }: YearRoutineRowProps) {
   const { colors } = useTheme();
   const intensity = useDoneIntensity();
@@ -75,14 +72,15 @@ export const YearRoutineRow = memo(function YearRoutineRow({
         days: Array.from({ length: COLUMNS }, (_, dayIndex) => {
           if (dayIndex >= daysInMonth) return null;
           const date = new Date(year, monthIndex, dayIndex + 1);
+          const dateKey = toDateKey(date);
           return {
-            dateKey: toDateKey(date),
-            done: doneDays.has(toDateKey(date)),
-            resting: isRestDay(stat.routine, toDateKey(date)),
+            dateKey,
+            done: doneDays.has(dateKey),
+            resting: isRestDay(stat.routine, dateKey),
             // 루틴을 만들기 전 날도 미래 칸처럼 흐리게 (노션 4-2)
             isFuture:
               date.getTime() > todayStart.getTime() ||
-              (!doneDays.has(toDateKey(date)) && toDateKey(date) < stat.startKey),
+              (!doneDays.has(dateKey) && dateKey < stat.startKey),
           };
         }),
       };
@@ -94,31 +92,16 @@ export const YearRoutineRow = memo(function YearRoutineRow({
   };
 
   return (
-    <Pressable
-      // 달성률 탭에서는 수정하지 않는다 — 수정은 루틴 탭에서만
-      disabled
+    <View
       accessibilityLabel={`${stat.routine.title}, ${stat.count} / ${stat.denominator}일, ${percent}%`}
-      style={({ pressed }) => [
-        styles.wrap,
-        !isFirst && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-        { opacity: pressed ? 0.7 : 1 },
-      ]}
+      style={[styles.card, { backgroundColor: colors.surface }]}
     >
       <View style={styles.head}>
         <Text numberOfLines={1} style={[styles.title, { color: colors.label }]}>
           <Text style={emojiFont()}>{stat.routine.emoji}</Text> {stat.routine.title}
         </Text>
-        <Text style={[styles.meta, { color: colors.secondaryLabel }]}>
-          <Text
-            style={{
-              color: stat.isGoalReached ? stat.color : colors.label,
-              fontWeight: '700',
-            }}
-          >
-            {stat.count}일
-          </Text>
-          {' · '}
-          {percent}%
+        <Text style={[styles.meta, { color: stat.color }]}>
+          {stat.count}일 · {percent}%
         </Text>
       </View>
 
@@ -162,14 +145,14 @@ export const YearRoutineRow = memo(function YearRoutineRow({
                           ? stat.color
                           : isFailed(stat.routine.id, day.dateKey)
                             ? colors.danger
-                            : colors.track,
+                            : colors.dotEmpty,
                         // 쉬는 날(안 함)은 미래 칸처럼 옅게
                         opacity: day.isFuture
-                          ? 0.35
+                          ? 0.4
                           : day.done
                             ? intensity(stat.routine.id, day.dateKey)
                             : day.resting
-                              ? 0.35
+                              ? 0.4
                               : 1,
                       }}
                     />
@@ -182,14 +165,16 @@ export const YearRoutineRow = memo(function YearRoutineRow({
           </>
         ) : null}
       </View>
-    </Pressable>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
-  wrap: {
+  card: {
+    borderRadius: 18,
+    paddingHorizontal: 14,
     paddingVertical: 14,
-    gap: 8,
+    gap: 10,
   },
   head: {
     flexDirection: 'row',
@@ -199,13 +184,13 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   meta: {
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   matrix: {

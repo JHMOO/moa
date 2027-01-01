@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.11",
+          "buildVersion": "101",
+          "date": "2027-01-01T13:20:38Z",
+          "size": 21378108,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b101.ipa",
+          "localizedDescription": "빌드 101 · 9cf4547 · chore: 버전 1.2.11 — SideStore 개발 빌드 업데이트 감지용",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.10",
           "buildVersion": "99",
           "date": "2027-01-01T12:34:12Z",
@@ -31,15 +40,6 @@
           "size": 21376154,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b98.ipa",
           "localizedDescription": "빌드 98 · 1e0c5c4 · feat(ios): Liquid Glass 컨트롤 통일 · 탭바 스와이프 전환 · + 버튼 뿅 애니메이션 · 달성률 가독성 [w55]",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.10",
-          "buildVersion": "97",
-          "date": "2027-01-01T11:45:45Z",
-          "size": 21372808,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b97.ipa",
-          "localizedDescription": "빌드 97 · 2f2eabe · feat: Apple HIG 플랫 리디자인 — Liquid Glass 탭바 · 주간/월간/연간 달성률 재구성 (v1.2.10)",
           "minOSVersion": "17.0"
         }
       ],

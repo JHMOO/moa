@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.10",
+          "buildVersion": "99",
+          "date": "2027-01-01T12:34:12Z",
+          "size": 21377637,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b99.ipa",
+          "localizedDescription": "빌드 99 · 468fc56 · feat(ios): 탭 제목 머리글 통일 · + 버튼 액체 분리 · 선택 탭 유리 렌즈 · 주간 달성률 루틴 탭 문법으로 [w56]",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.10",
           "buildVersion": "98",
           "date": "2027-01-01T12:05:35Z",
           "size": 21376154,
@@ -31,15 +40,6 @@
           "size": 21372808,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b97.ipa",
           "localizedDescription": "빌드 97 · 2f2eabe · feat: Apple HIG 플랫 리디자인 — Liquid Glass 탭바 · 주간/월간/연간 달성률 재구성 (v1.2.10)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.9",
-          "buildVersion": "95",
-          "date": "2026-12-29T17:41:59Z",
-          "size": 21104083,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b95.ipa",
-          "localizedDescription": "빌드 95 · 7d1ce19 · fix(ios): SideStore 설치 시 서명 프로필에서 App Group 찾기 (위젯 빈 화면)",
           "minOSVersion": "17.0"
         }
       ],

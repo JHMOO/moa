@@ -9,7 +9,6 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { DatePickerSheet } from './src/components/DatePickerSheet';
 import { RecordSheet } from './src/components/RecordSheet';
 import { rescheduleReminders } from './src/storage/reminders';
-import { ScrollEdgeFade } from './src/components/ScrollEdgeFade';
 import { TabBar, type TabKey } from './src/components/TabBar';
 import { useAppSettings, type AppSettingsStore } from './src/hooks/useAppSettings';
 import { POINT_COLOR } from './src/storage/appSettings';
@@ -470,8 +469,6 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         </View>
       )}
 
-      {/* 탭바 아래로 지나가는 콘텐츠를 흐리게 — HIG scroll edge effect */}
-      <ScrollEdgeFade bottomInset={insets.bottom} />
       <TabBar
         active={tab}
         bottomInset={insets.bottom}

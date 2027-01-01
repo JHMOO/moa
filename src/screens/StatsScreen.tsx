@@ -597,36 +597,30 @@ function StatDayBubble({ day, ratio }: { day: WeekDay; ratio: number }) {
       >
         {day.isToday ? '오늘' : day.weekdayLabel}
       </Text>
-      <View
-        style={[
-          styles.bubble,
-          {
-            backgroundColor: colors.fill,
-            borderColor: day.isToday ? colors.tint : 'transparent',
-          },
-        ]}
-      >
-        {day.isFuture ? null : (
-          <View
+      <View style={[styles.bubbleRing, { borderColor: day.isToday ? colors.tint : 'transparent' }]}>
+        <View style={[styles.bubble, { backgroundColor: colors.fill }]}>
+          {day.isFuture ? null : (
+            <View
+              style={[
+                styles.bubbleWater,
+                {
+                  height: Math.round(BUBBLE * clamped),
+                  backgroundColor: full ? colors.tint : withAlpha(colors.tint, isDark ? 0.38 : 0.3),
+                },
+              ]}
+            />
+          )}
+          <Text
             style={[
-              styles.bubbleWater,
+              styles.bubbleNumber,
               {
-                height: `${clamped * 100}%`,
-                backgroundColor: full ? colors.tint : withAlpha(colors.tint, isDark ? 0.38 : 0.3),
+                color: full ? '#FFFFFF' : day.isFuture ? colors.tertiaryLabel : colors.label,
               },
             ]}
-          />
-        )}
-        <Text
-          style={[
-            styles.bubbleNumber,
-            {
-              color: full ? '#FFFFFF' : day.isFuture ? colors.tertiaryLabel : colors.label,
-            },
-          ]}
-        >
-          {day.dayOfMonth}
-        </Text>
+          >
+            {day.dayOfMonth}
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -1056,6 +1050,8 @@ function YearBody({
 
 /** 루틴별 기록 7일 점 한 칸 폭 */
 const DOT_CELL = 18;
+/** 요일 동그라미 지름 */
+const BUBBLE = 36;
 
 const styles = StyleSheet.create({
   root: {
@@ -1185,11 +1181,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     letterSpacing: -0.1,
   },
-  bubble: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  bubbleRing: {
+    width: BUBBLE + 8,
+    height: BUBBLE + 8,
+    borderRadius: (BUBBLE + 8) / 2,
     borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bubble: {
+    width: BUBBLE,
+    height: BUBBLE,
+    borderRadius: BUBBLE / 2,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

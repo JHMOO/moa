@@ -87,8 +87,8 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
       toValue: showAdd ? 1 : 0,
       useNativeDriver: false,
       // 탭바 끝에서 물방울처럼 떨어져 나오고, 사라질 때는 다시 빨려 들어간다
-      speed: showAdd ? 9 : 12,
-      bounciness: showAdd ? 7 : 2,
+      speed: 12,
+      bounciness: showAdd ? 4 : 0,
     }).start();
   }, [showAdd, addProgress]);
 
@@ -120,19 +120,21 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
   const lensX = Animated.add(INNER_PAD, Animated.multiply(lensPos, itemWidth));
   const lensScale = lensLift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
 
-  // + 버튼은 탭바 오른쪽 끝 안쪽에서 시작해 바깥으로 밀려 나온다.
-  // GlassContainer 가 가까운 두 유리를 하나로 이어 붙여, 떨어지는 순간이 액체처럼 보인다.
+  // + 버튼은 탭바 '아래 층'에 있다. 루틴 탭으로 오면 탭바가 줄어들며 그 밑에서 미끄러져 나오고,
+  // 다른 탭으로 가면 늘어나는 탭바 밑으로 숨어든다.
   const addShift = addProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [-FAB_SIZE * 0.75, 0],
+    outputRange: [-ADD_SPACE, 0],
+    extrapolate: 'clamp',
   });
   const addScale = addProgress.interpolate({
     inputRange: [0, 1, 2],
-    outputRange: [0.55, 1, 1.45],
+    outputRange: [0.92, 1, 1.08],
   });
+  // 완전히 숨었을 때는 그림자·가장자리도 안 보이게
   const addOpacity = addProgress.interpolate({
-    inputRange: [0, 0.25, 1],
-    outputRange: [0, 1, 1],
+    inputRange: [0, 0.05],
+    outputRange: [0, 1],
     extrapolate: 'clamp',
   });
   const glass = GLASS_AVAILABLE && !neu;
@@ -285,22 +287,6 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
       <Container spacing={18} style={styles.container} pointerEvents="box-none">
         {glass ? (
           <AnimatedGlass
-            {...pan.panHandlers}
-            glassEffectStyle="regular"
-            colorScheme={isDark ? 'dark' : 'light'}
-            style={barStyle}
-          >
-            {lens}
-            {items}
-          </AnimatedGlass>
-        ) : (
-          <Animated.View {...pan.panHandlers} style={barStyle}>
-            {lens}
-            {items}
-          </Animated.View>
-        )}
-        {glass ? (
-          <AnimatedGlass
             glassEffectStyle="regular"
             isInteractive
             tintColor={colors.tint}
@@ -327,6 +313,22 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
             >
               {plus}
             </Pressable>
+          </Animated.View>
+        )}
+        {glass ? (
+          <AnimatedGlass
+            {...pan.panHandlers}
+            glassEffectStyle="regular"
+            colorScheme={isDark ? 'dark' : 'light'}
+            style={barStyle}
+          >
+            {lens}
+            {items}
+          </AnimatedGlass>
+        ) : (
+          <Animated.View {...pan.panHandlers} style={barStyle}>
+            {lens}
+            {items}
           </Animated.View>
         )}
       </Container>

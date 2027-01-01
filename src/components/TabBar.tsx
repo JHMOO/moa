@@ -16,11 +16,14 @@ import {
   FAB_SIZE,
   SCREEN_PADDING,
   TAB_BAR_HEIGHT,
-  fabBottom,
   tabBarBottom,
   useTheme,
 } from '../theme';
-import { GlassSurface } from './GlassSurface';
+import { GlassContainer, GlassView } from 'expo-glass-effect';
+
+import { GLASS_AVAILABLE } from './GlassSurface';
+
+const AnimatedGlass = Animated.createAnimatedComponent(GlassView);
 
 export type TabKey = 'today' | 'stats' | 'widget' | 'settings';
 
@@ -63,7 +66,7 @@ const ADD_SPACE = FAB_SIZE + FAB_GAP;
  * - 애니메이션 값은 모두 JS 드라이버 한 종류만 쓴다 (폭·위치를 함께 움직이므로).
  */
 export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBarProps) {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, neu } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
 
   const activeIndex = Math.max(
@@ -83,9 +86,9 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
     Animated.spring(addProgress, {
       toValue: showAdd ? 1 : 0,
       useNativeDriver: false,
-      // 나타날 때는 통통 튀게(뿅), 사라질 때는 깔끔하게
-      speed: showAdd ? 14 : 18,
-      bounciness: showAdd ? 12 : 0,
+      // 탭바 끝에서 물방울처럼 떨어져 나오고, 사라질 때는 다시 빨려 들어간다
+      speed: showAdd ? 9 : 12,
+      bounciness: showAdd ? 7 : 2,
     }).start();
   }, [showAdd, addProgress]);
 
@@ -117,15 +120,27 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
   const lensX = Animated.add(INNER_PAD, Animated.multiply(lensPos, itemWidth));
   const lensScale = lensLift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
 
+  // + 버튼은 탭바 오른쪽 끝 안쪽에서 시작해 바깥으로 밀려 나온다.
+  // GlassContainer 가 가까운 두 유리를 하나로 이어 붙여, 떨어지는 순간이 액체처럼 보인다.
+  const addShift = addProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-FAB_SIZE * 0.75, 0],
+  });
   const addScale = addProgress.interpolate({
     inputRange: [0, 1, 2],
-    outputRange: [0.2, 1, 1.8],
+    outputRange: [0.55, 1, 1.45],
   });
   const addOpacity = addProgress.interpolate({
-    inputRange: [0, 0.5, 1],
+    inputRange: [0, 0.25, 1],
     outputRange: [0, 1, 1],
     extrapolate: 'clamp',
   });
+  const glass = GLASS_AVAILABLE && !neu;
+  const fallbackBar = {
+    backgroundColor: isDark ? 'rgba(44,44,46,0.92)' : 'rgba(255,255,255,0.94)',
+    borderColor: colors.separator,
+    borderWidth: StyleSheet.hairlineWidth,
+  };
 
   /** 끄는 동안 쓰는 최신 값 (PanResponder 는 한 번만 만든다) */
   const live = useRef({ showAdd, onChange, activeIndex });
@@ -184,100 +199,161 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
 
   const highlighted = dragIndex ?? activeIndex;
 
-  return (
-    <>
-      <Animated.View
-        {...pan.panHandlers}
-        style={[
-          styles.wrap,
-          {
-            bottom: tabBarBottom(bottomInset),
-            left: SCREEN_PADDING,
-            right: barRight,
-          },
-        ]}
-      >
-        <GlassSurface style={styles.pill}>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.lens,
-              {
-                width: itemWidth,
-                backgroundColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)',
-                transform: [{ translateX: lensX }, { scale: lensScale }],
-              },
-            ]}
-          />
-          {ITEMS.map((item, index) => {
-            const on = index === highlighted;
-            const color = on ? colors.tint : colors.label;
-            return (
-              <Pressable
-                key={item.key}
-                onPress={() => onChange(item.key)}
-                accessibilityRole="tab"
-                accessibilityLabel={item.label}
-                accessibilityState={{ selected: index === activeIndex }}
-                style={styles.item}
-              >
-                <Ionicons name={on ? item.activeIcon : item.icon} size={23} color={color} />
-                <Text
-                  allowFontScaling={false}
-                  style={[styles.label, { color, fontWeight: on ? '600' : '500' }]}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </GlassSurface>
-      </Animated.View>
+  const barStyle = [
+    styles.bar,
+    { right: Animated.subtract(barRight, SCREEN_PADDING) },
+    !glass && fallbackBar,
+    !glass && neu && { ...neu.raised, borderWidth: 0 },
+  ];
+  const addStyle = [
+    styles.add,
+    {
+      backgroundColor: glass ? undefined : colors.tint,
+      opacity: addOpacity,
+      transform: [{ translateX: addShift }, { scale: addScale }],
+    },
+  ];
 
-      <Animated.View
-        pointerEvents={showAdd ? 'box-none' : 'none'}
-        style={[
-          styles.addWrap,
-          {
-            bottom: fabBottom(bottomInset),
-            opacity: addOpacity,
-            transform: [{ scale: addScale }],
-          },
-        ]}
+  const lens = (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.lens,
+        { width: itemWidth, transform: [{ translateX: lensX }, { scale: lensScale }] },
+      ]}
+    >
+      {glass ? (
+        <GlassView
+          glassEffectStyle="clear"
+          colorScheme={isDark ? 'dark' : 'light'}
+          tintColor={isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.05)'}
+          style={[styles.lensFill, styles.lensRim]}
+        />
+      ) : (
+        <View
+          style={[
+            styles.lensFill,
+            { backgroundColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)' },
+          ]}
+        />
+      )}
+    </Animated.View>
+  );
+
+  const items = ITEMS.map((item, index) => {
+    const on = index === highlighted;
+    const color = on ? colors.tint : colors.label;
+    return (
+      <Pressable
+        key={item.key}
+        onPress={() => onChange(item.key)}
+        accessibilityRole="tab"
+        accessibilityLabel={item.label}
+        accessibilityState={{ selected: index === activeIndex }}
+        style={styles.item}
       >
-        <Pressable
-          onPress={onAdd}
-          accessibilityRole="button"
-          accessibilityLabel="루틴 추가"
-          style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.92 : 1 }] })}
+        <Ionicons name={on ? item.activeIcon : item.icon} size={23} color={color} />
+        <Text
+          allowFontScaling={false}
+          style={[styles.label, { color, fontWeight: on ? '600' : '500' }]}
         >
-          <GlassSurface interactive tint={colors.tint} style={styles.add}>
-            <Ionicons name="add" size={32} color={colors.onTint} />
-          </GlassSurface>
-        </Pressable>
-      </Animated.View>
-    </>
+          {item.label}
+        </Text>
+      </Pressable>
+    );
+  });
+
+  const plus = <Ionicons name="add" size={32} color={colors.onTint} />;
+
+  return (
+    <View pointerEvents="box-none" style={[styles.dock, { bottom: tabBarBottom(bottomInset) }]}>
+      <GlassContainer spacing={18} style={styles.container} pointerEvents="box-none">
+        {glass ? (
+          <AnimatedGlass
+            {...pan.panHandlers}
+            glassEffectStyle="regular"
+            colorScheme={isDark ? 'dark' : 'light'}
+            style={barStyle}
+          >
+            {lens}
+            {items}
+          </AnimatedGlass>
+        ) : (
+          <Animated.View {...pan.panHandlers} style={barStyle}>
+            {lens}
+            {items}
+          </Animated.View>
+        )}
+        {glass ? (
+          <AnimatedGlass
+            glassEffectStyle="regular"
+            isInteractive
+            tintColor={colors.tint}
+            colorScheme={isDark ? 'dark' : 'light'}
+            pointerEvents={showAdd ? 'auto' : 'none'}
+            style={addStyle}
+          >
+            <Pressable
+              onPress={onAdd}
+              accessibilityRole="button"
+              accessibilityLabel="루틴 추가"
+              style={styles.addPress}
+            >
+              {plus}
+            </Pressable>
+          </AnimatedGlass>
+        ) : (
+          <Animated.View pointerEvents={showAdd ? 'auto' : 'none'} style={addStyle}>
+            <Pressable
+              onPress={onAdd}
+              accessibilityRole="button"
+              accessibilityLabel="루틴 추가"
+              style={styles.addPress}
+            >
+              {plus}
+            </Pressable>
+          </Animated.View>
+        )}
+      </GlassContainer>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
+  dock: {
     position: 'absolute',
+    left: SCREEN_PADDING,
+    right: SCREEN_PADDING,
     height: TAB_BAR_HEIGHT,
   },
-  pill: {
+  container: {
     flex: 1,
+  },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'stretch',
     borderRadius: TAB_BAR_HEIGHT / 2,
     paddingHorizontal: INNER_PAD,
+    overflow: 'hidden',
   },
   lens: {
     position: 'absolute',
     left: 0,
     top: INNER_PAD,
     bottom: INNER_PAD,
+  },
+  lensFill: {
+    flex: 1,
     borderRadius: (TAB_BAR_HEIGHT - INNER_PAD * 2) / 2,
+    overflow: 'hidden',
+  },
+  lensRim: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.28)',
   },
   item: {
     flex: 1,
@@ -292,16 +368,17 @@ const styles = StyleSheet.create({
     lineHeight: 13,
     textAlign: 'center',
   },
-  addWrap: {
-    position: 'absolute',
-    right: SCREEN_PADDING,
-    width: FAB_SIZE,
-    height: FAB_SIZE,
-  },
   add: {
+    position: 'absolute',
+    right: 0,
+    top: (TAB_BAR_HEIGHT - FAB_SIZE) / 2,
     width: FAB_SIZE,
     height: FAB_SIZE,
     borderRadius: FAB_SIZE / 2,
+    overflow: 'hidden',
+  },
+  addPress: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

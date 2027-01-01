@@ -1,3 +1,4 @@
+import { ScreenHeader } from '../components/ScreenHeader';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -31,7 +32,7 @@ interface SettingsScreenProps {
 
 const APP_VERSION = appConfig.expo.version;
 /** 지금 설치된 빌드 표시 (점검용) */
-const BUILD_MARK = '[앱 w55]';
+const BUILD_MARK = '[앱 w56]';
 
 /** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
 function readWidgetDebug(): string {
@@ -106,9 +107,7 @@ export function SettingsScreen({
       contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.label }]}>설정</Text>
-      </View>
+      <ScreenHeader title="설정" />
 
       {/* 테마 */}
       <View style={styles.section}>

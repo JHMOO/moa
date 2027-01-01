@@ -23,6 +23,7 @@ import { completionKey, getDayProgress, isCompleted } from '../utils/week';
 import { formatStreak, getRoutineStreakCached } from '../utils/streak';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { GlassSurface } from '../components/GlassSurface';
+import { ScreenHeader, eyebrowTextStyle } from '../components/ScreenHeader';
 import { RoutineRow } from '../components/RoutineRow';
 import type { RoutineDraft } from '../hooks/useRoutineStore';
 import { SortableRoutineList } from '../components/SortableRoutineList';
@@ -508,24 +509,23 @@ export function RoutineScreen({
     <View style={styles.root} {...panHandlers}>
       {/* 상단 이번 주 띠·편집 버튼은 고정 — 날짜를 넘기면 고른 동그라미만 바뀐다 */}
       <View style={styles.fixedHeader}>
-        <View style={styles.headerTopRow}>
-          <Pressable
-            onPress={onOpenDatePicker}
-            accessibilityRole="button"
-            accessibilityLabel={`${weekRangeLabel}, 날짜 선택`}
-            accessibilityHint="달력에서 과거 날짜를 고를 수 있습니다."
-            hitSlop={8}
-            style={({ pressed }) => [styles.rangeButton, { opacity: pressed ? 0.5 : 1 }]}
-          >
-            <Text style={[styles.range, { color: colors.secondaryLabel }]}>{weekRangeLabel}</Text>
-            <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            <Text style={[styles.title, { color: colors.label }]}>{weekTitle}</Text>
-            {isToday ? null : (
+        <ScreenHeader
+          title={weekTitle}
+          eyebrow={
+            <Pressable
+              onPress={onOpenDatePicker}
+              accessibilityRole="button"
+              accessibilityLabel={`${weekRangeLabel}, 날짜 선택`}
+              accessibilityHint="달력에서 과거 날짜를 고를 수 있습니다."
+              hitSlop={8}
+              style={({ pressed }) => [styles.rangeButton, { opacity: pressed ? 0.5 : 1 }]}
+            >
+              <Text style={[styles.range, { color: colors.secondaryLabel }]}>{weekRangeLabel}</Text>
+              <Text style={[styles.chevron, { color: colors.tertiaryLabel }]}>▾</Text>
+            </Pressable>
+          }
+          titleAccessory={
+            isToday ? null : (
               <Pressable
                 onPress={onJumpToToday}
                 accessibilityRole="button"
@@ -538,68 +538,70 @@ export function RoutineScreen({
               >
                 <Text style={[styles.todayBadgeText, { color: colors.tint }]}>오늘로</Text>
               </Pressable>
-            )}
-          </View>
-          <View style={styles.headerRight}>
-            <View style={styles.headerButtons}>
-              {isEditing ? (
-                <Pressable
-                  onPress={deleteSelected}
-                  disabled={selectedIds.size === 0}
-                  accessibilityRole="button"
-                  accessibilityLabel={`선택한 루틴 ${selectedIds.size}개 삭제`}
-                  hitSlop={8}
-                  style={({ pressed }) => ({
-                    opacity: selectedIds.size === 0 ? 0.4 : 1,
-                    transform: [{ scale: pressed ? 0.94 : 1 }],
-                  })}
+            )
+          }
+          right={
+            <>
+              {dayRoutines.length > 0 ? (
+                <Animated.Text
+                  style={[
+                    styles.counter,
+                    { color: colors.tertiaryLabel, transform: [{ scale: counterPop }] },
+                  ]}
                 >
-                  <GlassSurface interactive tint={colors.danger} style={styles.editButton}>
-                    <Text style={[styles.editButtonText, { color: '#FFFFFF' }]}>
-                      {selectedIds.size > 0 ? `삭제 ${selectedIds.size}` : '삭제'}
+                  <Text style={{ color: colors.label, fontWeight: '700' }}>
+                    {dayProgress.completed}
+                  </Text>
+                  {' / '}
+                  {dayProgress.total}
+                </Animated.Text>
+              ) : null}
+              <View style={styles.headerButtons}>
+                {isEditing ? (
+                  <Pressable
+                    onPress={deleteSelected}
+                    disabled={selectedIds.size === 0}
+                    accessibilityRole="button"
+                    accessibilityLabel={`선택한 루틴 ${selectedIds.size}개 삭제`}
+                    hitSlop={8}
+                    style={({ pressed }) => ({
+                      opacity: selectedIds.size === 0 ? 0.4 : 1,
+                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                    })}
+                  >
+                    <GlassSurface interactive tint={colors.danger} style={styles.editButton}>
+                      <Text style={[styles.editButtonText, { color: '#FFFFFF' }]}>
+                        {selectedIds.size > 0 ? `삭제 ${selectedIds.size}` : '삭제'}
+                      </Text>
+                    </GlassSurface>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={isEditing ? finishEditing : startEditing}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
+                  hitSlop={8}
+                  style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.94 : 1 }] })}
+                >
+                  <GlassSurface
+                    interactive
+                    tint={isEditing ? colors.tint : undefined}
+                    style={styles.editButton}
+                  >
+                    <Text
+                      style={[
+                        styles.editButtonText,
+                        { color: isEditing ? colors.onTint : colors.label },
+                      ]}
+                    >
+                      {isEditing ? '완료' : '편집'}
                     </Text>
                   </GlassSurface>
                 </Pressable>
-              ) : null}
-              <Pressable
-                onPress={isEditing ? finishEditing : startEditing}
-                accessibilityRole="button"
-                accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
-                hitSlop={8}
-                style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.94 : 1 }] })}
-              >
-                <GlassSurface
-                  interactive
-                  tint={isEditing ? colors.tint : undefined}
-                  style={styles.editButton}
-                >
-                  <Text
-                    style={[
-                      styles.editButtonText,
-                      { color: isEditing ? colors.onTint : colors.label },
-                    ]}
-                  >
-                    {isEditing ? '완료' : '편집'}
-                  </Text>
-                </GlassSurface>
-              </Pressable>
-            </View>
-            {dayRoutines.length > 0 ? (
-              <Animated.Text
-                style={[
-                  styles.counter,
-                  { color: colors.tertiaryLabel, transform: [{ scale: counterPop }] },
-                ]}
-              >
-                <Text style={{ color: colors.label, fontWeight: '700' }}>
-                  {dayProgress.completed}
-                </Text>
-                {' / '}
-                {dayProgress.total}
-              </Animated.Text>
-            ) : null}
-          </View>
-        </View>
+              </View>
+            </>
+          }
+        />
 
         <View
           style={styles.weekStrip}
@@ -839,11 +841,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  range: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: -0.1,
-  },
+  range: eyebrowTextStyle,
   header: {
     paddingTop: 2,
     flexDirection: 'row',

@@ -1,4 +1,5 @@
 import { GlassSurface } from '../components/GlassSurface';
+import { ScreenHeader, eyebrowTextStyle } from '../components/ScreenHeader';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -15,7 +16,8 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { YearRoutineRow } from '../components/StatRoutineRow';
 import { useDoneIntensity, useTargetFailed } from '../components/DoneIntensity';
 import { emojiFont } from '../constants/emojiFont';
-import { readableInk } from '../constants/emojiPalette';
+import { readableInk, withAlpha } from '../constants/emojiPalette';
+import { formatStreak, getRoutineStreakCached } from '../utils/streak';
 import { usePagerSwipe } from '../hooks/usePageSwipe';
 import type { CompletionLog, ISODateKey, Routine } from '../models/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -419,51 +421,49 @@ function StatsHeader({
   const backLabel = period === 'week' ? '이번 주로' : period === 'month' ? '이번 달로' : '올해로';
 
   return (
-    <View style={styles.headerBlock}>
-      <View style={styles.eyebrowRow}>
-        <Text style={[styles.eyebrow, { color: colors.secondaryLabel }]}>{eyebrow}</Text>
-        {showBack && !isCurrent ? (
-          <Pressable
-            onPress={onGoToCurrent}
-            accessibilityRole="button"
-            accessibilityLabel={backLabel}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.currentPill,
-              { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
-            ]}
-          >
-            <Text style={[styles.currentPillText, { color: colors.tint }]}>{backLabel}</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <View style={styles.titleRow}>
-        <Text
-          numberOfLines={1}
-          style={[styles.bigTitle, { color: colors.label }]}
-          accessibilityRole="header"
-        >
-          달성률
-        </Text>
-        {onShare ? (
-          <Pressable
-            onPress={onShare}
-            disabled={sharing}
-            accessibilityRole="button"
-            accessibilityLabel="달성 카드 공유"
-            hitSlop={8}
-            style={({ pressed }) => ({
-              opacity: sharing ? 0.5 : 1,
-              transform: [{ scale: pressed ? 0.92 : 1 }],
-            })}
-          >
-            <GlassSurface interactive style={styles.shareButton}>
-              <Ionicons name="share-outline" size={21} color={colors.label} />
-            </GlassSurface>
-          </Pressable>
-        ) : null}
-      </View>
-    </View>
+    <ScreenHeader
+      title="달성률"
+      eyebrow={
+        <>
+          <Text style={[eyebrowTextStyle, { color: colors.secondaryLabel }]}>{eyebrow}</Text>
+          {showBack && !isCurrent ? (
+            <Pressable
+              onPress={onGoToCurrent}
+              accessibilityRole="button"
+              accessibilityLabel={backLabel}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.currentPill,
+                { backgroundColor: colors.tintSoft, opacity: pressed ? 0.6 : 1 },
+              ]}
+            >
+              <Text style={[styles.currentPillText, { color: colors.tint }]}>{backLabel}</Text>
+            </Pressable>
+          ) : null}
+        </>
+      }
+      right={
+        <>
+          {onShare ? (
+            <Pressable
+              onPress={onShare}
+              disabled={sharing}
+              accessibilityRole="button"
+              accessibilityLabel="달성 카드 공유"
+              hitSlop={8}
+              style={({ pressed }) => ({
+                opacity: sharing ? 0.5 : 1,
+                transform: [{ scale: pressed ? 0.92 : 1 }],
+              })}
+            >
+              <GlassSurface interactive style={styles.shareButton}>
+                <Ionicons name="share-outline" size={21} color={colors.label} />
+              </GlassSurface>
+            </Pressable>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -498,37 +498,24 @@ function WeekBody({
   const percent = Math.round(stat.ratio * 100);
   const cardBg = { backgroundColor: colors.surface };
 
-  const bars: BarDatum[] = days.map((day, index) => ({
-    key: day.dateKey,
-    label: day.weekdayLabel,
-    sub: String(day.dayOfMonth),
-    ratio: ratios[index],
-    highlight: day.isToday,
-    dim: day.isFuture,
-  }));
-
   return (
     <View style={styles.section}>
-      {/* 요약 — 큰 숫자(건강 앱식) + 링, 아래에 3칸 지표 */}
+      {/* 요약 — 큰 숫자 + 루틴 탭과 같은 '물 차오르는' 요일 동그라미 + 3칸 지표 */}
       <View style={[styles.card, cardBg, styles.weekSummary]}>
-        <View style={styles.heroRow}>
-          <View style={styles.heroText}>
-            <Text style={[styles.heroCaption, { color: colors.secondaryLabel }]}>습관 달성률</Text>
-            <Text style={[styles.heroValue, { color: colors.label }]}>
-              <CountUp value={percent} />
-              <Text style={[styles.heroUnit, { color: colors.secondaryLabel }]}>%</Text>
-            </Text>
-            <Text style={[styles.heroSub, { color: colors.secondaryLabel }]}>
-              {stat.totalDenominator}건 중 {stat.totalCompleted}건 완료
-            </Text>
-          </View>
-          <RingProgress
-            size={84}
-            stroke={11}
-            progress={stat.ratio}
-            color={colors.tint}
-            trackColor={colors.ringTrack}
-          />
+        <View style={styles.heroText}>
+          <Text style={[styles.heroCaption, { color: colors.secondaryLabel }]}>습관 달성률</Text>
+          <Text style={[styles.heroValue, { color: colors.label }]}>
+            <CountUp value={percent} />
+            <Text style={[styles.heroUnit, { color: colors.secondaryLabel }]}>%</Text>
+          </Text>
+          <Text style={[styles.heroSub, { color: colors.secondaryLabel }]}>
+            {stat.totalDenominator}건 중 {stat.totalCompleted}건 완료
+          </Text>
+        </View>
+        <View style={styles.bubbleRow}>
+          {days.map((day, index) => (
+            <StatDayBubble key={day.dateKey} day={day} ratio={ratios[index]} />
+          ))}
         </View>
         <View style={[styles.metricRow, { borderTopColor: colors.separator }]}>
           <Metric label="최고 연속" value={`${summary.streak.count}${summary.streak.unit}`} />
@@ -545,39 +532,34 @@ function WeekBody({
         </View>
       </View>
 
-      {/* 요일별 달성 — 0/50/100% 보조선 위 플랫 블루 막대 */}
-      <View style={[styles.card, cardBg, styles.chartCard]}>
-        <Text style={[styles.cardTitle, { color: colors.label }]}>요일별 달성</Text>
-        <BarChart bars={bars} axisSide="right" height={120} barWidth={22} labelSize={13} />
-      </View>
-
-      {/* 루틴별 기록 — 요일 머리줄까지 한 카드 안에, 오늘 칸은 옅게 강조 */}
+      {/* 루틴별 기록 — 루틴 카드처럼 이모지·이름·연속 기록, 오른쪽에 7일 점 */}
       <View style={styles.recordBlock}>
-        <Text style={[styles.blockTitle, { color: colors.label }]}>루틴별 기록</Text>
-        <View style={[styles.card, cardBg, styles.listCard]}>
-          <View style={[styles.weekHeadRow, { borderBottomColor: colors.separator }]}>
-            <View style={{ flex: 1 }} />
+        <View style={styles.recordHead}>
+          <Text style={[styles.blockTitle, { color: colors.label }]}>루틴별 기록</Text>
+          <View style={styles.dotHead}>
             {days.map((day) => (
-              <View key={day.dateKey} style={styles.weekCell}>
-                <Text
-                  style={[
-                    styles.weekHeadLabel,
-                    {
-                      color: day.isToday ? colors.tint : colors.secondaryLabel,
-                      fontWeight: day.isToday ? '700' : '600',
-                    },
-                  ]}
-                >
-                  {day.weekdayLabel}
-                </Text>
-              </View>
+              <Text
+                key={day.dateKey}
+                style={[
+                  styles.dotHeadLabel,
+                  {
+                    color: day.isToday ? colors.tint : colors.secondaryLabel,
+                    fontWeight: day.isToday ? '700' : '600',
+                  },
+                ]}
+              >
+                {day.weekdayLabel}
+              </Text>
             ))}
           </View>
+        </View>
+        <View style={[styles.card, cardBg, styles.listCard]}>
           {stat.routines.map((routineStat, index) => (
             <WeekRecordRow
               key={routineStat.routine.id}
               stat={routineStat}
               days={days}
+              today={today}
               completions={completions}
               intensity={intensity}
               isFailed={isFailed}
@@ -585,6 +567,66 @@ function WeekBody({
             />
           ))}
         </View>
+      </View>
+    </View>
+  );
+}
+
+/** 루틴 탭의 이번 주 띠와 같은 모양 — 그날 달성률만큼 물이 찬 동그라미 (누를 수 없음) */
+function StatDayBubble({ day, ratio }: { day: WeekDay; ratio: number }) {
+  const { colors, isDark } = useTheme();
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const full = clamped >= 1;
+  return (
+    <View
+      style={styles.bubbleCell}
+      accessibilityLabel={`${day.weekdayLabel} ${day.dayOfMonth}일, ${Math.round(clamped * 100)}% 달성`}
+    >
+      <Text
+        style={[
+          styles.bubbleLabel,
+          {
+            color: day.isToday
+              ? colors.tint
+              : day.isFuture
+                ? colors.tertiaryLabel
+                : colors.secondaryLabel,
+            fontWeight: day.isToday ? '700' : '600',
+          },
+        ]}
+      >
+        {day.isToday ? '오늘' : day.weekdayLabel}
+      </Text>
+      <View
+        style={[
+          styles.bubble,
+          {
+            backgroundColor: colors.fill,
+            borderColor: day.isToday ? colors.tint : 'transparent',
+          },
+        ]}
+      >
+        {day.isFuture ? null : (
+          <View
+            style={[
+              styles.bubbleWater,
+              {
+                height: `${clamped * 100}%`,
+                backgroundColor: full ? colors.tint : withAlpha(colors.tint, isDark ? 0.38 : 0.3),
+              },
+            ]}
+          />
+        )}
+        <Text
+          style={[
+            styles.bubbleNumber,
+            {
+              color: full ? '#FFFFFF' : day.isFuture ? colors.tertiaryLabel : colors.label,
+            },
+          ]}
+        >
+          {day.dayOfMonth}
+        </Text>
       </View>
     </View>
   );
@@ -609,6 +651,7 @@ function Metric({ label, value, divider }: { label: string; value: string; divid
 function WeekRecordRow({
   stat,
   days,
+  today,
   completions,
   intensity,
   isFailed,
@@ -616,61 +659,67 @@ function WeekRecordRow({
 }: {
   stat: RoutinePeriodStat;
   days: WeekDay[];
+  today: Date;
   completions: CompletionLog;
   intensity: (routineId: string, dateKey: string) => number;
   isFailed: (routineId: string, dateKey: string) => boolean;
   first: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const streak = formatStreak(getRoutineStreakCached(stat.routine, completions, today));
   return (
     <View
-      accessibilityLabel={`${stat.routine.title} 주간 기록`}
+      accessibilityLabel={`${stat.routine.title} 주간 기록 ${stat.count}/${stat.denominator}`}
       style={[
         styles.weekRecordRow,
         !first && { borderTopWidth: HAIRLINE, borderTopColor: colors.separator },
       ]}
     >
-      <Text numberOfLines={1} style={[styles.weekRecordTitle, { color: colors.label }]}>
-        <Text style={emojiFont()}>{stat.routine.emoji}</Text> {stat.routine.title}
-      </Text>
-      {days.map((day) => {
-        const done = isRoutineDone(completions, day.dateKey, stat.routine.id);
-        const failed = !done && isFailed(stat.routine.id, day.dateKey);
-        // 쉬는 날(안 함)은 빈 테두리 대신 옅게 — '안 한 날'로 보이지 않게
-        const resting = !done && isRestDay(stat.routine, day.dateKey);
-        const dim =
-          day.isFuture || resting || (stat.startKey !== '' && day.dateKey < stat.startKey);
-        return (
-          <View key={day.dateKey} style={styles.weekCell}>
-            <View
-              style={[
-                styles.weekDot,
-                {
-                  borderColor: done ? 'transparent' : failed ? colors.danger : colors.hairline,
-                  backgroundColor: done ? stat.color : 'transparent',
-                  opacity: dim ? 0.4 : 1,
-                },
-              ]}
-            >
-              {done ? (
-                <Text
-                  style={[
-                    styles.weekDotCheck,
-                    {
-                      color: readableInk(stat.color),
-                      opacity: intensity(stat.routine.id, day.dateKey),
-                    },
-                  ]}
-                >
-                  ✓
-                </Text>
-              ) : failed ? (
-                <Text style={[styles.weekDotCheck, { color: colors.danger }]}>✕</Text>
-              ) : null}
+      <View
+        style={[
+          styles.recordEmoji,
+          { backgroundColor: withAlpha(stat.color, isDark ? 0.2 : 0.16) },
+        ]}
+      >
+        <Text style={[styles.recordEmojiText, emojiFont()]}>{stat.routine.emoji}</Text>
+      </View>
+      <View style={styles.recordText}>
+        <Text numberOfLines={1} style={[styles.weekRecordTitle, { color: colors.label }]}>
+          {stat.routine.title}
+        </Text>
+        <Text numberOfLines={1} style={[styles.recordMeta, { color: colors.secondaryLabel }]}>
+          {stat.count}/{stat.denominator}
+          {streak ? `  ·  ${streak}` : ''}
+        </Text>
+      </View>
+      <View style={styles.dotRow}>
+        {days.map((day) => {
+          const done = isRoutineDone(completions, day.dateKey, stat.routine.id);
+          const failed = !done && isFailed(stat.routine.id, day.dateKey);
+          const resting = !done && isRestDay(stat.routine, day.dateKey);
+          const dim =
+            day.isFuture || resting || (stat.startKey !== '' && day.dateKey < stat.startKey);
+          return (
+            <View key={day.dateKey} style={styles.dotCell}>
+              <View
+                style={[
+                  styles.weekDot,
+                  done
+                    ? {
+                        backgroundColor: stat.color,
+                        opacity: 0.45 + 0.55 * intensity(stat.routine.id, day.dateKey),
+                      }
+                    : {
+                        backgroundColor: failed ? withAlpha(colors.danger, 0.35) : colors.fill,
+                        opacity: dim ? 0.45 : 1,
+                      },
+                  day.isToday && !done && { borderWidth: 1.5, borderColor: colors.tint },
+                ]}
+              />
             </View>
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -979,7 +1028,7 @@ function YearBody({
           <Text style={[styles.cardTitle, { color: colors.label }]}>월별 달성률</Text>
           <Text style={[styles.chartRange, { color: colors.secondaryLabel }]}>1월 – 12월</Text>
         </View>
-        <BarChart bars={bars} axisSide="left" height={104} barWidth={11} labelSize={10} />
+        <BarChart bars={bars} axisSide="left" height={110} barWidth={12} labelSize={12} />
       </View>
 
       {/* 루틴별 연간 기록 — 루틴마다 카드 하나, 12×31 도트 매트릭스 */}
@@ -1005,13 +1054,16 @@ function YearBody({
   );
 }
 
+/** 루틴별 기록 7일 점 한 칸 폭 */
+const DOT_CELL = 18;
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
   fixedHeader: {
     paddingHorizontal: SCREEN_PADDING,
-    paddingTop: 8,
+    paddingTop: 10,
   },
   headerBlock: {
     gap: 2,
@@ -1117,8 +1169,82 @@ const styles = StyleSheet.create({
 
   /* 주간 */
   weekSummary: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingTop: 16,
+    gap: 16,
+  },
+  bubbleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  bubbleCell: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  bubbleLabel: {
+    fontSize: 13,
+    letterSpacing: -0.1,
+  },
+  bubble: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 2,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bubbleWater: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  bubbleNumber: {
+    fontSize: 16,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  recordHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    paddingRight: 14,
+  },
+  dotHead: {
+    flexDirection: 'row',
+  },
+  dotHeadLabel: {
+    width: DOT_CELL,
+    textAlign: 'center',
+    fontSize: 12,
+    letterSpacing: -0.1,
+  },
+  recordEmoji: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recordEmojiText: {
+    fontSize: 20,
+  },
+  recordText: {
+    flex: 1,
+    gap: 2,
+  },
+  recordMeta: {
+    fontSize: 13,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+  dotRow: {
+    flexDirection: 'row',
+  },
+  dotCell: {
+    width: DOT_CELL,
+    alignItems: 'center',
   },
   heroRow: {
     flexDirection: 'row',
@@ -1229,15 +1355,14 @@ const styles = StyleSheet.create({
   weekRecordRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 50,
+    gap: 12,
+    height: 62,
     paddingHorizontal: 14,
   },
   weekRecordTitle: {
-    flex: 1,
     fontSize: 16,
     fontWeight: '600',
     letterSpacing: -0.3,
-    paddingRight: 6,
   },
   weekCell: {
     width: 31,
@@ -1245,10 +1370,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   weekDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

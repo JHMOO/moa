@@ -1,3 +1,4 @@
+import { ScreenHeader } from '../components/ScreenHeader';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   LayoutAnimation,
@@ -234,12 +235,7 @@ export function WidgetScreen({
       contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.label }]}>위젯</Text>
-        <Text style={[styles.sync, { color: colors.tertiaryLabel }]}>
-          {syncedAt ? `동기화 ${syncedAt}` : '동기화 준비 중'}
-        </Text>
-      </View>
+      <ScreenHeader title="위젯" eyebrow={syncedAt ? `동기화 ${syncedAt}` : '동기화 준비 중'} />
 
       <View style={styles.block}>
         <View style={styles.rowBetween}>

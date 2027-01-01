@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.13",
+          "buildVersion": "103",
+          "date": "2027-01-01T14:15:09Z",
+          "size": 21377920,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b103.ipa",
+          "localizedDescription": "빌드 103 · 9845e40 · perf: 탭 화면 살려 두기 · 숨은 탭 재렌더 차단 · 탭 전환 startTransition · + 버튼 네이티브 애니메이션 · 달성률 미리보기 지연 [w59] (v1.2.13)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.12",
           "buildVersion": "102",
           "date": "2027-01-01T13:39:57Z",
@@ -31,15 +40,6 @@
           "size": 21378108,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b101.ipa",
           "localizedDescription": "빌드 101 · 9cf4547 · chore: 버전 1.2.11 — SideStore 개발 빌드 업데이트 감지용",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.10",
-          "buildVersion": "99",
-          "date": "2027-01-01T12:34:12Z",
-          "size": 21377637,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b99.ipa",
-          "localizedDescription": "빌드 99 · 468fc56 · feat(ios): 탭 제목 머리글 통일 · + 버튼 액체 분리 · 선택 탭 유리 렌즈 · 주간 달성률 루틴 탭 문법으로 [w56]",
           "minOSVersion": "17.0"
         }
       ],

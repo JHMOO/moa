@@ -76,6 +76,8 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
 
   /** 0 = + 버튼 없음(캡슐 전체 폭) · 1 = + 버튼 있음 */
   const addProgress = useRef(new Animated.Value(showAdd ? 1 : 0)).current;
+  /** 같은 움직임의 네이티브 사본 — + 버튼(위치·크기·투명도)은 JS 스레드가 바빠도 부드럽게 */
+  const addNative = useRef(new Animated.Value(showAdd ? 1 : 0)).current;
   /** 렌즈 위치 (칸 번호, 끄는 동안에는 소수) */
   const lensPos = useRef(new Animated.Value(activeIndex)).current;
   /** 끄는 동안 렌즈를 살짝 키운다 */
@@ -83,14 +85,16 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
   const [dragIndex, setDragIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    Animated.spring(addProgress, {
+    const config = {
       toValue: showAdd ? 1 : 0,
-      useNativeDriver: false,
-      // 탭바 끝에서 물방울처럼 떨어져 나오고, 사라질 때는 다시 빨려 들어간다
       speed: 12,
       bounciness: showAdd ? 4 : 0,
-    }).start();
-  }, [showAdd, addProgress]);
+    };
+    Animated.parallel([
+      Animated.spring(addProgress, { ...config, useNativeDriver: false }),
+      Animated.spring(addNative, { ...config, useNativeDriver: true }),
+    ]).start();
+  }, [showAdd, addProgress, addNative]);
 
   useEffect(() => {
     Animated.spring(lensPos, {
@@ -122,17 +126,17 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
 
   // + 버튼은 탭바 '아래 층'에 있다. 루틴 탭으로 오면 탭바가 줄어들며 그 밑에서 미끄러져 나오고,
   // 다른 탭으로 가면 늘어나는 탭바 밑으로 숨어든다.
-  const addShift = addProgress.interpolate({
+  const addShift = addNative.interpolate({
     inputRange: [0, 1],
     outputRange: [-ADD_SPACE, 0],
     extrapolate: 'clamp',
   });
-  const addScale = addProgress.interpolate({
+  const addScale = addNative.interpolate({
     inputRange: [0, 1, 2],
     outputRange: [0.92, 1, 1.08],
   });
   // 완전히 숨었을 때는 그림자·가장자리도 안 보이게
-  const addOpacity = addProgress.interpolate({
+  const addOpacity = addNative.interpolate({
     inputRange: [0, 0.05],
     outputRange: [0, 1],
     extrapolate: 'clamp',

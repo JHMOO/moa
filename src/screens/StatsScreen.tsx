@@ -1,6 +1,15 @@
 import { GlassSurface } from '../components/GlassSurface';
 import { ScreenHeader, eyebrowTextStyle } from '../components/ScreenHeader';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Sharing from 'expo-sharing';
@@ -93,6 +102,15 @@ export function StatsScreen({
 }: StatsScreenProps) {
   const { colors } = useTheme();
   const [period, setPeriod] = useState<StatsPeriod>('week');
+  /**
+   * 넘기기용 앞·뒤 기간 미리보기는 첫 화면이 뜬 뒤 한 박자 늦게 그린다.
+   * (탭을 처음 열 때 지금 기간 하나만 그려 빨리 보이게)
+   */
+  const [previewsReady, setPreviewsReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => startTransition(() => setPreviewsReady(true)), 400);
+    return () => clearTimeout(timer);
+  }, []);
 
   const today = useMemo(() => fromDateKey(todayDateKey), [todayDateKey]);
   /** 지금 보고 있는 주·달·해를 가리키는 기준 날짜 */
@@ -289,7 +307,7 @@ export function StatsScreen({
 
   const renderPreview = (reference: Date | null) => (
     <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
-      {reference && !empty ? (
+      {reference && !empty && previewsReady ? (
         <View style={[styles.content, { marginTop: -previewOffset }]}>{renderBody(reference)}</View>
       ) : null}
     </View>
@@ -642,7 +660,7 @@ function Metric({ label, value, divider }: { label: string; value: string; divid
   );
 }
 
-function WeekRecordRow({
+const WeekRecordRow = memo(function WeekRecordRow({
   stat,
   days,
   today,
@@ -716,7 +734,7 @@ function WeekRecordRow({
       </View>
     </View>
   );
-}
+});
 
 /* ───────────────────────────── 월간 ───────────────────────────── */
 

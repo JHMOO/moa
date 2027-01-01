@@ -1,6 +1,14 @@
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -105,7 +113,17 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   const widget = useWidgetSettings();
   const appReady = store.isReady && fontsReady;
 
+  /** 탭바가 보여 주는 탭 (누르는 즉시 바뀜) */
+  const [barTab, setBarTab] = useState<TabKey>('today');
+  /** 화면에 보이는 탭 — 탭바 애니메이션이 먼저 시작하도록 한 박자 늦게(startTransition) 바뀐다 */
   const [tab, setTab] = useState<TabKey>('today');
+  /** 한 번이라도 연 탭 — 처음 열 때만 화면을 만든다 */
+  const [visited, setVisited] = useState<Record<TabKey, boolean>>({
+    today: true,
+    stats: false,
+    widget: false,
+    settings: false,
+  });
   const [isSheetVisible, setSheetVisible] = useState(false);
   /** 루틴 화면이 보고 있는 날짜 — 과거를 볼 수 있고, 오늘을 넘어가지는 않는다 */
   const [selectedDateKey, setSelectedDateKey] = useState(todayDateKey);
@@ -384,8 +402,12 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   /** 하단 탭 — '루틴' 탭을 누르면 언제나 오늘로 돌아온다 (이미 그 탭이어도) */
   const handleTabChange = useCallback(
     (next: TabKey) => {
-      if (next === 'today') setSelectedDateKey(todayDateKey);
-      setTab(next);
+      setBarTab(next);
+      startTransition(() => {
+        if (next === 'today') setSelectedDateKey(todayDateKey);
+        setVisited((current) => (current[next] ? current : { ...current, [next]: true }));
+        setTab(next);
+      });
     },
     [todayDateKey],
   );
@@ -406,7 +428,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
 
       {appReady ? (
         <View style={[styles.body, { paddingTop: insets.top }]}>
-          {tab === 'today' ? (
+          {/* 한 번 연 탭은 살려 두고 숨기기만 한다 — 탭을 옮길 때 화면을 새로 만들지 않는다 */}
+          <TabPane active={tab === 'today'} visited={visited.today}>
             <RoutineScreen
               routines={store.routines}
               completions={store.completions}
@@ -426,7 +449,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               onAddSuggested={addSuggested}
               layout={appSettings.settings.routineLayout}
             />
-          ) : tab === 'stats' ? (
+          </TabPane>
+          <TabPane active={tab === 'stats'} visited={visited.stats}>
             <DoneIntensityContext.Provider value={doneIntensity}>
               <TargetFailedContext.Provider value={targetFailed}>
                 <StatsScreen
@@ -438,7 +462,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
                 />
               </TargetFailedContext.Provider>
             </DoneIntensityContext.Provider>
-          ) : tab === 'widget' ? (
+          </TabPane>
+          <TabPane active={tab === 'widget'} visited={visited.widget}>
             <WidgetScreen
               routines={store.routines}
               completions={store.completions}
@@ -452,7 +477,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               onSelectAllRoutines={widget.selectAll}
               onToggleCompletion={handleToggle}
             />
-          ) : (
+          </TabPane>
+          <TabPane active={tab === 'settings'} visited={visited.settings}>
             <SettingsScreen
               settings={appSettings.settings}
               bottomPadding={bottomPadding}
@@ -461,7 +487,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               backupState={store.state}
               onRestoreBackup={restoreBackup}
             />
-          )}
+          </TabPane>
         </View>
       ) : (
         <View style={styles.loading}>
@@ -470,10 +496,10 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       )}
 
       <TabBar
-        active={tab}
+        active={barTab}
         bottomInset={insets.bottom}
         onChange={handleTabChange}
-        showAdd={tab === 'today'}
+        showAdd={barTab === 'today'}
         onAdd={openCreateSheet}
       />
 
@@ -525,7 +551,37 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   );
 }
 
+/**
+ * 탭 한 장. 처음 열 때 만들고, 다른 탭으로 가면 숨기기만 한다(display: none).
+ * 숨어 있는 동안에는 마지막으로 그린 화면을 그대로 돌려줘 React 가 다시 그리지 않는다
+ * (루틴을 체크해도 숨은 달성률 화면이 매번 다시 집계되지 않게). 다시 보일 때 한 번 따라잡는다.
+ */
+function TabPane({
+  active,
+  visited,
+  children,
+}: {
+  active: boolean;
+  visited: boolean;
+  children: ReactNode;
+}) {
+  const last = useRef<ReactNode>(null);
+  if (active || last.current === null) last.current = children;
+  if (!visited) return null;
+  return (
+    <View style={active ? styles.pane : styles.hiddenPane} pointerEvents={active ? 'auto' : 'none'}>
+      {last.current}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  pane: {
+    flex: 1,
+  },
+  hiddenPane: {
+    display: 'none',
+  },
   root: {
     flex: 1,
   },

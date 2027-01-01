@@ -9,7 +9,8 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { DatePickerSheet } from './src/components/DatePickerSheet';
 import { RecordSheet } from './src/components/RecordSheet';
 import { rescheduleReminders } from './src/storage/reminders';
-import { AddFab, TabBar, type TabKey } from './src/components/TabBar';
+import { ScrollEdgeFade } from './src/components/ScrollEdgeFade';
+import { TabBar, type TabKey } from './src/components/TabBar';
 import { useAppSettings, type AppSettingsStore } from './src/hooks/useAppSettings';
 import { POINT_COLOR } from './src/storage/appSettings';
 import {
@@ -469,14 +470,15 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         </View>
       )}
 
+      {/* 탭바 아래로 지나가는 콘텐츠를 흐리게 — HIG scroll edge effect */}
+      <ScrollEdgeFade bottomInset={insets.bottom} />
       <TabBar
         active={tab}
         bottomInset={insets.bottom}
         onChange={handleTabChange}
-        hasFab={tab === 'today'}
+        showAdd={tab === 'today'}
+        onAdd={openCreateSheet}
       />
-      {/* + 버튼은 루틴 탭에서만 — 탭바 캡슐 오른쪽에 나란히 */}
-      {tab === 'today' ? <AddFab bottomInset={insets.bottom} onPress={openCreateSheet} /> : null}
 
       <DatePickerSheet
         visible={isDatePickerVisible}

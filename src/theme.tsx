@@ -89,7 +89,7 @@ const lightBase: BasePalette = {
   danger: '#FF3B30',
   track: '#E5E5EA',
 
-  segmentTrack: '#E3E3E8',
+  segmentTrack: 'rgba(118,118,128,0.12)',
   segmentThumb: '#FFFFFF',
   dotEmpty: '#C7C7CC',
 
@@ -109,8 +109,8 @@ const darkBase: BasePalette = {
   fill: '#2C2C2E',
 
   label: '#FFFFFF',
-  secondaryLabel: '#9E9EA4',
-  tertiaryLabel: '#7C7C82',
+  secondaryLabel: '#AEAEB2',
+  tertiaryLabel: '#8E8E93',
 
   separator: '#38383A',
   hairline: '#48484A',
@@ -118,8 +118,8 @@ const darkBase: BasePalette = {
   danger: '#FF453A',
   track: '#2C2C2E',
 
-  segmentTrack: '#1C1C1E',
-  segmentThumb: '#5D5C61',
+  segmentTrack: 'rgba(118,118,128,0.24)',
+  segmentThumb: '#636366',
   dotEmpty: '#3A3A3C',
 
   widget: '#1C1C1E',
@@ -258,7 +258,7 @@ export const TAB_BAR_HEIGHT = 60;
 /** 탭바와 화면 아래 사이 */
 export const TAB_BAR_GAP = 12;
 /** 오른쪽 아래 동그란 + 버튼 크기 */
-export const FAB_SIZE = 56;
+export const FAB_SIZE = 60;
 /** 탭바 캡슐과 + 버튼 사이 간격 */
 export const FAB_GAP = 10;
 

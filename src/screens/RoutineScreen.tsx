@@ -22,6 +22,7 @@ import { WeekStrip, type WeekStripDay } from '../components/WeekStrip';
 import { completionKey, getDayProgress, isCompleted } from '../utils/week';
 import { formatStreak, getRoutineStreakCached } from '../utils/streak';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { GlassSurface } from '../components/GlassSurface';
 import { RoutineRow } from '../components/RoutineRow';
 import type { RoutineDraft } from '../hooks/useRoutineStore';
 import { SortableRoutineList } from '../components/SortableRoutineList';
@@ -548,17 +549,16 @@ export function RoutineScreen({
                   accessibilityRole="button"
                   accessibilityLabel={`선택한 루틴 ${selectedIds.size}개 삭제`}
                   hitSlop={8}
-                  style={({ pressed }) => [
-                    styles.editButton,
-                    {
-                      backgroundColor: colors.danger,
-                      opacity: selectedIds.size === 0 ? 0.35 : pressed ? 0.7 : 1,
-                    },
-                  ]}
+                  style={({ pressed }) => ({
+                    opacity: selectedIds.size === 0 ? 0.4 : 1,
+                    transform: [{ scale: pressed ? 0.94 : 1 }],
+                  })}
                 >
-                  <Text style={[styles.editButtonText, { color: '#FFFFFF' }]}>
-                    {selectedIds.size > 0 ? `삭제 ${selectedIds.size}` : '삭제'}
-                  </Text>
+                  <GlassSurface interactive tint={colors.danger} style={styles.editButton}>
+                    <Text style={[styles.editButtonText, { color: '#FFFFFF' }]}>
+                      {selectedIds.size > 0 ? `삭제 ${selectedIds.size}` : '삭제'}
+                    </Text>
+                  </GlassSurface>
                 </Pressable>
               ) : null}
               <Pressable
@@ -566,22 +566,22 @@ export function RoutineScreen({
                 accessibilityRole="button"
                 accessibilityLabel={isEditing ? '순서 편집 완료' : '순서 편집'}
                 hitSlop={8}
-                style={({ pressed }) => [
-                  styles.editButton,
-                  {
-                    backgroundColor: isEditing ? colors.label : colors.fill,
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
+                style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.94 : 1 }] })}
               >
-                <Text
-                  style={[
-                    styles.editButtonText,
-                    { color: isEditing ? colors.background : colors.secondaryLabel },
-                  ]}
+                <GlassSurface
+                  interactive
+                  tint={isEditing ? colors.tint : undefined}
+                  style={styles.editButton}
                 >
-                  {isEditing ? '완료' : '편집'}
-                </Text>
+                  <Text
+                    style={[
+                      styles.editButtonText,
+                      { color: isEditing ? colors.onTint : colors.label },
+                    ]}
+                  >
+                    {isEditing ? '완료' : '편집'}
+                  </Text>
+                </GlassSurface>
               </Pressable>
             </View>
             {dayRoutines.length > 0 ? (
@@ -894,15 +894,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   editButton: {
-    paddingHorizontal: 12,
-    height: 30,
-    borderRadius: 999,
+    paddingHorizontal: 16,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
   editButtonText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     letterSpacing: -0.2,
   },
   counter: {

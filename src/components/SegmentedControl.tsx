@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { useTheme } from '../theme';
 
@@ -29,7 +22,7 @@ interface SegmentedControlProps<T extends string> {
   large?: boolean;
 }
 
-const PADDING = 2;
+const PADDING = 3;
 
 interface ItemBox {
   x: number;
@@ -37,9 +30,9 @@ interface ItemBox {
 }
 
 /**
- * iOS UISegmentedControl 스타일 세그먼트 — 둥근 트랙 위에서 고른 칸(썸)이 미끄러진다.
- * 그라데이션·그림자 없이 면 대비만으로 "지금 고른 것"을 보여 주고,
- * 고르지 않은 칸 사이에는 얇은 세로 구분선을 둔다.
+ * iOS 26 UISegmentedControl 모양 — 캡슐 트랙 위에서 캡슐 썸이 미끄러진다.
+ * 트랙은 시스템 fill(회색 반투명), 썸은 밝은 면 + 옅은 그림자, 구분선 없음.
+ * 글자색은 모두 label, 고른 칸만 굵게 (시스템과 같다).
  *
  * ★ 썸의 위치·폭은 **각 항목이 실제로 그려진 좌표(onLayout)** 에서 그대로 가져온다.
  *   그래서 라벨이 어디에 있든 그 폭·위치에 정확히 겹쳐 어떤 화면 폭에서도
@@ -85,11 +78,7 @@ export function SegmentedControl<T extends string>({
   const handleItemLayout = (itemIndex: number) => (event: LayoutChangeEvent) => {
     const { x, width } = event.nativeEvent.layout;
     setBoxes((current) => {
-      if (
-        current[itemIndex] &&
-        current[itemIndex].x === x &&
-        current[itemIndex].width === width
-      ) {
+      if (current[itemIndex] && current[itemIndex].x === x && current[itemIndex].width === width) {
         return current;
       }
       const next = current.slice();
@@ -100,13 +89,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <View style={[styles.track, { backgroundColor: colors.segmentTrack }, neu?.inset]}>
-      <View
-        style={[
-          styles.row,
-          compact && styles.rowCompact,
-          large && styles.rowLarge,
-        ]}
-      >
+      <View style={[styles.row, compact && styles.rowCompact, large && styles.rowLarge]}>
         {thumbWidth > 0 ? (
           <Animated.View
             pointerEvents="none"
@@ -125,8 +108,6 @@ export function SegmentedControl<T extends string>({
         {segments.map((segment, itemIndex) => {
           const active = segment.key === value;
           const disabled = segment.disabled === true;
-          const prevActive = itemIndex > 0 && segments[itemIndex - 1].key === value;
-          const showSeparator = itemIndex > 0 && !active && !prevActive;
           return (
             <Pressable
               key={segment.key}
@@ -141,9 +122,6 @@ export function SegmentedControl<T extends string>({
               ]}
               hitSlop={4}
             >
-              {showSeparator ? (
-                <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-              ) : null}
               <Text
                 numberOfLines={1}
                 style={[
@@ -151,8 +129,8 @@ export function SegmentedControl<T extends string>({
                   compact && styles.labelCompact,
                   large && styles.labelLarge,
                   {
-                    color: active ? colors.label : colors.secondaryLabel,
-                    fontWeight: active ? '700' : '500',
+                    color: colors.label,
+                    fontWeight: active ? '600' : '500',
                   },
                 ]}
               >
@@ -171,7 +149,7 @@ export function SegmentedControl<T extends string>({
 
 const styles = StyleSheet.create({
   track: {
-    borderRadius: 11,
+    borderRadius: 999,
     padding: PADDING,
   },
   row: {
@@ -182,7 +160,7 @@ const styles = StyleSheet.create({
     height: 28,
   },
   rowLarge: {
-    height: 40,
+    height: 34,
   },
   label: {
     fontSize: 13,
@@ -195,27 +173,24 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   labelLarge: {
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 19,
   },
   thumb: {
     position: 'absolute',
     top: 0,
     left: 0,
     bottom: 0,
-    borderRadius: 9,
+    borderRadius: 999,
+    shadowColor: '#000000',
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
   },
   item: {
     flex: 1,
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  separator: {
-    position: 'absolute',
-    left: 0,
-    top: '22%',
-    bottom: '22%',
-    width: 1,
   },
 });

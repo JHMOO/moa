@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.2.10",
+          "buildVersion": "98",
+          "date": "2027-01-01T12:05:35Z",
+          "size": 21376154,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b98.ipa",
+          "localizedDescription": "빌드 98 · 1e0c5c4 · feat(ios): Liquid Glass 컨트롤 통일 · 탭바 스와이프 전환 · + 버튼 뿅 애니메이션 · 달성률 가독성 [w55]",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.2.10",
           "buildVersion": "97",
           "date": "2027-01-01T11:45:45Z",
           "size": 21372808,
@@ -31,15 +40,6 @@
           "size": 21104083,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b95.ipa",
           "localizedDescription": "빌드 95 · 7d1ce19 · fix(ios): SideStore 설치 시 서명 프로필에서 App Group 찾기 (위젯 빈 화면)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.8",
-          "buildVersion": "93",
-          "date": "2026-12-21T10:49:50Z",
-          "size": 21093493,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b93.ipa",
-          "localizedDescription": "빌드 93 · bea1ee2 · docs: v1.2.8 변경 기록 — 워치 실시간 현황 2회 증가 수정",
           "minOSVersion": "17.0"
         }
       ],

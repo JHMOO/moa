@@ -1,5 +1,5 @@
 import { ScreenHeader } from '../components/ScreenHeader';
-import { useMemo, useState, type ReactNode } from 'react';
+import { memo, startTransition, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   LayoutAnimation,
   Platform,
@@ -185,44 +185,14 @@ export function WidgetScreen({
   const { colors } = useTheme();
   const today = useMemo(() => fromDateKey(todayDateKey), [todayDateKey]);
 
+  const [previewsReady, setPreviewsReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => startTransition(() => setPreviewsReady(true)), 250);
+    return () => clearTimeout(timer);
+  }, []);
+
   const dateLabel = `${today.getMonth() + 1}월 ${today.getDate()}일 ${WEEKDAY_SHORT[today.getDay()]}`;
   const todayIndex = weekdayIndex(today);
-
-  // 미리보기는 크기마다 자르지 않고 전체 목록을 실어 미리보기가 들어가는 만큼 그린다
-  const todayPayload = useMemo(
-    () =>
-      buildTodayWidgetPayload(routines, completions, { ...settings, todaySize: 'large' }, today),
-    [routines, completions, settings, today],
-  );
-  const statsPayloads = useMemo(
-    () =>
-      Object.fromEntries(
-        (['week', 'month', 'year'] as const).map((period) => [
-          period,
-          buildStatsWidgetPayload(
-            routines,
-            completions,
-            { ...settings, statsSize: 'large', statsPeriod: period },
-            today,
-            counts,
-          ),
-        ]),
-      ),
-    [routines, completions, settings, today, counts],
-  );
-  const dailyById = useMemo(() => {
-    const map = new Map<string, DailyInfo>();
-    for (const routine of routines) {
-      if (typeof routine.dailyTarget !== 'number' || routine.dailyTarget < 1) continue;
-      map.set(routine.id, {
-        target: routine.dailyTarget,
-        mode: routine.targetMode === 'atMost' ? 'atMost' : 'atLeast',
-        today: counts?.[`${todayDateKey}#${routine.id}`] ?? 0,
-      });
-    }
-    return map;
-  }, [routines, counts, todayDateKey]);
-  const dailyOf = (id: string) => dailyById.get(id);
 
   const selectedIds = settings.selectedRoutineIds;
   const selectedCount =
@@ -319,6 +289,87 @@ export function WidgetScreen({
 
       <View style={[styles.divider, { backgroundColor: colors.separator }]} />
 
+      {/* 미리보기 위젯 묶음은 화면이 먼저 뜬 뒤 한 박자 늦게 그린다 (탭 전환 버벅임 방지) */}
+      {previewsReady ? (
+        <WidgetPreviews
+          routines={routines}
+          completions={completions}
+          counts={counts}
+          settings={settings}
+          today={today}
+          todayDateKey={todayDateKey}
+          dateLabel={dateLabel}
+          todayIndex={todayIndex}
+          onToggleCompletion={onToggleCompletion}
+        />
+      ) : (
+        <View style={styles.previewsPlaceholder} />
+      )}
+    </ScrollView>
+  );
+}
+
+/** 종류·크기별 위젯 미리보기 묶음 — 무거운 위젯 집계를 여기서만 한다 */
+const WidgetPreviews = memo(function WidgetPreviews({
+  routines,
+  completions,
+  counts,
+  settings,
+  today,
+  todayDateKey,
+  dateLabel,
+  todayIndex,
+  onToggleCompletion,
+}: {
+  routines: Routine[];
+  completions: CompletionLog;
+  counts: CountLog | undefined;
+  settings: WidgetScreenProps['settings'];
+  today: Date;
+  todayDateKey: string;
+  dateLabel: string;
+  todayIndex: number;
+  onToggleCompletion: WidgetScreenProps['onToggleCompletion'];
+}) {
+  const { colors } = useTheme();
+  // 미리보기는 크기마다 자르지 않고 전체 목록을 실어 미리보기가 들어가는 만큼 그린다
+  const todayPayload = useMemo(
+    () =>
+      buildTodayWidgetPayload(routines, completions, { ...settings, todaySize: 'large' }, today),
+    [routines, completions, settings, today],
+  );
+  const statsPayloads = useMemo(
+    () =>
+      Object.fromEntries(
+        (['week', 'month', 'year'] as const).map((period) => [
+          period,
+          buildStatsWidgetPayload(
+            routines,
+            completions,
+            { ...settings, statsSize: 'large', statsPeriod: period },
+            today,
+            counts,
+          ),
+        ]),
+      ),
+    [routines, completions, settings, today, counts],
+  );
+  const dailyById = useMemo(() => {
+    const map = new Map<string, DailyInfo>();
+    for (const routine of routines) {
+      if (typeof routine.dailyTarget !== 'number' || routine.dailyTarget < 1) continue;
+      map.set(routine.id, {
+        target: routine.dailyTarget,
+        mode: routine.targetMode === 'atMost' ? 'atMost' : 'atLeast',
+        today: counts?.[`${todayDateKey}#${routine.id}`] ?? 0,
+      });
+    }
+    return map;
+  }, [routines, counts, todayDateKey]);
+  const dailyOf = (id: string) => dailyById.get(id);
+
+  return (
+    <>
       {KINDS.map(({ kind, title }) => (
         <View key={kind} style={styles.group}>
           <Text style={[styles.groupTitle, { color: colors.label }]}>{title}</Text>
@@ -338,9 +389,9 @@ export function WidgetScreen({
           />
         </View>
       ))}
-    </ScrollView>
+    </>
   );
-}
+});
 
 /** 한 종류의 위젯을 크기별로 가로로 넘겨 본다. 높이는 지금 보이는 크기에 맞춘다. */
 function KindCarousel({ renderPage }: { renderPage: (size: PreviewSize) => ReactNode }) {
@@ -348,11 +399,23 @@ function KindCarousel({ renderPage }: { renderPage: (size: PreviewSize) => React
   const { width: screenWidth } = useWindowDimensions();
   const pageWidth = screenWidth - SCREEN_PADDING * 2;
   const [index, setIndex] = useState(0);
+  /** 그린 적 있는 페이지 — 보이는 페이지와 바로 옆만 그리고, 넘길 때 늘린다 */
+  const [mounted, setMounted] = useState<ReadonlySet<number>>(() => new Set([0, 1]));
+  const reveal = (center: number) =>
+    setMounted((current) => {
+      if (current.has(center - 1) && current.has(center) && current.has(center + 1)) {
+        return current;
+      }
+      const next = new Set(current);
+      [center - 1, center, center + 1].forEach((i) => i >= 0 && next.add(i));
+      return next;
+    });
   const scale = Math.min(1, pageWidth / PREVIEW_DIMENSIONS.large.width);
   const pageHeight = (size: PreviewSize) => PREVIEW_DIMENSIONS[size].height * scale + LABEL_HEIGHT;
 
   const onEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
+    reveal(next);
     if (next !== index) {
       LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'scaleY'));
       setIndex(next);
@@ -367,9 +430,10 @@ function KindCarousel({ renderPage }: { renderPage: (size: PreviewSize) => React
         nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onEnd}
+        onScrollBeginDrag={() => reveal(index)}
         style={{ width: pageWidth, height: pageHeight(SIZES[index]) }}
       >
-        {SIZES.map((size) => {
+        {SIZES.map((size, pageIndex) => {
           const { width, height } = PREVIEW_DIMENSIONS[size];
           return (
             <View key={size} style={{ width: pageWidth, alignItems: 'center' }}>
@@ -386,7 +450,7 @@ function KindCarousel({ renderPage }: { renderPage: (size: PreviewSize) => React
                     transform: [{ scale }],
                   }}
                 >
-                  {renderPage(size)}
+                  {mounted.has(pageIndex) ? renderPage(size) : null}
                 </View>
               </View>
             </View>
@@ -408,6 +472,9 @@ function KindCarousel({ renderPage }: { renderPage: (size: PreviewSize) => React
 const LABEL_HEIGHT = 20;
 
 const styles = StyleSheet.create({
+  previewsPlaceholder: {
+    height: 600,
+  },
   content: {
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 10,

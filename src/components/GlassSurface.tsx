@@ -4,8 +4,14 @@ import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'reac
 
 import { useTheme } from '../theme';
 
-/** iOS 26 이상 — 진짜 Liquid Glass (UIGlassEffect) 를 쓸 수 있는지 */
-export const GLASS_AVAILABLE = Platform.OS === 'ios' && isLiquidGlassAvailable();
+/**
+ * Liquid Glass 사용 여부.
+ * 2027-01-01 사용자 결정: 모아 디자인과 어울리지 않아 끈다 (불투명 면으로 그린다).
+ * 다시 켜려면 USE_LIQUID_GLASS 만 true 로 바꾸면 된다.
+ */
+const USE_LIQUID_GLASS = false;
+export const GLASS_AVAILABLE =
+  USE_LIQUID_GLASS && Platform.OS === 'ios' && isLiquidGlassAvailable();
 
 interface GlassSurfaceProps {
   style?: StyleProp<ViewStyle>;

@@ -137,10 +137,15 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
   });
   const glass = GLASS_AVAILABLE && !neu;
   const fallbackBar = {
-    backgroundColor: isDark ? 'rgba(44,44,46,0.92)' : 'rgba(255,255,255,0.94)',
+    backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
     borderColor: colors.separator,
     borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000000',
+    shadowOpacity: isDark ? 0.4 : 0.1,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
   };
+  const Container = glass ? GlassContainer : View;
 
   /** 끄는 동안 쓰는 최신 값 (PanResponder 는 한 번만 만든다) */
   const live = useRef({ showAdd, onChange, activeIndex });
@@ -203,12 +208,22 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
     styles.bar,
     { right: Animated.subtract(barRight, SCREEN_PADDING) },
     !glass && fallbackBar,
+    !glass && { overflow: 'visible' as const },
     !glass && neu && { ...neu.raised, borderWidth: 0 },
   ];
   const addStyle = [
     styles.add,
     {
       backgroundColor: glass ? undefined : colors.tint,
+      overflow: glass ? ('hidden' as const) : ('visible' as const),
+      ...(glass
+        ? null
+        : {
+            shadowColor: '#000000',
+            shadowOpacity: 0.25,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 4 },
+          }),
       opacity: addOpacity,
       transform: [{ translateX: addShift }, { scale: addScale }],
     },
@@ -267,7 +282,7 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
 
   return (
     <View pointerEvents="box-none" style={[styles.dock, { bottom: tabBarBottom(bottomInset) }]}>
-      <GlassContainer spacing={18} style={styles.container} pointerEvents="box-none">
+      <Container spacing={18} style={styles.container} pointerEvents="box-none">
         {glass ? (
           <AnimatedGlass
             {...pan.panHandlers}
@@ -314,7 +329,7 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
             </Pressable>
           </Animated.View>
         )}
-      </GlassContainer>
+      </Container>
     </View>
   );
 }

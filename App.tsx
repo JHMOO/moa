@@ -456,6 +456,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
                 <StatsScreen
                   routines={store.routines}
                   completions={store.completions}
+                  counts={store.counts}
                   todayDateKey={todayDateKey}
                   bottomPadding={bottomPadding}
                   onEdit={openEditSheet}

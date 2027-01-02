@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { emojiFont } from '../constants/emojiFont';
 
-import { withAlpha } from '../constants/emojiPalette';
 import type { Routine } from '../models/types';
 import { useTheme } from '../theme';
+import { CARD_HEIGHT, cardBackground, cardFrameStyles, segmentTrack } from './CardFrame';
 import { CheckCircle } from './CheckCircle';
+import { withAlpha } from '../constants/emojiPalette';
 import { FailMark } from './FailMark';
 
-/** 카드 한 장의 높이 — 그리드 배치 계산(SortableRoutineGrid)과 같아야 한다 */
-export const CARD_HEIGHT = 120;
+export { CARD_HEIGHT };
 /** 카드 사이 간격 */
 export const CARD_GAP = 10;
 /** 한 줄에 놓는 카드 수 */
@@ -87,13 +87,9 @@ export const RoutineCard = memo(function RoutineCard({
   const tinted = completed && !editing && !showFail;
   const background = showFail
     ? withAlpha(colors.danger, isDark ? 0.2 : 0.1)
-    : tinted
-      ? withAlpha(color, isDark ? 0.24 : 0.14)
-      : neu
-        ? colors.background
-        : colors.surface;
+    : cardBackground(colors, isDark, !!neu, tinted ? color : null);
   const over = !!progress && progress.mode === 'atMost' && progress.count > progress.target;
-  const track = withAlpha(colors.label, isDark ? 0.14 : 0.08);
+  const track = segmentTrack(colors, isDark);
 
   const body = (
     <>
@@ -240,58 +236,11 @@ function segmentsFor(progress: {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    height: CARD_HEIGHT,
-    borderRadius: 20,
-    padding: 12,
-    justifyContent: 'space-between',
-  },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  emoji: {
-    fontSize: 24,
-    lineHeight: 28,
-  },
+  // 틀·글자 모양은 달성률 탭 기록 카드와 함께 쓴다 (CardFrame)
+  ...cardFrameStyles,
   emojiSmall: {
     fontSize: 14,
     lineHeight: 18,
-  },
-  bottom: {
-    gap: 2,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: -0.3,
-    lineHeight: 18,
-  },
-  foot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  bar: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 2,
-  },
-  segment: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2,
-  },
-  footText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  meta: {
-    fontSize: 11,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
   },
   selectCircle: {
     width: 22,

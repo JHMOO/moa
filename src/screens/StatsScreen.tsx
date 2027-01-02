@@ -10,10 +10,17 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Sharing from 'expo-sharing';
-import { captureRef } from 'react-native-view-shot';
 
 type ScrollViewInstance = React.ComponentRef<typeof ScrollView>;
 
@@ -25,11 +32,10 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { YearRoutineRow } from '../components/StatRoutineRow';
 import { useDoneIntensity, useTargetFailed } from '../components/DoneIntensity';
 import { emojiFont } from '../constants/emojiFont';
-import { readableInk, withAlpha } from '../constants/emojiPalette';
+import { withAlpha } from '../constants/emojiPalette';
 import { formatStreak, getRoutineStreakCached } from '../utils/streak';
 import { usePagerSwipe } from '../hooks/usePageSwipe';
-import type { CompletionLog, ISODateKey, Routine } from '../models/types';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { CompletionLog, CountLog, ISODateKey, Routine } from '../models/types';
 
 import { HAIRLINE, SCREEN_PADDING, useTheme } from '../theme';
 import {
@@ -60,10 +66,19 @@ import {
   yearMonthBuckets,
   type StreakSummary,
 } from '../utils/stats';
+import { CardMenu, type CardMenuAction } from './stats/CardMenu';
+import { DashboardBody, type CardMenuRequest } from './stats/DashboardCards';
+import { buildDashboard, type DashboardData } from './stats/dashboardData';
+import { logUntil, previousSamePoint } from '../utils/dashboard';
+import { RoutineDetailBody } from './stats/RoutineDetail';
+import { ShareSheet } from './stats/ShareSheet';
+import { afterModalClose, captureView, shareImage } from './stats/share';
 
 interface StatsScreenProps {
   routines: Routine[];
   completions: CompletionLog;
+  /** 하루 목표 횟수 루틴의 그날 횟수 — 루틴 세부 달력의 부분 물·하루 평균 */
+  counts?: CountLog;
   /** 오늘의 `YYYY-MM-DD` */
   todayDateKey: string;
   bottomPadding: number;
@@ -83,20 +98,26 @@ function isCurrentPeriod(period: StatsPeriod, reference: Date, today: Date): boo
   return reference.getFullYear() === today.getFullYear();
 }
 
+/** 세부 화면 — 기간 자세히 보기 / 루틴 하나 */
+type Detail = { kind: 'period' } | { kind: 'routine'; routineId: string };
+
 /**
- * 달성률 화면 — Apple HIG 플랫 스타일의 주간 / 월간 / 연간.
+ * 달성률 화면 — 루틴 탭과 같은 카드로 만든 대시보드 (주간 / 월간 / 연간).
  *
- * 위쪽 큰 제목(`달성률`) 바로 아래 `주간 | 월간 | 연간` 세그먼트로 기간을 고르고,
- * 화면을 좌우로 밀면 이전 주 · 이전 달 · 이전 해로 거슬러 올라간다 (미래로는 가지 않는다).
- * 과거를 보고 있을 때는 머리글에 '이번 주로 / 이번 달로 / 올해로' 버튼이 떠서 한 번에 돌아온다.
- * 같은 기간 세그먼트를 한 번 더 누르면 그 자리에서 현재로 돌아온다.
+ * 위쪽 큰 제목(`달성률`) 위 날짜 줄의 ‹ › 또는 화면을 좌우로 밀어 이전 주 · 달 · 해로 간다
+ * (미래로는 가지 않는다). 본문은 히어로 카드(물 찬 동그라미) + 기록 3칸 + 루틴별 기록 카드.
+ * - 카드를 누르면 탭 안에서 세부 화면이 밀려 들어온다 (‹ 달성률 로 돌아온다, 왼쪽 끝을 밀어도 된다).
+ * - 카드를 길게 누르면 이 카드 공유 · 이미지로 저장 · 자세히 보기 메뉴.
+ * - 공유 버튼은 카드로 만든 공유 이미지 시트를 연다.
+ * 달성률 탭에서는 루틴을 고치지 않는다 (보기 전용).
  *
- * 모든 숫자는 기존 기간 집계(utils/periods) · 스트릭(utils/streak) · 하루 집계(utils/week)를
- * 그대로 재사용한다 (utils/stats 의 파생 계산 포함).
+ * 모든 숫자는 기존 기간 집계(utils/periods) · 스트릭(utils/streak) · 하루 집계(utils/week)와
+ * 대시보드 계산(utils/dashboard)을 재사용한다.
  */
 export function StatsScreen({
   routines,
   completions,
+  counts,
   todayDateKey,
   bottomPadding,
 }: StatsScreenProps) {
@@ -143,6 +164,7 @@ export function StatsScreen({
     onSwipe: shiftPeriod,
     canGoNext: !isCurrent,
   });
+  const contentWidth = pageWidth - SCREEN_PADDING * 2;
 
   // 기간이 바뀌면(새 '지금' 화면이 가운데에 그려진 직후) 띠를 가운데로 되돌린다.
   const anchorTime = anchor.getTime();
@@ -177,7 +199,7 @@ export function StatsScreen({
   );
 
   /**
-   * 기간 집계는 무겁다 (완료 기록 전체를 훑는다). 한 화면에 본문·양옆 미리보기로
+   * 기간 집계는 무겁다 (완료 기록 전체를 훑는다). 한 화면에 본문·양옆 미리보기·지난 기간 비교로
    * 같은 기간을 여러 번 그리므로, 기록·루틴·기간이 그대로면 기준 날짜별로 한 번만 계산한다.
    */
   const statCache = useMemo(
@@ -195,7 +217,51 @@ export function StatsScreen({
     return stat;
   };
 
-  /** 루틴 중 가장 긴 연속 기록 — 주간 요약·월간 스트립에 공통 */
+  /**
+   * '지난주보다 +N%p' 의 비교 대상. 지난 기간은 그대로 쓰되, 지금 기간은 지난 기간의
+   * 같은 시점(이맘때)까지의 기록으로 견준다 — 이번 달·올해는 초반에 낮게 시작하기 때문.
+   */
+  const previousStatFor = (reference: Date): PeriodStat => {
+    const previous = shiftAnchor(period, reference, -1);
+    if (!isCurrentPeriod(period, reference, today)) return statFor(previous);
+    const samePoint = previousSamePoint(period, today);
+    return getPeriodStat(
+      period,
+      routines,
+      logUntil(completions, toDateKey(samePoint)),
+      previous,
+      samePoint,
+      startKeys,
+    );
+  };
+
+  /** 카드 대시보드 값 — 같은 이유로 기준 날짜별로 한 번만 만든다 (memo 카드가 다시 안 그려지게) */
+  const dashCache = useMemo(
+    () => new Map<number, DashboardData>(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [period, routines, completions, today, startKeys],
+  );
+  const dashFor = (reference: Date): DashboardData => {
+    const key = reference.getTime();
+    let data = dashCache.get(key);
+    if (!data) {
+      data = buildDashboard({
+        period,
+        reference,
+        today,
+        isCurrent: isCurrentPeriod(period, reference, today),
+        stat: statFor(reference),
+        prevStat: previousStatFor(reference),
+        routines,
+        completions,
+        startKeys,
+      });
+      dashCache.set(key, data);
+    }
+    return data;
+  };
+
+  /** 루틴 중 가장 긴 연속 기록 — 세부 화면의 주간 요약·월간 스트립에 공통 */
   const streak = useMemo<StreakSummary>(
     () => maxStreakAcross(routines, completions, today),
     [routines, completions, today],
@@ -218,54 +284,151 @@ export function StatsScreen({
 
   const empty = routines.length === 0;
 
-  /** 달성 카드 공유 — 지금 보고 있는 기간 화면을 이미지로 찍어 공유 시트를 연다 */
+  /* ── 세부 화면 (탭 안에서 밀려 들어오는 화면) ── */
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const slide = useRef(new Animated.Value(0)).current;
+  const pageWidthRef = useRef(pageWidth);
+  pageWidthRef.current = pageWidth;
+  const openDetail = useCallback(
+    (next: Detail) => {
+      setDetail(next);
+      slide.setValue(0);
+      Animated.timing(slide, {
+        toValue: 1,
+        duration: 340,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    },
+    [slide],
+  );
+  const closeDetail = useCallback(() => {
+    Animated.timing(slide, {
+      toValue: 0,
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) setDetail(null);
+    });
+  }, [slide]);
+  const openPeriodDetail = useCallback(() => openDetail({ kind: 'period' }), [openDetail]);
+  const openRoutineDetail = useCallback(
+    (routineId: string) => openDetail({ kind: 'routine', routineId }),
+    [openDetail],
+  );
+  // 기간을 바꾸면 세부 화면은 닫는다 (세그먼트는 첫 화면에만 있지만 자정 넘김 등 대비)
+  const detailRoutine =
+    detail?.kind === 'routine' ? routines.find((item) => item.id === detail.routineId) : null;
+  useEffect(() => {
+    if (detail?.kind === 'routine' && !detailRoutine) setDetail(null);
+  }, [detail, detailRoutine]);
+
+  /** 세부 화면 왼쪽 끝을 오른쪽으로 밀면 돌아간다 (iOS 뒤로 가기 제스처) */
+  const edgePan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_e, g) =>
+          g.x0 < 28 && g.dx > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderMove: (_e, g) => {
+          const width = pageWidthRef.current || 1;
+          slide.setValue(Math.max(0, Math.min(1, 1 - g.dx / width)));
+        },
+        onPanResponderRelease: (_e, g) => {
+          if (g.dx > pageWidthRef.current * 0.33 || g.vx > 0.5) {
+            closeDetail();
+          } else {
+            Animated.spring(slide, {
+              toValue: 1,
+              useNativeDriver: true,
+              speed: 20,
+              bounciness: 0,
+            }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(slide, { toValue: 1, useNativeDriver: true, speed: 20 }).start();
+        },
+      }),
+    [slide, closeDetail],
+  );
+
+  /* ── 공유 ── */
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const [capturing, setCapturing] = useState(false);
+  const detailScrollRef = useRef<ScrollViewInstance>(null);
+  /** 찍는 중인 화면 — 그 화면에만 제목 줄·브랜드를 넣는다 */
+  const [capturing, setCapturing] = useState<'main' | 'detail' | null>(null);
   const [sharing, setSharing] = useState(false);
-  const shareCard = useCallback(async () => {
-    if (sharing) return;
-    setSharing(true);
-    setCapturing(true);
-    try {
-      // 공유 이미지에만 제목 줄을 넣는다 — 한 프레임 그린 뒤 찍는다.
-      await new Promise((resolve) => setTimeout(resolve, 120));
-      const uri = await captureRef(scrollRef as Parameters<typeof captureRef>[0], {
-        format: 'png',
-        quality: 1,
-        result: 'tmpfile',
-        snapshotContentContainer: true,
-      });
-      setCapturing(false);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'image/png',
-          UTI: 'public.png',
-          dialogTitle: '달성 카드 공유',
-        });
+  /** 지금 화면(또는 세부 화면) 전체를 이미지로 찍어 공유 시트를 연다 — '화면 그대로' */
+  const shareScreen = useCallback(
+    async (which: 'main' | 'detail') => {
+      if (sharing) return;
+      const target = which === 'main' ? scrollRef.current : detailScrollRef.current;
+      if (!target) return;
+      setSharing(true);
+      setCapturing(which);
+      try {
+        // 공유 이미지에만 제목 줄을 넣는다 — 한 프레임 그린 뒤 찍는다.
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        const uri = await captureView(target, { scrollContent: true });
+        setCapturing(null);
+        await shareImage(uri);
+      } catch {
+        // 공유를 취소하거나 찍지 못해도 화면은 그대로 둔다.
+      } finally {
+        setCapturing(null);
+        setSharing(false);
       }
-    } catch {
-      // 공유를 취소하거나 찍지 못해도 화면은 그대로 둔다.
-    } finally {
-      setCapturing(false);
-      setSharing(false);
+    },
+    [sharing],
+  );
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const openShareSheet = useCallback(() => setShareSheetOpen(true), []);
+
+  /** 카드 길게 누르기 메뉴 */
+  const [menu, setMenu] = useState<CardMenuRequest | null>(null);
+  const onMenuAction = useCallback(async (action: CardMenuAction, request: CardMenuRequest) => {
+    setMenu(null);
+    if (action === 'open') {
+      request.onOpen();
+      return;
     }
-  }, [sharing]);
+    try {
+      const uri = await captureView(request.target);
+      await afterModalClose(200);
+      await shareImage(uri, action === 'save' ? '이미지로 저장' : '달성 카드 공유');
+    } catch {
+      // 찍지 못하거나 취소해도 그대로 둔다
+    }
+  }, []);
 
   const renderHeader = (reference: Date, interactive: boolean) => (
     <StatsHeader
       period={period}
       reference={reference}
       today={today}
-      isCurrent={interactive && isCurrentPeriod(period, reference, today)}
-      showBack={interactive && !isCurrentPeriod(period, reference, today)}
+      isCurrent={isCurrentPeriod(period, reference, today)}
+      interactive={interactive}
       onGoToCurrent={goToCurrent}
-      onShare={interactive ? shareCard : undefined}
+      onShift={shiftPeriod}
+      onShare={interactive ? openShareSheet : undefined}
       sharing={sharing}
     />
   );
 
-  /** 한 기간 화면의 본문 (넘겨지는 부분) */
-  const renderBody = (reference: Date) => {
+  /** 한 기간의 카드 대시보드 (넘겨지는 부분) */
+  const renderBody = (reference: Date, interactive: boolean) => (
+    <DashboardBody
+      data={dashFor(reference)}
+      width={contentWidth}
+      onOpenPeriod={interactive ? openPeriodDetail : undefined}
+      onOpenRoutine={interactive ? openRoutineDetail : undefined}
+      onMenu={interactive ? setMenu : undefined}
+    />
+  );
+
+  /** 기간 자세히 보기 — 예전 주간·월간·연간 화면 */
+  const renderPeriodDetail = (reference: Date) => {
     const stat = statFor(reference);
     if (period === 'week') {
       return (
@@ -308,82 +471,188 @@ export function StatsScreen({
   const renderPreview = (reference: Date | null) => (
     <View pointerEvents="none" style={[styles.previewPage, { width: pageWidth }]}>
       {reference && !empty && previewsReady ? (
-        <View style={[styles.content, { marginTop: -previewOffset }]}>{renderBody(reference)}</View>
+        <View style={[styles.content, { marginTop: -previewOffset }]}>
+          {renderBody(reference, false)}
+        </View>
       ) : null}
     </View>
   );
 
-  return (
-    <View style={styles.root} {...panHandlers}>
-      {/* 큰 제목 · 기간 세그먼트는 고정 — 넘기면 글자만 바뀐다 */}
-      {empty ? null : (
-        <View style={styles.fixedHeader}>
-          {renderHeader(anchor, true)}
-          <View style={styles.segmentBar}>
-            <SegmentedControl
-              segments={STATS_PERIODS}
-              value={period}
-              onChange={changePeriod}
-              large
-            />
-          </View>
-        </View>
-      )}
+  /** 루틴 세부에서 처음 보여 줄 달 — 보고 있는 주·달, 연간이면 그해 이번 달(지난해면 12월) */
+  const routineMonth =
+    period === 'year' && anchor.getFullYear() !== today.getFullYear()
+      ? new Date(anchor.getFullYear(), 11, 1)
+      : period === 'year'
+        ? today
+        : anchor;
 
-      <View style={styles.pager}>
+  const brand = (
+    <Text style={[styles.shareBrand, { color: colors.tertiaryLabel }]}>모아 · 매일의 루틴</Text>
+  );
+
+  return (
+    <View style={styles.root}>
+      <Animated.View
+        style={[
+          styles.root,
+          {
+            transform: [
+              {
+                translateX: slide.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, -pageWidth * 0.28],
+                }),
+              },
+            ],
+          },
+        ]}
+        pointerEvents={detail ? 'none' : 'auto'}
+        {...panHandlers}
+      >
+        {/* 큰 제목 · 기간 세그먼트는 고정 — 넘기면 글자만 바뀐다 */}
+        {empty ? null : (
+          <View style={styles.fixedHeader}>
+            {renderHeader(anchor, true)}
+            <View style={styles.segmentBar}>
+              <SegmentedControl
+                segments={STATS_PERIODS}
+                value={period}
+                onChange={changePeriod}
+                large
+              />
+            </View>
+          </View>
+        )}
+
+        <View style={styles.pager}>
+          <Animated.View
+            style={[
+              styles.pagerStrip,
+              {
+                width: pageWidth * 3,
+                left: -pageWidth,
+                transform: [{ translateX }],
+              },
+            ]}
+          >
+            {renderPreview(prevAnchor)}
+            <View style={{ width: pageWidth }}>
+              <ScrollView
+                ref={scrollRef}
+                onScroll={(event) => {
+                  scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+                }}
+                onScrollEndDrag={syncPreviewOffset}
+                onMomentumScrollEnd={syncPreviewOffset}
+                scrollEventThrottle={16}
+                contentContainerStyle={[
+                  styles.content,
+                  capturing === 'main'
+                    ? { paddingBottom: 28, backgroundColor: colors.background }
+                    : { paddingBottom: bottomPadding },
+                ]}
+                showsVerticalScrollIndicator={false}
+              >
+                {empty ? (
+                  <View style={styles.empty}>
+                    <Text style={[styles.emptyTitle, { color: colors.label }]}>
+                      기록할 루틴이 없어요
+                    </Text>
+                    <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
+                      '루틴' 화면에서 루틴을 추가하면 여기에서 기간별 달성률을 볼 수 있어요.
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    {capturing === 'main' ? renderHeader(anchor, false) : null}
+                    {renderBody(anchor, true)}
+                    {capturing === 'main' ? brand : null}
+                  </>
+                )}
+              </ScrollView>
+            </View>
+            {renderPreview(nextAnchor)}
+          </Animated.View>
+        </View>
+      </Animated.View>
+
+      {detail && !empty ? (
         <Animated.View
           style={[
-            styles.pagerStrip,
+            StyleSheet.absoluteFill,
             {
-              width: pageWidth * 3,
-              left: -pageWidth,
-              transform: [{ translateX }],
+              backgroundColor: colors.background,
+              transform: [
+                {
+                  translateX: slide.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [pageWidth, 0],
+                  }),
+                },
+              ],
             },
           ]}
+          {...edgePan.panHandlers}
         >
-          {renderPreview(prevAnchor)}
-          <View style={{ width: pageWidth }}>
-            <ScrollView
-              ref={scrollRef}
-              onScroll={(event) => {
-                scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
-              }}
-              onScrollEndDrag={syncPreviewOffset}
-              onMomentumScrollEnd={syncPreviewOffset}
-              scrollEventThrottle={16}
-              contentContainerStyle={[
-                styles.content,
-                capturing
-                  ? { paddingBottom: 28, backgroundColor: colors.background }
-                  : { paddingBottom: bottomPadding },
-              ]}
-              showsVerticalScrollIndicator={false}
+          <View style={styles.detailBar}>
+            <Pressable
+              onPress={closeDetail}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="달성률로 돌아가기"
+              style={({ pressed }) => [styles.backButton, { opacity: pressed ? 0.5 : 1 }]}
             >
-              {empty ? (
-                <View style={styles.empty}>
-                  <Text style={[styles.emptyTitle, { color: colors.label }]}>
-                    기록할 루틴이 없어요
-                  </Text>
-                  <Text style={[styles.emptyBody, { color: colors.secondaryLabel }]}>
-                    '루틴' 화면에서 루틴을 추가하면 여기에서 기간별 달성률을 볼 수 있어요.
-                  </Text>
-                </View>
-              ) : (
-                <>
-                  {capturing ? renderHeader(anchor, false) : null}
-                  {renderBody(anchor)}
-                  {capturing ? (
-                    <Text style={[styles.shareBrand, { color: colors.tertiaryLabel }]}>
-                      모아 · 매일의 루틴
-                    </Text>
-                  ) : null}
-                </>
-              )}
-            </ScrollView>
+              <Ionicons name="chevron-back" size={24} color={colors.tint} />
+              <Text style={[styles.backText, { color: colors.tint }]}>달성률</Text>
+            </Pressable>
+            <ShareButton onPress={() => shareScreen('detail')} disabled={sharing} />
           </View>
-          {renderPreview(nextAnchor)}
+          <ScrollView
+            ref={detailScrollRef}
+            contentContainerStyle={[
+              styles.content,
+              capturing === 'detail'
+                ? { paddingBottom: 28, backgroundColor: colors.background }
+                : { paddingBottom: bottomPadding },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            {detail.kind === 'period' ? (
+              <>
+                <ScreenHeader
+                  eyebrow={periodEyebrow(period, anchor, today)}
+                  title={
+                    period === 'week' ? '주간 기록' : period === 'month' ? '월간 기록' : '연간 기록'
+                  }
+                />
+                {renderPeriodDetail(anchor)}
+              </>
+            ) : detailRoutine ? (
+              <RoutineDetailBody
+                key={detailRoutine.id}
+                routine={detailRoutine}
+                completions={completions}
+                counts={counts}
+                startKey={startKeys.get(detailRoutine.id) ?? ''}
+                today={today}
+                initialMonth={routineMonth}
+                width={contentWidth}
+              />
+            ) : null}
+            {capturing === 'detail' ? brand : null}
+          </ScrollView>
         </Animated.View>
-      </View>
+      ) : null}
+
+      <CardMenu request={menu} onAction={onMenuAction} onClose={() => setMenu(null)} />
+      <ShareSheet
+        visible={shareSheetOpen && !empty}
+        data={shareSheetOpen && !empty ? dashFor(anchor) : null}
+        onClose={() => setShareSheetOpen(false)}
+        onShareScreen={() => {
+          afterModalClose(300).then(() => shareScreen('main'));
+        }}
+      />
     </View>
   );
 }
@@ -400,6 +669,15 @@ function shiftAnchor(period: StatsPeriod, current: Date, direction: -1 | 1): Dat
   return new Date(current.getFullYear() + direction, 0, 1);
 }
 
+/** 제목 위 기간 줄 — `12월 28일 – 1월 3일` · `2026년 12월` · `2026년` */
+function periodEyebrow(period: StatsPeriod, reference: Date, today: Date): string {
+  if (period === 'month') return `${reference.getFullYear()}년 ${reference.getMonth() + 1}월`;
+  if (period === 'year') return `${reference.getFullYear()}년`;
+  const start = startOfWeek(reference);
+  const prefix = start.getFullYear() !== today.getFullYear() ? `${start.getFullYear()}년 ` : '';
+  return `${prefix}${formatWeekRange(reference)}`;
+}
+
 /** 주간·월간 요약이 함께 쓰는 값 */
 interface StatsSummary {
   streak: StreakSummary;
@@ -407,14 +685,37 @@ interface StatsSummary {
   todayTotal: number;
 }
 
-/** 큰 제목(`달성률`) + 날짜 머리글 + 공유 버튼 (넘겨도 고정) */
+/** 오른쪽 위 둥근 공유 버튼 */
+function ShareButton({ onPress, disabled = false }: { onPress: () => void; disabled?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel="달성 카드 공유"
+      hitSlop={8}
+      style={({ pressed }) => ({
+        opacity: disabled ? 0.5 : 1,
+        transform: [{ scale: pressed ? 0.92 : 1 }],
+      })}
+    >
+      <GlassSurface interactive style={styles.shareButton}>
+        <Ionicons name="share-outline" size={21} color={colors.label} />
+      </GlassSurface>
+    </Pressable>
+  );
+}
+
+/** 큰 제목(`달성률`) + ‹ 기간 › 머리글 + 공유 버튼 (넘겨도 고정) */
 function StatsHeader({
   period,
   reference,
   today,
   isCurrent,
-  showBack,
+  interactive,
   onGoToCurrent,
+  onShift,
   onShare,
   sharing = false,
 }: {
@@ -422,29 +723,51 @@ function StatsHeader({
   reference: Date;
   today: Date;
   isCurrent: boolean;
-  showBack: boolean;
+  /** 화면 머리글(‹ › · 버튼) / 공유 이미지용 글자만 */
+  interactive: boolean;
   onGoToCurrent: () => void;
+  onShift: (direction: -1 | 1) => void;
   onShare?: () => void;
   sharing?: boolean;
 }) {
   const { colors } = useTheme();
-  const eyebrow = useMemo(() => {
-    if (period === 'month') return `${reference.getFullYear()}년 ${reference.getMonth() + 1}월`;
-    if (period === 'year') return `${reference.getFullYear()}년`;
-    const start = startOfWeek(reference);
-    const prefix = start.getFullYear() !== today.getFullYear() ? `${start.getFullYear()}년 ` : '';
-    return `${prefix}${formatWeekRange(reference)}`;
-  }, [period, reference, today]);
-
+  const eyebrow = useMemo(
+    () => periodEyebrow(period, reference, today),
+    [period, reference, today],
+  );
   const backLabel = period === 'week' ? '이번 주로' : period === 'month' ? '이번 달로' : '올해로';
+  const unit = period === 'week' ? '주' : period === 'month' ? '달' : '해';
 
   return (
     <ScreenHeader
       title="달성률"
       eyebrow={
         <>
+          {interactive ? (
+            <Pressable
+              onPress={() => onShift(-1)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`이전 ${unit}`}
+              style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+            >
+              <Ionicons name="chevron-back" size={14} color={colors.secondaryLabel} />
+            </Pressable>
+          ) : null}
           <Text style={[eyebrowTextStyle, { color: colors.secondaryLabel }]}>{eyebrow}</Text>
-          {showBack && !isCurrent ? (
+          {interactive ? (
+            <Pressable
+              onPress={() => onShift(1)}
+              disabled={isCurrent}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`다음 ${unit}`}
+              style={({ pressed }) => ({ opacity: isCurrent ? 0.25 : pressed ? 0.5 : 1 })}
+            >
+              <Ionicons name="chevron-forward" size={14} color={colors.secondaryLabel} />
+            </Pressable>
+          ) : null}
+          {interactive && !isCurrent ? (
             <Pressable
               onPress={onGoToCurrent}
               accessibilityRole="button"
@@ -460,27 +783,7 @@ function StatsHeader({
           ) : null}
         </>
       }
-      right={
-        <>
-          {onShare ? (
-            <Pressable
-              onPress={onShare}
-              disabled={sharing}
-              accessibilityRole="button"
-              accessibilityLabel="달성 카드 공유"
-              hitSlop={8}
-              style={({ pressed }) => ({
-                opacity: sharing ? 0.5 : 1,
-                transform: [{ scale: pressed ? 0.92 : 1 }],
-              })}
-            >
-              <GlassSurface interactive style={styles.shareButton}>
-                <Ionicons name="share-outline" size={21} color={colors.label} />
-              </GlassSurface>
-            </Pressable>
-          ) : null}
-        </>
-      }
+      right={onShare ? <ShareButton onPress={onShare} disabled={sharing} /> : undefined}
     />
   );
 }
@@ -1125,6 +1428,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingBottom: 2,
+  },
+  detailBar: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: SCREEN_PADDING - 8,
+    paddingRight: SCREEN_PADDING,
+    marginTop: 10,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 0,
+  },
+  backText: {
+    fontSize: 17,
+    fontWeight: '500',
+    letterSpacing: -0.3,
   },
   shareText: {
     fontSize: 13.5,

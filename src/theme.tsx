@@ -52,6 +52,8 @@ export interface ThemeColors {
   onTint: string;
   /** 삭제 등 위험 동작 */
   danger: string;
+  /** 좋아진 값 (달성률 '지난주보다 +N%p') — 시스템 그린 */
+  success: string;
   /** 아직 채우지 않은 칸·차트 트랙 */
   track: string;
 
@@ -87,6 +89,7 @@ const lightBase: BasePalette = {
   hairline: '#C6C6C8',
 
   danger: '#FF3B30',
+  success: '#34C759',
   track: '#E5E5EA',
 
   segmentTrack: 'rgba(118,118,128,0.12)',
@@ -116,6 +119,7 @@ const darkBase: BasePalette = {
   hairline: '#48484A',
 
   danger: '#FF453A',
+  success: '#30D158',
   track: '#2C2C2E',
 
   segmentTrack: 'rgba(118,118,128,0.24)',

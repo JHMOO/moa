@@ -10,9 +10,9 @@ import {
   View,
 } from 'react-native';
 
-import { withAlpha } from '../constants/emojiPalette';
 import { useTheme } from '../theme';
 import { WEEKDAY_LABELS, fromDateKey } from '../utils/date';
+import { BUBBLE_RING_WIDTH, BUBBLE_SIZE, bubbleRingSize, bubbleWaterColor } from './WaterBubble';
 
 export interface WeekStripDay {
   /** `YYYY-MM-DD` */
@@ -37,9 +37,9 @@ interface WeekStripProps {
   enabled?: boolean;
 }
 
-const BUBBLE = 40;
-const RING_GAP = 3;
-const RING_WIDTH = 2;
+/** 동그라미 모양은 달성률 탭의 정적 WaterBubble 과 같은 값을 쓴다 */
+const BUBBLE = BUBBLE_SIZE;
+const RING_WIDTH = BUBBLE_RING_WIDTH;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -294,7 +294,7 @@ const DayBubble = memo(function DayBubble({
               style={[
                 styles.water,
                 {
-                  backgroundColor: full ? colors.tint : withAlpha(colors.tint, isDark ? 0.38 : 0.3),
+                  backgroundColor: bubbleWaterColor(colors.tint, isDark, full),
                   height: level.interpolate({
                     inputRange: [0, 1],
                     outputRange: [0, BUBBLE],
@@ -430,7 +430,7 @@ function TodayWater({
   );
 }
 
-const RING = BUBBLE + (RING_GAP + RING_WIDTH) * 2;
+const RING = bubbleRingSize(BUBBLE);
 
 const styles = StyleSheet.create({
   viewport: {

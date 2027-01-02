@@ -25,8 +25,16 @@ export interface Routine {
   sortOrder: number;
   /** 매일 알림 시각 `HH:MM` (없으면 알림 없음). 그날 이미 완료했으면 울리지 않는다. */
   reminderTime?: string;
-  /** 수치 기록 단위 (예: `잔`, `쪽`, `분`). 있으면 기록 시트에서 숫자를 남길 수 있다. */
+  /**
+   * 단위 (예: `mL`, `잔`, `쪽`, `분`). 있으면 기록 시트에서 숫자를 남길 수 있고,
+   * `amountPerAction` 과 함께 '한 번에 얼마'를 나타낸다.
+   */
   unit?: string;
+  /**
+   * 한 번 체크(또는 횟수 +1)할 때의 양 — 단위는 `unit` (예: 500 mL). 없으면 양을 보이지 않는다.
+   * 설정 › 건강 앱 연동에 연결된 루틴은 체크할 때마다 이 양을 건강 앱에 기록한다.
+   */
+  amountPerAction?: number;
   /**
    * 하루 목표 횟수 (1~20). 있으면 누를 때마다 횟수가 1씩 오른다.
    * - `atLeast`: 그날 N회 이상이면 달성 — 넘길수록 달성률 칸 색이 진해진다
@@ -41,18 +49,6 @@ export interface Routine {
   restDays?: number[];
   /** 건강 앱 연동 (iOS) — 그날 합계가 목표 이상이면 앱을 열 때 자동 완료 */
   health?: HealthLink;
-  /**
-   * 건강 앱에 쓰기 (iOS) — 체크·횟수 +1 마다 그 시각에 물 `amountMl` mL 를 기록하고,
-   * 체크 해제·횟수 −1 이면 그날 이 루틴이 쓴 마지막 기록을 지운다. 없으면 쓰지 않는다.
-   */
-  healthWrite?: HealthWrite;
-}
-
-/** 건강 앱에 쓰는 기록 — 지금은 물만 */
-export interface HealthWrite {
-  type: 'water';
-  /** 한 번 체크할 때 쓰는 양 (mL) */
-  amountMl: number;
 }
 
 /** 건강 앱에서 읽는 지표 */

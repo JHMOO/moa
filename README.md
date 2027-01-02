@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.2.21" src="https://img.shields.io/badge/version-1.2.21-2C7FF9?style=flat-square" />
+  <img alt="version 1.2.22" src="https://img.shields.io/badge/version-1.2.22-2C7FF9?style=flat-square" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo%20SDK-58-111111?style=flat-square" />
   <img alt="Android·iOS 홈 위젯" src="https://img.shields.io/badge/%ED%99%88%20%EC%9C%84%EC%A0%AF-Android%C2%B7iOS-2C7FF9?style=flat-square" />
   <img alt="라이트·다크" src="https://img.shields.io/badge/%ED%85%8C%EB%A7%88-%EB%9D%BC%EC%9D%B4%ED%8A%B8%C2%B7%EB%8B%A4%ED%81%AC-111111?style=flat-square" />
@@ -87,7 +87,8 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 ### 기록 (수치 · 메모)
 
 - 루틴을 **길게 누르면** 그날의 기록 시트가 열려요.
-- 루틴마다 단위를 정해 두면(`잔`, `쪽`, `km`, `분` …) `−  5.2  +` 처럼 숫자로 남길 수 있어요.
+- 루틴마다 단위를 정해 두면(`mL`, `잔`, `쪽`, `km`, `분` …) `−  5.2  +` 처럼 숫자로 남길 수 있어요.
+- 루틴 수정의 **한 번에** 칸에 한 번 체크할 때의 양을 적어 둘 수 있어요 (예: `500 mL` → `4회 채우면 2,000 mL`).
 - 숫자를 적으면 그날 완료로도 체크되고, 적은 내용은 루틴 이름 아래 한 줄로 남아요.
 - **하루 목표 횟수** — `물 8잔 이상`처럼 횟수 목표를 정할 수 있어요. 누를 때마다 +1씩 쌓이고, 기록 시트에서 조정해요. 목표에 못 닿으면 빨갛게 표시돼요.
 
@@ -104,7 +105,8 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 ### 건강 앱 연동
 
 - 아이폰 건강 앱의 걸음·운동·물·스트레칭·마음챙김 기록이 목표에 닿으면, 연결해 둔 루틴이 자동으로 완료돼요.
-- 물 마시기 루틴은 **체크할 때마다 마신 양을 건강 앱에 기록**할 수 있어요 (`더 보기 › 체크할 때 건강 앱에 물 기록`, 250·300·500mL). 체크를 풀면 방금 쓴 기록도 지워요.
+- **기록 보내기** — 설정 › 건강 앱 연동에서 **물 · 카페인 · 마음챙김**을 켜고 루틴을 연결하면, 체크(또는 횟수 +1)할 때마다 루틴의 `한 번에` 양만큼 건강 앱에 기록해요 (예: 한 번에 500 mL). 체크를 풀면 방금 쓴 기록도 지워요.
+- 같은 것으로 자동 완료하는 루틴은 기록 보내기에 연결할 수 없어요 (같은 기록을 두 번 세지 않게).
 - 건강 앱 권한이 없는 빌드에서는 연동 메뉴 자체가 보이지 않아요.
 
 ### 달성률
@@ -138,7 +140,8 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - 테마 — **시스템 / 라이트 / 다크** (iOS HIG 팔레트: 다크 바탕 `#000000` · 카드 `#1C1C1E` · 강조 `#0A84FF`, 라이트 바탕 `#F2F2F7` · 카드 `#FFFFFF` · 강조 `#007AFF`)
 - 보기 방식 — **리스트 / 카드(3열 그리드)**
 - 햅틱 진동 켜기 / 끄기
-- 백업 — 내보내기 · 불러오기
+- 건강 앱 연동 — 기록 보내기 (물 · 카페인 · 마음챙김, 아이폰)
+- 백업 — 내보내기 · 불러오기 (마지막으로 내보낸 날 표시)
 
 ### 백업
 
@@ -151,7 +154,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 
 - **iOS 홈 화면 위젯** — 오늘의 루틴 체크와 달성률 위젯, 위젯에서 바로 체크
 - **건강 앱 연동** — 걸음·운동·물·스트레칭·마음챙김으로 자동 완료
-- **건강 앱에 물 기록** — 물 루틴을 체크하면 정한 양을 건강 앱에 남김
+- **건강 앱에 기록 보내기** — 물·카페인·마음챙김, 체크할 때마다 루틴의 한 번에 양만큼 (v1.2.22부터 설정에서)
 - **쉬는 날** 지정과 달성률·위젯 반영
 - **하루 목표 횟수** (이상/이하) — 누를 때마다 +1
 - **카드 보기**와 **이번 주 띠**, **달성 카드 공유**

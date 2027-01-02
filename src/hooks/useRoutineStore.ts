@@ -17,10 +17,15 @@ import type { WidgetToggle } from '../storage/androidWidget';
 import { loadState, saveState } from '../storage/routineStorage';
 import { addDays, fromDateKey, toDateKey, todayKey } from '../utils/date';
 import { hasTarget, isTargetMet, resolveCompletions } from '../utils/targets';
-import type { HealthLink, HealthMetric, HealthWrite, TargetMode } from '../models/types';
+import type { HealthLink, HealthMetric, TargetMode } from '../models/types';
 import { queueHealthWrites } from '../storage/healthWrite';
 import { planHealthWrites } from '../utils/healthSamples';
-import { normalizeHealthWrite } from '../utils/routineOptions';
+import {
+  DEFAULT_HEALTH_SYNC,
+  hasHealthSync,
+  normalizeAmountFields,
+  type HealthSyncSettings,
+} from '../utils/healthSync';
 import { completionKey, getRoutineWeekProgress, getWeekDays } from '../utils/week';
 
 /** 루틴 추가/수정 시 화면에서 받아오는 값 */
@@ -30,8 +35,10 @@ export interface RoutineDraft {
   weeklyGoal: number;
   /** 알림 시각 `HH:MM` — null 이면 알림 끔 (생략하면 그대로 둔다) */
   reminderTime?: string | null;
-  /** 수치 단위 — 빈 문자열이면 지운다 (생략하면 그대로 둔다) */
+  /** 단위 — 빈 문자열이면 지운다 (생략하면 그대로 둔다) */
   unit?: string;
+  /** 한 번에 양 — null 이면 지운다 (생략하면 그대로 둔다) */
+  amountPerAction?: number | null;
   /** 하루 목표 횟수 — null 이면 끔 (생략하면 그대로 둔다) */
   dailyTarget?: number | null;
   targetMode?: TargetMode;
@@ -39,8 +46,6 @@ export interface RoutineDraft {
   restDays?: number[];
   /** 건강 앱 연동 — null 이면 끈다 (생략하면 그대로 둔다) */
   health?: HealthLink | null;
-  /** 체크할 때 건강 앱에 물 기록 — null 이면 끈다 (생략하면 그대로 둔다) */
-  healthWrite?: HealthWrite | null;
 }
 
 /** 초안의 선택 필드(알림·단위)를 루틴에 반영한다 */
@@ -50,10 +55,18 @@ function applyOptional(routine: Routine, draft: RoutineDraft): Routine {
     if (draft.reminderTime) next.reminderTime = draft.reminderTime;
     else delete next.reminderTime;
   }
-  if (draft.unit !== undefined) {
-    const unit = draft.unit.trim().slice(0, 6);
-    if (unit) next.unit = unit;
-    else delete next.unit;
+  if (draft.unit !== undefined || draft.amountPerAction !== undefined) {
+    const fields = normalizeAmountFields({
+      unit: draft.unit ?? next.unit,
+      amountPerAction:
+        draft.amountPerAction === undefined ? next.amountPerAction : draft.amountPerAction,
+    });
+    delete next.unit;
+    delete next.amountPerAction;
+    if (fields.unit) next.unit = fields.unit;
+    // 단위 없는 양은 뜻이 없다
+    if (fields.unit && fields.amountPerAction !== undefined)
+      next.amountPerAction = fields.amountPerAction;
   }
   if (draft.dailyTarget !== undefined) {
     if (draft.dailyTarget && draft.dailyTarget >= 1) {
@@ -68,11 +81,6 @@ function applyOptional(routine: Routine, draft: RoutineDraft): Routine {
     const health = normalizeHealthLink(draft.health);
     if (health) next.health = health;
     else delete next.health;
-  }
-  if (draft.healthWrite !== undefined) {
-    const healthWrite = normalizeHealthWrite(draft.healthWrite);
-    if (healthWrite) next.healthWrite = healthWrite;
-    else delete next.healthWrite;
   }
   if (draft.restDays !== undefined) {
     const restDays = normalizeRestDays(draft.restDays);
@@ -122,13 +130,19 @@ export interface RoutineStoreOptions {
   hapticsEnabled: boolean;
   /** 오늘 (`YYYY-MM-DD`) — '이하' 목표 루틴의 달성 계산에 쓴다 */
   todayDateKey?: string;
+  /** 설정 › 건강 앱 연동 — 체크할 때 건강 앱에 기록할 루틴 */
+  healthSync?: HealthSyncSettings;
 }
 
 /**
  * 루틴 상태 + AsyncStorage 저장을 한 곳에서 관리하는 훅.
  * 화면은 이 훅이 주는 값과 액션만 쓰고, 저장 시점은 신경 쓰지 않는다.
  */
-export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOptions) {
+export function useRoutineStore({
+  hapticsEnabled,
+  todayDateKey,
+  healthSync = DEFAULT_HEALTH_SYNC,
+}: RoutineStoreOptions) {
   const [state, setState] = useState<PersistedState | null>(null);
   const stateRef = useRef<PersistedState | null>(null);
   const loadedRef = useRef<PersistedState | null>(null);
@@ -136,6 +150,8 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
   // 설정이 바뀌어도 액션(useCallback)을 다시 만들지 않도록 ref 로 읽는다.
   const hapticsRef = useRef(hapticsEnabled);
   hapticsRef.current = hapticsEnabled;
+  const healthSyncRef = useRef(healthSync);
+  healthSyncRef.current = healthSync;
 
   /**
    * 진동은 이 함수 한 곳에서만 낸다 — 설정이 꺼져 있으면 아무것도 하지 않는다.
@@ -211,13 +227,14 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
   }, []);
 
   /**
-   * 체크·횟수가 바뀐 뒤 — '체크할 때 건강 앱에 물 기록' 루틴이면 건강 앱에 쓰거나 지운다.
+   * 체크·횟수가 바뀐 뒤 — 설정 › 건강 앱 연동에 연결된 루틴이면 건강 앱에 쓰거나 지운다.
    * 오늘 것만 본다 (지난 날짜를 고칠 때는 건강 앱을 건드리지 않는다).
    * 기다리지 않는다: 실패해도 체크는 그대로다.
    */
   const syncHealthWrites = (prev: PersistedState, next: PersistedState) => {
-    if (!next.routines.some((routine) => routine.healthWrite)) return;
-    queueHealthWrites(planHealthWrites(prev, next, todayKey()));
+    const sync = healthSyncRef.current;
+    if (!hasHealthSync(sync)) return;
+    queueHealthWrites(planHealthWrites(prev, next, todayKey(), sync));
   };
 
   /** 오늘(또는 지정한 날)의 루틴 완료를 켜고 끈다. */
@@ -375,6 +392,30 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
       haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     },
     [commit, haptic],
+  );
+
+  /** 루틴의 '한 번에' 양과 단위만 바꾼다 (설정 › 건강 앱 연동에서 양을 정할 때) */
+  const setRoutineAmount = useCallback(
+    (routineId: string, amountPerAction: number, unit: string) => {
+      const prev = stateRef.current;
+      if (!prev) return;
+      commit({
+        ...prev,
+        routines: prev.routines.map((routine) =>
+          routine.id === routineId
+            ? applyOptional(routine, {
+                title: routine.title,
+                emoji: routine.emoji,
+                weeklyGoal: routine.weeklyGoal,
+                unit,
+                amountPerAction,
+              })
+            : routine,
+        ),
+        updatedAt: Date.now(),
+      });
+    },
+    [commit],
   );
 
   /** 루틴과 그 루틴의 완료·메모 기록을 함께 지운다. */
@@ -700,6 +741,7 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
     applyHealthTotals,
     addRoutine,
     updateRoutine,
+    setRoutineAmount,
     deleteRoutine,
     deleteRoutines,
     restoreRoutines,

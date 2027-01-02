@@ -39,6 +39,8 @@ import { doneIntensity as computeIntensity, isTargetFailed } from './src/utils/t
 import { StatsScreen } from './src/screens/StatsScreen';
 import { WidgetScreen } from './src/screens/WidgetScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { takeLegacyHealthWriteIds } from './src/storage/routineStorage';
+import { mergeLegacyHealthWrite } from './src/utils/healthSync';
 import { drainWidgetToggles, pushWidgetSnapshot } from './src/storage/androidWidget';
 import { resumeLiveActivity } from './src/storage/liveActivity';
 import { buildWidgetSnapshot } from './src/storage/widgetSnapshot';
@@ -109,7 +111,24 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
   const store = useRoutineStore({
     hapticsEnabled: appSettings.settings.haptics,
     todayDateKey,
+    healthSync: appSettings.settings.healthSync,
   });
+
+  // v1.2.21 의 루틴별 '체크할 때 건강 앱에 물 기록' → 설정 › 건강 앱 연동 › 물 (한 번만, 둘 다 읽은 뒤)
+  const { update: updateAppSettings, isReady: appSettingsReady } = appSettings;
+  useEffect(() => {
+    if (!store.isReady || !appSettingsReady) return;
+    let cancelled = false;
+    void takeLegacyHealthWriteIds().then((ids) => {
+      if (cancelled || ids.length === 0) return;
+      updateAppSettings((previous) => ({
+        healthSync: mergeLegacyHealthWrite(previous.healthSync, ids),
+      }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [store.isReady, appSettingsReady, updateAppSettings]);
   const widget = useWidgetSettings();
   const appReady = store.isReady && fontsReady;
 
@@ -140,7 +159,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
 
   // 루틴/설정이 바뀌면 위젯 스냅샷을 다시 만든다. (연속 변경은 180ms로 묶는다)
   useEffect(() => {
-    if (!store.state || !widget.isReady) return;
+    // 앱 설정(건강 앱 연동)을 읽기 전에는 위젯 체크를 합치지 않는다 — 합칠 때 건강 앱에도 기록하므로
+    if (!store.state || !widget.isReady || !appSettingsReady) return;
     // '이하' 목표 루틴의 달성은 횟수로 계산된 로그를 써야 위젯에도 맞게 보인다
     const persisted = { ...store.state, completions: store.completions };
     const applyToggles = store.applyWidgetToggles;
@@ -178,6 +198,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
     todayDateKey,
     store.state,
     widget.isReady,
+    appSettingsReady,
     widget.settings,
     isDark,
     colors.tint,
@@ -190,7 +211,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
    */
   const { isReady: storeReady, applyWidgetToggles } = store;
   useEffect(() => {
-    if (!storeReady) return;
+    if (!storeReady || !appSettingsReady) return;
     let cancelled = false;
 
     const sync = () => {
@@ -216,7 +237,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
       cancelled = true;
       subscription.remove();
     };
-  }, [storeReady, applyWidgetToggles]);
+  }, [storeReady, appSettingsReady, applyWidgetToggles]);
 
   /**
    * 건강 앱 연동 (iOS) — 연동한 루틴이 있으면 앱을 열 때·돌아올 때 오늘 합계를 읽어
@@ -484,6 +505,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
               settings={appSettings.settings}
               bottomPadding={bottomPadding}
               onUpdate={appSettings.update}
+              routines={store.routines}
+              onSetRoutineAmount={store.setRoutineAmount}
               onFillTestRoutines={store.fillTestRoutines}
               backupState={store.state}
               onRestoreBackup={restoreBackup}
@@ -519,6 +542,8 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         key={sheetSession}
         visible={isSheetVisible}
         editing={editingRoutine}
+        routines={store.routines}
+        healthSync={appSettings.settings.healthSync}
         onClose={closeSheet}
         onSave={handleSave}
         onDelete={(routineId) => deleteWithUndo([routineId])}

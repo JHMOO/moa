@@ -165,6 +165,40 @@ export const RADIUS = {
 /** 화면 가장자리 여백 */
 export const SCREEN_PADDING = 18;
 
+/**
+ * 폼 화면(루틴 추가/수정 · 설정)의 여백 — 두 화면이 같은 값만 쓴다 (2027-01-02 사용자 승인 시안).
+ *
+ *   화면 바깥 18 · 카드 안 16(가로·세로) · 섹션 제목 → 카드 10 · 카드 → 다음 섹션 제목 26 ·
+ *   목록 한 줄 52 (구분선은 양쪽 16 들여서) · 작은 라벨 → 컨트롤 8 · 한 카드 안 컨트롤 묶음 사이 16 + 구분선
+ */
+export const SPACE = {
+  /** 화면 가장자리 (= SCREEN_PADDING) */
+  screen: SCREEN_PADDING,
+  /** 카드 안쪽 여백 — 가로·세로 */
+  cardInset: 16,
+  /** 섹션 제목(20pt) → 그 카드 */
+  titleToCard: 10,
+  /** 카드 → 다음 섹션 제목 */
+  sectionGap: 26,
+  /** 큰 제목 머리글 → 첫 내용 */
+  headerToContent: 16,
+  /** 목록 한 줄 높이 */
+  row: 52,
+  /** 제목 + 설명 두 줄짜리 목록 한 줄 */
+  rowTall: 64,
+  /** 작은 라벨(12pt) → 그 컨트롤 */
+  labelToControl: 8,
+  /** 한 카드 안 컨트롤 묶음 사이 (가운데에 구분선) */
+  group: 16,
+  /** 나란한 타일·버튼·칸 사이 */
+  gap: 10,
+  /** 작은 칸(이모지·요일·단위 칩) 사이 */
+  cell: 6,
+} as const;
+
+/** 폼 화면 카드 모서리 */
+export const FORM_CARD_RADIUS = 20;
+
 /** 0.5pt 구분선 — iOS inset grouped 의 헤어라인 */
 export const HAIRLINE = 0.5;
 

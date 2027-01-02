@@ -1,10 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import {
+  DEFAULT_HEALTH_SYNC,
+  normalizeHealthSync,
+  type HealthSyncSettings,
+} from '../utils/healthSync';
+
 /**
- * 앱 설정 — 테마 · 햅틱.
+ * 앱 설정 — 테마 · 루틴 보기 · 햅틱 · 건강 앱 연동(기록 보내기) · 마지막 백업.
  *
  * - 테마: 시스템(아이폰 설정을 따름) / 라이트 / 다크.
  * - 햅틱: 체크할 때 가볍게 울리는 진동.
+ * - 건강 앱 연동: 물·카페인·마음챙김마다 켜짐 + 연결한 루틴 (utils/healthSync.ts).
  *
  * 포인트 색은 앱 아이콘(모아, 파란 점)의 색으로 고정돼 있다 (`POINT_COLOR`).
  * 설정에서 고르지 않으므로 저장하지도 않는다.
@@ -47,6 +54,10 @@ export interface AppSettings {
   haptics: boolean;
   /** 루틴 탭 보기 방식 */
   routineLayout: RoutineLayout;
+  /** 건강 앱에 기록 보내기 — 항목마다 켜짐 + 연결한 루틴 */
+  healthSync: HealthSyncSettings;
+  /** 마지막으로 백업을 내보낸 시각 (epoch ms) — 모르면 null */
+  lastBackupAt: number | null;
 }
 
 export const APP_SETTINGS_KEY = 'daily-routine-app:app-settings';
@@ -55,6 +66,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   themeMode: 'system',
   haptics: true,
   routineLayout: 'card',
+  healthSync: DEFAULT_HEALTH_SYNC,
+  lastBackupAt: null,
 };
 
 function isThemeMode(value: unknown): value is ThemeMode {
@@ -85,6 +98,11 @@ export async function loadAppSettings(): Promise<AppSettings> {
         candidate.routineLayout === 'list' || candidate.routineLayout === 'card'
           ? candidate.routineLayout
           : DEFAULT_APP_SETTINGS.routineLayout,
+      healthSync: normalizeHealthSync(candidate.healthSync),
+      lastBackupAt:
+        typeof candidate.lastBackupAt === 'number' && Number.isFinite(candidate.lastBackupAt)
+          ? candidate.lastBackupAt
+          : null,
     };
   } catch (error) {
     console.warn('[settings] 설정을 읽지 못했습니다. 기본값으로 시작합니다.', error);

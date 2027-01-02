@@ -1,4 +1,5 @@
-import type { HealthWrite, TargetMode } from '../models/types';
+import type { TargetMode } from '../models/types';
+import { formatAmount } from './healthSync';
 
 /**
  * 루틴 추가/수정 시트의 '반복 · 목표' 줄 — 화면 없이 테스트할 수 있는 순수 함수만 둔다.
@@ -99,49 +100,85 @@ export function clampDailyTarget(value: number): number {
   return Math.max(MIN_DAILY_TARGET, Math.min(MAX_DAILY_TARGET, Math.round(value)));
 }
 
-/** '더 보기' 줄 요약 — 켜 둔 것만, 없으면 어떤 칸이 있는지 */
-export function moreSummary(options: {
-  healthLabel?: string | null;
-  unit?: string;
-  healthWrite?: HealthWrite | null;
-  healthUsable: boolean;
-}): string {
-  const parts: string[] = [];
-  if (options.healthUsable && options.healthLabel) parts.push(`${options.healthLabel} 자동 완료`);
-  if (options.healthUsable && options.healthWrite)
-    parts.push(`물 ${options.healthWrite.amountMl}mL 기록`);
-  if (options.unit) parts.push(`단위 ${options.unit}`);
-  if (parts.length > 0) return parts.join(' · ');
-  return options.healthUsable ? '건강 앱 · 수치 기록' : '수치 기록';
+/* ── 목표: 하루에 물방울 N개 ── */
+
+/**
+ * 물방울 개수 ↔ 저장 값.
+ * 물방울 1개 + 이상 = 한 번 체크 (`dailyTarget` 없음), 그 밖에는 `dailyTarget` = 물방울 수.
+ * (1개 + 이하 = '하루 1회 이하' — 예: 커피 한 잔만)
+ */
+export function dropsOf(dailyTarget: number | null): number {
+  return dailyTarget === null || dailyTarget < 1 ? 1 : clampDailyTarget(dailyTarget);
 }
 
-/** 수정할 때 '더 보기'를 처음부터 펼쳐 둘지 — 건강 앱 연동이나 단위를 이미 쓰고 있으면 */
-export function shouldExpandMore(routine: {
-  health?: unknown;
-  unit?: string;
-  healthWrite?: unknown;
-}): boolean {
-  return Boolean(routine.health || routine.unit || routine.healthWrite);
+export function dailyTargetOf(drops: number, mode: TargetMode): number | null {
+  const count = clampDailyTarget(drops);
+  return count === 1 && mode === 'atLeast' ? null : count;
 }
 
-/* ── 건강 앱에 물 기록 ── */
+/** 물방울을 몇 개까지 하나하나 그릴지 — 넘으면 물방울 하나 + `×N` */
+export const MAX_VISIBLE_DROPS = 8;
 
-export const WATER_PRESETS_ML = [250, 300, 500] as const;
-export const WATER_STEP_ML = 50;
-export const WATER_MIN_ML = 50;
-export const WATER_MAX_ML = 2000;
-export const DEFAULT_WATER_ML = 250;
-
-export function clampWaterMl(value: number): number {
-  const stepped = Math.round(value / 10) * 10;
-  return Math.max(WATER_MIN_ML, Math.min(WATER_MAX_ML, stepped));
+/** 이상·이하 고르기를 보여 줄지 — 2개 이상이거나, 이미 '이하'인 1개 */
+export function showsTargetMode(drops: number, mode: TargetMode): boolean {
+  return drops > 1 || mode === 'atMost';
 }
 
-/** 저장된 값 검사 — 잘못된 값은 버린다 */
-export function normalizeHealthWrite(value: unknown): HealthWrite | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const { type, amountMl } = value as { type?: unknown; amountMl?: unknown };
-  if (type !== 'water') return undefined;
-  if (typeof amountMl !== 'number' || !Number.isFinite(amountMl) || amountMl <= 0) return undefined;
-  return { type: 'water', amountMl: clampWaterMl(amountMl) };
+/* ── 한 번에: 양 + 단위 ── */
+
+/** 단위 칩 (마지막 '직접'은 화면이 따로 그린다) */
+export const UNIT_CHOICES = ['mL', '잔', '정', '분', '쪽', 'km', '회'] as const;
+
+const UNIT_RULES: Record<string, { step: number; initial: number; max: number }> = {
+  mL: { step: 50, initial: 250, max: 5000 },
+  L: { step: 0.1, initial: 0.5, max: 10 },
+  mg: { step: 10, initial: 100, max: 2000 },
+  km: { step: 0.5, initial: 1, max: 200 },
+  분: { step: 5, initial: 10, max: 600 },
+  쪽: { step: 5, initial: 10, max: 2000 },
+};
+const DEFAULT_RULE = { step: 1, initial: 1, max: 999 };
+
+function ruleOf(unit: string) {
+  return UNIT_RULES[unit] ?? DEFAULT_RULE;
+}
+
+/** 단위를 처음 고를 때의 한 번 양 */
+export function defaultAmount(unit: string): number {
+  return ruleOf(unit).initial;
+}
+
+/** −/+ 한 번 — 분은 10분 아래에서는 1분씩 */
+export function stepAmount(value: number | null, unit: string, direction: 1 | -1): number | null {
+  const rule = ruleOf(unit);
+  if (value === null) return direction > 0 ? rule.initial : null;
+  const step = unit === '분' && (value < 10 || (value === 10 && direction < 0)) ? 1 : rule.step;
+  const next = Math.round((value + step * direction) * 10) / 10;
+  if (next <= 0) return null;
+  return Math.min(rule.max, next);
+}
+
+/** 직접 입력한 숫자 — 0 이하·이상한 값은 비운다 */
+export function parseAmount(text: string, unit: string): number | null {
+  const value = Number(text.replace(/,/g, '').replace(/\s/g, ''));
+  if (!text.trim() || !Number.isFinite(value) || value <= 0) return null;
+  return Math.min(ruleOf(unit).max, Math.round(value * 10) / 10);
+}
+
+/**
+ * '한 번에' 아래 도움말 — `4회 채우면 2,000 mL`, `한 번 체크하면 500 mL`, `하루 2회까지 300 mg`.
+ * 양이나 단위가 없으면 null.
+ */
+export function amountHelper(
+  dailyTarget: number | null,
+  mode: TargetMode,
+  amount: number | null,
+  unit: string,
+): string | null {
+  if (amount === null || !unit) return null;
+  if (dailyTarget === null) return `한 번 체크하면 ${formatAmount(amount, unit)}`;
+  const total = formatAmount(Math.round(amount * dailyTarget * 10) / 10, unit);
+  return mode === 'atMost'
+    ? `하루 ${dailyTarget}회까지 ${total}`
+    : `${dailyTarget}회 채우면 ${total}`;
 }

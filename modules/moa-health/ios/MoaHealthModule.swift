@@ -1,10 +1,10 @@
 import ExpoModulesCore
 import HealthKit
 
-/// 건강 앱(HealthKit) 통로 — 루틴 자동 완료(읽기)와, 물 마시기 체크 기록(쓰기).
+/// 건강 앱(HealthKit) 통로 — 루틴 자동 완료(읽기)와, 설정 › 건강 앱 연동의 체크 기록(쓰기).
 ///
-/// 쓰기는 물(dietaryWater) 하나뿐이고, 사용자가 루틴에서 '체크할 때 건강 앱에 물 기록'을
-/// 켰을 때만 쓰기 권한을 묻는다 (requestWriteAuthorization).
+/// 쓰기는 물(dietaryWater, mL) · 카페인(dietaryCaffeine, mg) · 마음챙김(mindfulSession, 분) 세 가지이고,
+/// 사용자가 설정에서 그 항목을 켰을 때 그 항목만 쓰기 권한을 묻는다 (requestWriteAuthorization).
 ///
 /// 하루(`YYYY-MM-DD`, 기기 시간대) 합계만 읽는다.
 ///   steps    : 걸음 수
@@ -26,8 +26,19 @@ public class MoaHealthModule: Module {
     return types
   }
 
-  private var waterType: HKQuantityType? {
-    HKQuantityType.quantityType(forIdentifier: .dietaryWater)
+  /// 쓰기 항목 이름 → HealthKit 형식
+  private func writeType(_ name: String) -> HKSampleType? {
+    switch name {
+    case "water": return HKQuantityType.quantityType(forIdentifier: .dietaryWater)
+    case "caffeine": return HKQuantityType.quantityType(forIdentifier: .dietaryCaffeine)
+    case "mindful": return HKCategoryType.categoryType(forIdentifier: .mindfulSession)
+    default: return nil
+    }
+  }
+
+  /// 이 앱이 쓸 수 있는 모든 형식 — 지우기는 어느 형식의 샘플인지 모르므로 차례로 찾는다
+  private var allWriteTypes: [HKSampleType] {
+    ["water", "caffeine", "mindful"].compactMap { writeType($0) }
   }
 
   private static func parseISO(_ text: String) -> Date? {
@@ -61,13 +72,15 @@ public class MoaHealthModule: Module {
       }
     }
 
-    /// 물 쓰기 권한(+ 기존 읽기 권한)을 묻는다. 이미 답했으면 창 없이 끝난다.
-    AsyncFunction("requestWriteAuthorization") { (promise: Promise) in
-      guard HKHealthStore.isHealthDataAvailable(), let water = self.waterType else {
-        promise.resolve("이 기기에서는 건강 앱을 쓸 수 없어요")
+    /// 켠 항목의 쓰기 권한(+ 기존 읽기 권한)을 묻는다. 이미 답했으면 창 없이 끝난다.
+    AsyncFunction("requestWriteAuthorization") { (types: [String], promise: Promise) in
+      let share = Set(types.compactMap { self.writeType($0) })
+      guard HKHealthStore.isHealthDataAvailable(), !share.isEmpty else {
+        promise.resolve(
+          HKHealthStore.isHealthDataAvailable() ? "ok" : "이 기기에서는 건강 앱을 쓸 수 없어요")
         return
       }
-      self.store.requestAuthorization(toShare: [water], read: self.readTypes) { success, error in
+      self.store.requestAuthorization(toShare: share, read: self.readTypes) { success, error in
         if let error = error {
           promise.resolve(error.localizedDescription)
         } else {
@@ -76,41 +89,77 @@ public class MoaHealthModule: Module {
       }
     }
 
-    /// 물 `ml` mL 를 그 시각에 기록한다. 쓴 샘플의 UUID, 실패하면 빈 문자열.
-    AsyncFunction("saveWater") { (ml: Double, dateISO: String, promise: Promise) in
-      guard HKHealthStore.isHealthDataAvailable(), let water = self.waterType, ml > 0 else {
+    /// 양을 그 시각에 기록한다 — water(mL) · caffeine(mg). 쓴 샘플의 UUID, 실패하면 빈 문자열.
+    AsyncFunction("saveQuantity") { (name: String, value: Double, dateISO: String, promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable(), value > 0,
+        let type = self.writeType(name) as? HKQuantityType
+      else {
         promise.resolve("")
         return
       }
+      let unit: HKUnit = name == "caffeine" ? .gramUnit(with: .milli) : .literUnit(with: .milli)
       let date = Self.parseISO(dateISO) ?? Date()
-      let quantity = HKQuantity(unit: .literUnit(with: .milli), doubleValue: ml)
-      let sample = HKQuantitySample(type: water, quantity: quantity, start: date, end: date)
+      let sample = HKQuantitySample(
+        type: type, quantity: HKQuantity(unit: unit, doubleValue: value), start: date, end: date)
       self.store.save(sample) { success, error in
         if success {
           promise.resolve(sample.uuid.uuidString)
         } else {
-          NSLog("[MoaHealth] saveWater failed: \(error?.localizedDescription ?? "unknown")")
+          NSLog("[MoaHealth] saveQuantity(\(name)) failed: \(error?.localizedDescription ?? "unknown")")
           promise.resolve("")
         }
       }
     }
 
-    /// 이 앱이 쓴 물 샘플 하나를 UUID 로 지운다. 지웠으면 true.
+    /// `minutes` 분짜리 마음챙김 기록 — `endISO` 에 끝나고 그만큼 앞에서 시작한다.
+    AsyncFunction("saveMindful") { (minutes: Double, endISO: String, promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable(), minutes > 0,
+        let type = self.writeType("mindful") as? HKCategoryType
+      else {
+        promise.resolve("")
+        return
+      }
+      let end = Self.parseISO(endISO) ?? Date()
+      let start = end.addingTimeInterval(-minutes * 60)
+      let sample = HKCategorySample(
+        type: type, value: HKCategoryValue.notApplicable.rawValue, start: start, end: end)
+      self.store.save(sample) { success, error in
+        if success {
+          promise.resolve(sample.uuid.uuidString)
+        } else {
+          NSLog("[MoaHealth] saveMindful failed: \(error?.localizedDescription ?? "unknown")")
+          promise.resolve("")
+        }
+      }
+    }
+
+    /// 이 앱이 쓴 샘플 하나를 UUID 로 지운다 (물·카페인·마음챙김 중 어느 것이든). 지웠으면 true.
     /// (HealthKit 은 다른 앱이 쓴 샘플은 지우게 두지 않는다)
     AsyncFunction("deleteSample") { (uuid: String, promise: Promise) in
-      guard HKHealthStore.isHealthDataAvailable(), let water = self.waterType,
-        let id = UUID(uuidString: uuid)
-      else {
+      guard HKHealthStore.isHealthDataAvailable(), let id = UUID(uuidString: uuid) else {
         promise.resolve(false)
         return
       }
       let predicate = HKQuery.predicateForObject(with: id)
-      self.store.deleteObjects(of: water, predicate: predicate) { success, count, error in
-        if !success {
-          NSLog("[MoaHealth] deleteSample failed: \(error?.localizedDescription ?? "unknown")")
+      var remaining = self.allWriteTypes
+      func next() {
+        guard !remaining.isEmpty else {
+          promise.resolve(false)
+          return
         }
-        promise.resolve(success && count > 0)
+        let type = remaining.removeFirst()
+        self.store.deleteObjects(of: type, predicate: predicate) { success, count, error in
+          if success && count > 0 {
+            promise.resolve(true)
+            return
+          }
+          if let error = error {
+            NSLog("[MoaHealth] deleteSample(\(type.identifier)) failed: \(error.localizedDescription)")
+          }
+          next()
+        }
       }
+      next()
     }
 
     /// 앱 서명에 HealthKit 권한이 들어 있는지 (AltStore 가 빼면 false)

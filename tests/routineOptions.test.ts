@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  clampWaterMl,
+  amountHelper,
   clampWeeklyGoal,
+  dailyTargetOf,
+  dropsOf,
   maxWeeklyGoal,
-  moreSummary,
-  normalizeHealthWrite,
+  parseAmount,
   repeatModeOf,
   repeatSummary,
   restDaysLabel,
-  shouldExpandMore,
+  showsTargetMode,
+  stepAmount,
   targetSummary,
   toggleRestDay,
   weeklyGoalForMode,
@@ -64,34 +66,39 @@ test('목표 요약: 한 번 체크 · N회 이상 · N회 이하', () => {
   assert.equal(targetSummary(1, 'atMost'), '1회 이하');
 });
 
-test('더 보기 요약과 처음 펼침', () => {
-  assert.equal(moreSummary({ healthUsable: true }), '건강 앱 · 수치 기록');
-  assert.equal(moreSummary({ healthUsable: false }), '수치 기록');
-  assert.equal(
-    moreSummary({
-      healthUsable: true,
-      healthLabel: '걸음',
-      unit: '잔',
-      healthWrite: { type: 'water', amountMl: 300 },
-    }),
-    '걸음 자동 완료 · 물 300mL 기록 · 단위 잔',
-  );
-  // 건강 앱을 못 쓰는 설치에서는 건강 항목을 보여 주지 않는다
-  assert.equal(moreSummary({ healthUsable: false, healthLabel: '물', unit: '잔' }), '단위 잔');
-  assert.equal(shouldExpandMore({}), false);
-  assert.equal(shouldExpandMore({ unit: '쪽' }), true);
-  assert.equal(shouldExpandMore({ health: { metric: 'steps', goal: 6000 } }), true);
+test('물방울 ↔ 하루 목표: 1개 + 이상 = 한 번 체크, 1개 + 이하 = 하루 1회 이하', () => {
+  assert.equal(dropsOf(null), 1);
+  assert.equal(dropsOf(4), 4);
+  assert.equal(dropsOf(99), 20);
+  assert.equal(dailyTargetOf(1, 'atLeast'), null);
+  assert.equal(dailyTargetOf(1, 'atMost'), 1);
+  assert.equal(dailyTargetOf(4, 'atLeast'), 4);
+  assert.equal(dailyTargetOf(0, 'atLeast'), null);
+  assert.equal(showsTargetMode(1, 'atLeast'), false);
+  assert.equal(showsTargetMode(1, 'atMost'), true);
+  assert.equal(showsTargetMode(2, 'atLeast'), true);
 });
 
-test('물 기록 설정 검사', () => {
-  assert.deepEqual(normalizeHealthWrite({ type: 'water', amountMl: 250 }), {
-    type: 'water',
-    amountMl: 250,
-  });
-  assert.equal(normalizeHealthWrite({ type: 'coffee', amountMl: 250 }), undefined);
-  assert.equal(normalizeHealthWrite({ type: 'water', amountMl: -1 }), undefined);
-  assert.equal(normalizeHealthWrite(null), undefined);
-  assert.equal(clampWaterMl(10), 50);
-  assert.equal(clampWaterMl(99999), 2000);
-  assert.equal(clampWaterMl(333), 330);
+test('한 번에 양: 단위별 −/+ 간격과 직접 입력', () => {
+  assert.equal(stepAmount(null, 'mL', 1), 250);
+  assert.equal(stepAmount(null, 'mL', -1), null);
+  assert.equal(stepAmount(500, 'mL', 1), 550);
+  assert.equal(stepAmount(50, 'mL', -1), null);
+  assert.equal(stepAmount(1, '잔', 1), 2);
+  assert.equal(stepAmount(10, '분', -1), 9);
+  assert.equal(stepAmount(10, '분', 1), 15);
+  assert.equal(stepAmount(1, 'km', 1), 1.5);
+  assert.equal(parseAmount('1,500', 'mL'), 1500);
+  assert.equal(parseAmount('0', 'mL'), null);
+  assert.equal(parseAmount('abc', 'mL'), null);
+  assert.equal(parseAmount('', 'mL'), null);
+});
+
+test('한 번에 도움말: 목표를 채우면 얼마', () => {
+  assert.equal(amountHelper(4, 'atLeast', 500, 'mL'), '4회 채우면 2,000 mL');
+  assert.equal(amountHelper(null, 'atLeast', 500, 'mL'), '한 번 체크하면 500 mL');
+  assert.equal(amountHelper(2, 'atMost', 150, 'mg'), '하루 2회까지 300 mg');
+  assert.equal(amountHelper(3, 'atLeast', 1, '잔'), '3회 채우면 3잔');
+  assert.equal(amountHelper(4, 'atLeast', null, 'mL'), null);
+  assert.equal(amountHelper(4, 'atLeast', 500, ''), null);
 });

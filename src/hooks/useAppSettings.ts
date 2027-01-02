@@ -36,9 +36,16 @@ export function useAppSettings() {
     });
   }, [settings]);
 
-  const update = useCallback((patch: Partial<AppSettings>) => {
-    setSettings((previous) => ({ ...previous, ...patch }));
-  }, []);
+  /** 값 일부를 바꾼다 — 앞 값에 기대는 변경(건강 앱 연동 목록 등)은 함수로 넘긴다 */
+  const update = useCallback(
+    (patch: Partial<AppSettings> | ((previous: AppSettings) => Partial<AppSettings>)) => {
+      setSettings((previous) => ({
+        ...previous,
+        ...(typeof patch === 'function' ? patch(previous) : patch),
+      }));
+    },
+    [],
+  );
 
   return { settings, isReady, update };
 }

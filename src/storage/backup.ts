@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
 import type { PersistedState } from '../models/types';
+import { legacyHealthWriteIds } from '../utils/healthSync';
 import { normalizeState } from './routineStorage';
 
 /**
@@ -47,7 +48,13 @@ export async function exportBackup(state: PersistedState): Promise<void> {
 }
 
 export type ImportResult =
-  { ok: true; state: PersistedState } | { ok: false; reason: 'cancelled' | 'invalid' | 'newer' };
+  | {
+      ok: true;
+      state: PersistedState;
+      /** 예전(v1.2.21) 백업에서 '체크할 때 건강 앱에 물 기록'을 켜 둔 루틴 — 설정 › 건강 앱 연동 › 물로 옮긴다 */
+      legacyWaterRoutineIds: string[];
+    }
+  | { ok: false; reason: 'cancelled' | 'invalid' | 'newer' };
 
 /** 파일을 골라 백업을 읽는다 (아직 적용하지 않는다) */
 export async function pickBackup(): Promise<ImportResult> {
@@ -73,7 +80,10 @@ export async function pickBackup(): Promise<ImportResult> {
     // 모아 백업 형식이 아니면 상태 자체를 바로 넣은 파일도 받아 준다.
     const candidate = file.kind === BACKUP_KIND ? file.state : parsed;
     const state = normalizeState(candidate);
-    return state ? { ok: true, state } : { ok: false, reason: 'invalid' };
+    const legacyWaterRoutineIds = legacyHealthWriteIds(
+      (candidate as { routines?: unknown } | undefined)?.routines,
+    );
+    return state ? { ok: true, state, legacyWaterRoutineIds } : { ok: false, reason: 'invalid' };
   } catch {
     return { ok: false, reason: 'invalid' };
   }

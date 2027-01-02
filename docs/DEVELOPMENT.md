@@ -94,31 +94,40 @@ npx expo start
   - 예: `물 마시기` → 💧, `스트레칭` → 🧘, `영어 스피킹` → 🗣️, `독서` → 📚, `비타민` → 💊,
     `러닝` → 🏃, `일기` → ✍️, `설거지` → 🧺, `코딩` → 💻, `금연` → 🚭, `가계부` → 💰 …
   - 아직 직접 고르지 않았다면 **1순위 추천을 자동 선택**하고, 직접 고른 뒤에는 그 선택을 유지
-    (추천 칩은 계속 보이고, `추천으로 되돌리기` 로 언제든 복귀)
-- **이모지를 키보드로 직접 입력**: 이름 왼쪽 이모지 칸을 누르면 아이폰 **이모지 키보드**로 애플이 지원하는 모든 이모지를 넣을 수 있음
+    (추천은 이모지 칸의 첫 칸에 작은 점과 함께 보이고, 누르면 다시 고를 수 있다)
+- **이모지를 키보드로 직접 입력**: 카드 미리보기의 이모지를 누르면 아이폰 **이모지 키보드**로 애플이 지원하는 모든 이모지를 넣을 수 있음
   - `🧘‍♀️`·`🧑‍💻`·`👍🏽`·`🇰🇷`처럼 여러 코드포인트로 된 이모지도 **한 덩어리로 유지** (`src/utils/emojiText.ts`)
   - 여러 글자가 들어와도 **마지막 이모지 1개**만 남기고, 한글·영문은 이모지 칸에 들어가지 않음
   - 키보드로 직접 넣은 이모지는 "직접 고른 것"으로 보고 추천이 덮어쓰지 않음
-- 자주 쓰는 이모지 40종 (한 줄 8칸, 처음엔 두 줄)
-- 옵션은 **묶은 목록 한 장** (v1.2.21): `반복` · `목표` · `알림` + `더 보기`
-  - 반복 줄을 누르면 그 자리에서 펼침: `매일 | 주 N회`, 주 N회면 −/+ (1~6, 쉬는 날을 뺀 날 수까지), 쉬는 요일 7개 동그라미.
-    모델은 그대로 `weeklyGoal`(7 = 매일) + `restDays` — 주 N회와 쉬는 요일을 함께 쓴다. 요약·범위 계산은 `src/utils/routineOptions.ts`
-  - 목표 줄: `한 번 체크 | 횟수 세기`, 횟수 세기면 −/+ (1~20)와 `이상 | 이하` (`dailyTarget` + `targetMode`)
-  - 알림: 스위치 + 아래 시각 카드 (± 10분, 시각 누르면 +1시간, 프리셋)
-  - 더 보기: 건강 앱 자동 완료(`health`), 체크할 때 건강 앱에 물 기록(`healthWrite`), 수치 기록 단위(`unit`). 수정할 때 이미 쓰고 있으면 펼친 채로
-  - 펼침은 `LayoutAnimation` 만 쓴다 (반복·목표는 한 번에 하나)
-- 저장은 오른쪽 위 `저장` 하나 (승인된 목업대로 아래 고정 버튼은 뺐다)
-- 이름이 비어 있으면 저장 버튼이 죽어 있지 않고, **누르면 이름 칸 아래 `이름을 입력하면 저장할 수 있어요` 안내**가 뜨고 이름 칸으로 커서가 갑니다
+- 모아 스타일 한 장 (v1.2.22, 사용자 승인 시안 `mock4/settings.jpg` 왼쪽): 맨 위 `취소`, 작은 줄 `새 루틴`/`루틴 수정` + **큰 제목 = 이름 입력칸**(34pt, 자리 글 `루틴 이름`)
+  - **카드 미리보기**: 실제 `RoutineCard`(112pt 정사각형, 이모지·빈 체크·이름·횟수 루틴은 칸 막대). 카드의 이모지를 누르면 이모지 키보드로 직접 입력(투명 입력칸이 겹쳐 있음)
+  - 옆 **이모지 2줄 × 4칸** (높이 = 카드 높이): 첫 칸 = 이름 추천 1순위(작은 점), 최근 만든 루틴의 이모지, 자주 쓰는 이모지. 마지막 `···` = 전체 이모지(한 줄 8칸) 펼침 + `키보드로 입력`
+  - **반복**(오른쪽 요약 `매일` / `주 3회 · 일 쉼`): `일주일에` 7칸 막대 [1~6, 매일] — N을 고르면 1~N칸이 포인트 색, 매일은 전부. 쉬는 날을 뺀 날 수를 넘는 칸은 흐리게 막힌다. `쉬는 요일` 7칸은 같은 칸 폭(쉬는 날 = 빨간 테두리·옅은 빨강)
+  - **목표**(요약 `한 번 체크` / `4회 이상`): `하루에` 물방울 N개 — 물방울 1개 + 이상 = 한 번 체크(`dailyTarget` 없음), 그 밖에는 `dailyTarget` = 개수. 물방울을 누르면 그 개수(마지막 것을 누르면 −1), 길게 누르면 −1, `+` 로 +1, 20개까지. 8개를 넘으면 물방울 하나 + `×N` 과 −/+. `이상 | 이하` 는 2개 이상이거나 이미 `이하` 일 때
+  - **한 번에**: −/+ 와 큰 숫자(직접 입력 가능) + 단위 칩 `mL 잔 정 분 쪽 km 회 직접`. 루틴은 `amountPerAction`(없어도 됨) + `unit` 을 저장한다 — 예전 '수치 기록 단위'를 대신한다. 고른 단위를 다시 누르면 단위·양을 비운다. 도움말 `4회 채우면 2,000 mL` (+ 건강 앱 연동에 연결된 루틴이면 `누를 때마다 건강 앱에 500 mL`)
+  - 카드 한 장: `알림` 스위치(켜면 같은 카드 안에 시각 칸), `건강 앱으로 자동 완료` 값 + › → 아래 시트(지표 칩 + 목표 −/+)
+  - 맨 아래 **`저장`** 알약(글자색 면). 키보드가 올라오면 함께 올라오고, 한 번에·단위 입력칸을 누르면 목표 섹션으로 스크롤
+  - 반복·목표 요약·범위 계산은 `src/utils/routineOptions.ts` (tests/routineOptions.test.ts)
+- 여백은 `src/theme.tsx` 의 `SPACE` 만 쓴다 — 설정 화면과 같다: 화면 18 · 카드 안 16 · 섹션 제목(20pt) → 카드 10 · 카드 → 다음 섹션 제목 26 · 목록 한 줄 52(두 줄 64), 구분선은 양쪽 16 들임 · 작은 라벨(12pt) → 컨트롤 8 · 한 카드 안 묶음 사이 16 + 구분선 16. 조각은 `src/components/FormParts.tsx`(FormSection · FormCard · FieldLabel · GroupSeparator · RowSeparator · FormRow · FormSwitch), 아래 시트는 `BottomSheet.tsx`(기록 시트와 같은 서서히 어두워지는 배경)
+- 이름이 비어 있으면 저장 버튼이 죽어 있지 않고, **누르면 제목 아래 `이름을 입력하면 저장할 수 있어요` 안내**가 뜨고 이름 칸으로 커서가 갑니다
+- 예전 저장본의 `unit` 은 그대로 단위로 읽는다(양이 없으면 양은 안 보인다). 기록 시트(길게 누르기)의 수치 입력도 그 단위를 쓴다
 
-### 건강 앱에 물 기록 (v1.2.21, iOS)
-- 루틴의 `healthWrite: { type: 'water', amountMl }` 가 있으면, 체크·횟수 변화 때 오늘 것만 `planHealthWrites`(`src/utils/healthSamples.ts`)로
-  '기록 단위'(횟수 세기 = 그날 횟수, 한 번 체크 = 0/1)의 차이를 구해 그만큼 물 샘플을 쓰거나(+) 지운다(−).
-- `src/storage/healthWrite.ts` 가 한 줄 큐로 차례대로 `MoaHealth.saveWater` / `deleteSample` 을 부른다. 쓴 샘플 UUID 는
-  AsyncStorage `moa.healthWriteSamples.v1` 에 `날짜#루틴id → [uuid]` 로 남기고 (오늘·어제만), 지울 때는 마지막 것부터.
+### 설정 (v1.2.22)
+- `ScreenHeader` 작은 줄 `모아` + 제목 `설정`, 섹션: 화면(테마 세그먼트 · 루틴 보기 카드/리스트 타일) · 느낌(햅틱) · 건강 앱 연동(기록 보내기, iOS에서 HealthKit 권한이 있을 때만) · 백업(마지막 내보낸 날 `lastBackupAt`) · 정보(버전 · 개발자 정보 펼침: 위젯 점검 + 테스트 루틴 채우기)
+
+### 건강 앱 연동 — 기록 보내기 (v1.2.22, iOS)
+- 설정 `AppSettings.healthSync = { water | caffeine | mindful: { enabled, routineIds } }` (`src/utils/healthSync.ts`, tests/healthSync.test.ts).
+  물 `dietaryWater`(mL) · 카페인 `dietaryCaffeine`(mg) · 마음챙김 `mindfulSession`(분 → 지금 끝나는 N분짜리 세션).
+- 한 번에 쓰는 양은 루틴의 `amountPerAction` + `unit` — 항목 단위로 바꿀 수 있을 때만(물 mL·L, 카페인 mg, 마음챙김 분). 항목 시트에서 양이 없거나 단위가 맞지 않는 연결 루틴은 −/+ 로 정하고, 닫을 때 루틴에 저장한다(`setRoutineAmount`).
+- 체크·횟수 변화 때 오늘 것만 `planHealthWrites(prev, next, today, healthSync)`(`src/utils/healthSamples.ts`)로
+  '기록 단위'(횟수 세기 = 그날 횟수, 한 번 체크 = 0/1)의 차이를 구해 그만큼 샘플을 쓰거나(+) 지운다(−). 목표를 채우기 전에도 누를 때마다 한 번 양을 쓴다.
+- `src/storage/healthWrite.ts` 가 한 줄 큐로 차례대로 `MoaHealth.saveQuantity(type, value, date)` / `saveMindful(minutes, end)` / `deleteSample(uuid)`(세 형식을 차례로 찾는다)를 부른다.
+  쓴 샘플 UUID 는 AsyncStorage `moa.healthWriteSamples.v1` 에 `날짜#루틴id@항목 → [uuid]` 로 남기고(오늘·어제만), 지울 때는 마지막 것부터. 물은 v1.2.21 의 `날짜#루틴id` 키에 남은 것도 이어서 지운다.
 - 기다리지 않는다(fire-and-forget). 실패는 `console.warn` 만 — 체크는 막지 않는다.
-- 위젯·실시간 현황 탭은 확장 프로그램에서 쓰지 않고, 앱이 `widget_pending` 을 합칠 때(`applyWidgetToggles`) 그 시각으로 쓴다.
-- 건강 앱 자동 완료(`applyHealthTotals`)로 켜진 체크는 쓰지 않는다. 같은 루틴에 물 자동 완료와 물 기록은 함께 켤 수 없다(시트에서 막고, 계획에서도 건너뜀).
-- 쓰기 권한(`requestWriteAuthorization`, 물만)은 스위치를 켤 때 묻고, 그 세션의 첫 쓰기 전에도 한 번 확인한다. 엔타이틀먼트는 읽기와 같은 `com.apple.developer.healthkit` 하나로 충분하다.
+- 위젯·실시간 현황 탭은 확장 프로그램에서 쓰지 않고, 앱이 `widget_pending` 을 합칠 때(`applyWidgetToggles`) 그 시각으로 쓴다. 앱 설정을 읽기 전에는 합치지 않는다.
+- 같은 건강 지표로 자동 완료하는 루틴(물 자동 완료 ↔ 물, 마음챙김 자동 완료 ↔ 마음챙김)은 그 항목에 연결할 수 없다(시트에서 흐리게 막고, 계획에서도 건너뜀).
+- 쓰기 권한(`requestWriteAuthorization(types)`)은 스위치를 켤 때 켠 항목만 묻고, 그 세션의 첫 쓰기 전에도 한 번 확인한다. 엔타이틀먼트는 읽기와 같은 `com.apple.developer.healthkit` 하나.
+- **옮기기**: v1.2.21 의 루틴별 `healthWrite: { type: 'water', amountMl }` 는 읽을 때 `amountPerAction`/`unit` 으로 옮기고(단위가 없거나 mL·L 일 때만, 다른 단위는 지킨다), 그 루틴 id 를 `moa.legacyHealthWrite.v1` 에 남긴 뒤 옮긴 저장본을 바로 쓴다. App 이 루틴·설정을 다 읽으면 `물` 항목을 켜고 그 루틴을 연결한 뒤 키를 지운다. 예전 백업을 불러올 때도 같다.
 
 ### 달성률
 - **카드 대시보드 (v1.2.15)**: 첫 화면은 히어로 카드(WaterBubble — WeekStrip 동그라미의 정적 버전) + 기록 3칸 + 루틴별 기록 카드(CardFrame — RoutineCard 와 같은 틀).
@@ -221,15 +230,16 @@ src/
   utils/streak.ts              연속 기록(스트릭) 계산
   utils/targets.ts             하루 목표 횟수(이상/이하) 판정과 횟수 조회
   storage/routineStorage.ts    AsyncStorage 읽기/쓰기, 스키마 버전, 샘플 시드
-  storage/appSettings.ts       앱 설정(테마·햅틱) + 고정 포인트 컬러(POINT_COLOR) + 저장
+  storage/appSettings.ts       앱 설정(테마·루틴 보기·햅틱·건강 앱 연동·마지막 백업) + 고정 포인트 컬러(POINT_COLOR) + 저장
   storage/widgetSettings.ts    위젯 설정(규격 소/중/대·기간·표시 루틴·완료 표시) 저장 + 예전 설정 마이그레이션
   storage/widgetSnapshot.ts    위젯 스냅샷 JSON v3.1 빌더 (미리보기·iOS WidgetKit·안드로이드 위젯 공용)
   storage/androidWidget.ts     안드로이드 위젯과 파일로 주고받기 (snapshot.json 쓰기 / pending.json 읽기)
   storage/backup.ts            백업 JSON 내보내기/불러오기
   storage/reminders.ts         리마인더 예약 (앞으로 7일치, 완료한 날 제외)
   storage/health.ts            건강 앱 연동 지표 정의와 자동 완료 연결
-  storage/healthWrite.ts       체크할 때 건강 앱에 물 기록 (쓰기 큐 + 샘플 UUID 장부)
-  utils/healthSamples.ts       물 기록 계획·장부 순수 함수
+  storage/healthWrite.ts       건강 앱 연동 기록 보내기 (쓰기 큐 + 샘플 UUID 장부)
+  utils/healthSamples.ts       기록 보내기 계획·장부 순수 함수
+  utils/healthSync.ts          건강 앱 연동 설정·양 환산·예전 healthWrite 옮기기
   utils/routineOptions.ts      루틴 시트 반복·목표 요약과 범위 계산
   hooks/useRoutineStore.ts     상태 + 저장 (체크/추가/수정/삭제, 위젯 체크 합치기)
   hooks/useAppSettings.ts      앱 설정 상태 + 저장
@@ -238,6 +248,8 @@ src/
   hooks/usePageSwipe.ts        좌우 페이지 넘김 제스처 (루틴=하루, 달성률=주·월·년 공용, 고무줄 끝 처리)
   components/PrimaryButton.tsx 기본 버튼(포인트 컬러 면)
   components/SegmentedControl.tsx  세그먼트 (달성률 기간, 위젯 크기·기간)
+  components/FormParts.tsx     루틴 수정·설정 화면 공용 조각 (섹션·카드·라벨·구분선·목록 줄, 여백은 SPACE)
+  components/BottomSheet.tsx   제목 + 완료 아래 시트 (서서히 어두워지는 배경)
   components/TabBar.tsx        루틴/달성률/위젯/설정 알약 탭바 + 그 위의 동그란 + 버튼
   components/RoutineRow.tsx    루틴 한 줄 (순서 편집 모드에서는 ≡ 드래그 핸들 · 떠오른 상태 스타일)
   components/SortableRoutineList.tsx  순서 편집 드래그 앤 드롭 목록 (자리 비켜주기·가장자리 자동 스크롤)

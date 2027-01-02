@@ -1,4 +1,4 @@
-import { normalizeHealthWrite } from '../utils/routineOptions';
+import { legacyHealthWriteIds, normalizeAmountFields } from '../utils/healthSync';
 import { normalizeRestDays } from '../utils/targets';
 import { normalizeHealthLink } from './health';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -57,16 +57,20 @@ function normalizeOptional(
   routine: Routine,
 ): Pick<
   Routine,
-  'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays' | 'health' | 'healthWrite'
+  'reminderTime' | 'unit' | 'amountPerAction' | 'dailyTarget' | 'targetMode' | 'restDays' | 'health'
 > {
   const result: Pick<
     Routine,
-    'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays' | 'health' | 'healthWrite'
+    | 'reminderTime'
+    | 'unit'
+    | 'amountPerAction'
+    | 'dailyTarget'
+    | 'targetMode'
+    | 'restDays'
+    | 'health'
   > = {};
   const health = normalizeHealthLink(routine.health);
   if (health) result.health = health;
-  const healthWrite = normalizeHealthWrite(routine.healthWrite);
-  if (healthWrite) result.healthWrite = healthWrite;
   const restDays = normalizeRestDays(routine.restDays);
   if (restDays) result.restDays = restDays;
   if (typeof routine.dailyTarget === 'number' && Number.isFinite(routine.dailyTarget)) {
@@ -76,9 +80,8 @@ function normalizeOptional(
   if (typeof routine.reminderTime === 'string' && TIME_PATTERN.test(routine.reminderTime)) {
     result.reminderTime = routine.reminderTime;
   }
-  if (typeof routine.unit === 'string' && routine.unit.trim()) {
-    result.unit = routine.unit.trim().slice(0, 6);
-  }
+  // 단위 + 한 번에 양 (v1.2.21 의 루틴별 물 기록 healthWrite 도 여기서 양으로 옮긴다)
+  Object.assign(result, normalizeAmountFields(routine as Routine & { healthWrite?: unknown }));
   return result;
 }
 
@@ -124,6 +127,9 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
     }
 
     const candidate = parsed as Partial<PersistedState>;
+    // 예전 '체크할 때 건강 앱에 물 기록' 루틴 — 설정의 건강 앱 연동으로 옮기도록 남겨 둔다
+    const legacyIds = legacyHealthWriteIds(candidate.routines);
+    await rememberLegacyHealthWrite(legacyIds);
     const routines = Array.isArray(candidate.routines)
       ? candidate.routines.filter(isRoutine).map((routine, index) => ({
           id: routine.id,
@@ -136,7 +142,7 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
         }))
       : createSeedRoutines(now);
 
-    return {
+    const state: PersistedState = {
       version: SCHEMA_VERSION,
       routines: routines.sort((a, b) => a.sortOrder - b.sortOrder),
       completions: normalizeCompletions(candidate.completions),
@@ -145,6 +151,9 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
       healthApplied: normalizeCompletions(candidate.healthApplied),
       updatedAt: typeof candidate.updatedAt === 'number' ? candidate.updatedAt : now.getTime(),
     };
+    // 옮긴 저장본을 바로 써 둔다 — 다음에 켤 때 healthWrite 를 또 옮겨 사용자가 끈 연결을 되살리지 않게
+    if (legacyIds.length > 0) await saveState(state);
+    return state;
   } catch (error) {
     console.warn('[storage] 상태를 읽지 못했습니다. 새로 시작합니다.', error);
     try {
@@ -154,6 +163,41 @@ export async function loadState(now: Date = new Date()): Promise<PersistedState>
       // 다시 읽기도 실패하면 남길 수 있는 게 없다
     }
     return createInitialState(now);
+  }
+}
+
+/**
+ * v1.2.21 의 루틴별 물 기록(healthWrite)을 켜 둔 루틴 id — 앱 설정(건강 앱 연동 › 물)으로 옮길 때까지
+ * 따로 남겨 둔다. 루틴 상태와 앱 설정은 따로 저장되므로, App 이 둘 다 읽은 뒤 옮기고 지운다
+ * (`takeLegacyHealthWriteIds`).
+ */
+export const LEGACY_HEALTH_WRITE_KEY = 'moa.legacyHealthWrite.v1';
+
+async function rememberLegacyHealthWrite(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    const raw = await AsyncStorage.getItem(LEGACY_HEALTH_WRITE_KEY);
+    const before: unknown = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(before) ? before.filter((id) => typeof id === 'string') : [];
+    await AsyncStorage.setItem(
+      LEGACY_HEALTH_WRITE_KEY,
+      JSON.stringify([...new Set([...list, ...ids])]),
+    );
+  } catch {
+    // 못 남기면 물 기록 연결만 다시 켜면 된다
+  }
+}
+
+/** 옮길 예전 물 기록 루틴 id 를 꺼내고 지운다 */
+export async function takeLegacyHealthWriteIds(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(LEGACY_HEALTH_WRITE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    await AsyncStorage.removeItem(LEGACY_HEALTH_WRITE_KEY);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
   }
 }
 

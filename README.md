@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.2.17" src="https://img.shields.io/badge/version-1.2.17-2C7FF9?style=flat-square" />
+  <img alt="version 1.2.18" src="https://img.shields.io/badge/version-1.2.18-2C7FF9?style=flat-square" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo%20SDK-58-111111?style=flat-square" />
   <img alt="Android·iOS 홈 위젯" src="https://img.shields.io/badge/%ED%99%88%20%EC%9C%84%EC%A0%AF-Android%C2%B7iOS-2C7FF9?style=flat-square" />
   <img alt="라이트·다크" src="https://img.shields.io/badge/%ED%85%8C%EB%A7%88-%EB%9D%BC%EC%9D%B4%ED%8A%B8%C2%B7%EB%8B%A4%ED%81%AC-111111?style=flat-square" />
@@ -117,6 +117,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - **만든 날부터 계산** — 루틴을 만든 날부터 분모에 넣어요. 그 전 칸은 흐리게 표시돼요.
 - **달성 카드 공유** — 오른쪽 위 `공유`를 누르면 지금 보는 달성률 화면 전체(기간 제목 + `모아 · 매일의 루틴`)를 그대로 찍어 바로 공유 시트를 열어요. 세부 화면의 공유 버튼도 같아요.
 - 화면을 좌우로 밀거나 위 세그먼트에서 **지난 기간**을 넘겨 봐요. 같은 기간을 한 번 더 누르면 오늘로 돌아와요.
+- **모아 YYYY 돌아보기** — 기록이 있는 지난해를 연간으로 보면(1월에는 첫 화면에서도) 맨 위에 입구 카드가 떠요. 누르면 스토리처럼 넘어가는 1년 리캡(총 완료 · 가장 꾸준했던 루틴 · 가장 빛났던 달 · 완벽한 날 · 1년 잔디 · 요약 카드)을 보고, 마지막 요약 카드만 찍어 공유할 수 있어요. 오른쪽을 누르면 다음, 왼쪽은 이전, 길게 누르면 멈춰요.
 
 ### 위젯
 
@@ -126,7 +127,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 | **달성률** | 이번 주·이번 달·올해 달성률과 루틴별 점 기록. |
 
 - 크기 **소 · 중 · 대**에 맞춰 글자와 여백, 줄 수가 자동으로 바뀌어요.
-- 앱의 위젯 탭에서 **보여 줄 루틴과 기간**을 고를 수 있어요.
+- 앱의 위젯 탭에서 **보여 줄 루틴**을 루틴 탭과 같은 카드로 눌러 켜고 꺼요(위젯에는 루틴 순서대로). 맨 위 `위젯 미리보기`를 누르면 오늘 · 이번 주 · 이번 달 · 올해 위젯을 크기별로 미리 봐요.
 - **라이트 / 다크**를 기기 테마에 맞춰 바로 따라가요. 앱과 같은 스냅샷·포인트 컬러를 써요.
 - 위젯은 네이티브 코드라 **Expo Go에서는 보이지 않아요.** APK나 개발 빌드로 설치해야 나와요.
 - **아이폰 위젯** — 오늘의 루틴 위젯과 달성률 위젯(주·월·연을 각각 골라 배치)이 있어요. 위젯에서 눌러 바로 체크되고, 자정이 지나면 앱을 열지 않아도 오늘로 바뀌어요.

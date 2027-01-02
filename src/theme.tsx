@@ -194,3 +194,52 @@ export function fabBottom(bottomInset: number): number {
 export function floatingBottomPadding(bottomInset: number): number {
   return tabBarBottom(bottomInset) + TAB_BAR_HEIGHT + 18;
 }
+
+/**
+ * '모아 YYYY 돌아보기'(1년 리캡) 색 — 이야기처럼 넘기는 전체 화면이라 라이트·다크 모두
+ * 깊은 색 바탕 + 밝은 글자를 쓴다 (라이트는 한 톤 밝게). 슬라이드마다 바탕색이 다르다.
+ */
+export interface RecapPalette {
+  /** 슬라이드 바탕 — 총 완료 · 꾸준왕 · 가장 빛난 달 · 완벽한 날 · 잔디 · 요약 */
+  total: string;
+  top: string;
+  month: string;
+  perfect: string;
+  grass: string;
+  summary: string;
+  /** 요약 카드 면 */
+  card: string;
+  /** 글자 */
+  ink: string;
+  inkSecondary: string;
+  inkTertiary: string;
+  /** 진행 막대 트랙 · 빈 잔디 칸 */
+  track: string;
+  /** 강조 숫자 (꾸준왕 %) */
+  accent: string;
+  /** 흰 알약 버튼과 그 위 글자 */
+  pill: string;
+  pillInk: string;
+  /** 보조 버튼 */
+  button: string;
+}
+
+export function recapColors(isDark: boolean): RecapPalette {
+  return {
+    total: isDark ? '#0B1430' : '#13215A',
+    top: isDark ? '#2A1A08' : '#3D260B',
+    month: isDark ? '#0B2416' : '#0F3520',
+    perfect: isDark ? '#22103A' : '#2F1854',
+    grass: isDark ? '#07222A' : '#0B3340',
+    summary: isDark ? '#0E0E12' : '#1A1B22',
+    card: isDark ? '#1C1D26' : '#262834',
+    ink: '#FFFFFF',
+    inkSecondary: 'rgba(255,255,255,0.78)',
+    inkTertiary: 'rgba(255,255,255,0.55)',
+    track: 'rgba(255,255,255,0.18)',
+    accent: '#FFB340',
+    pill: '#FFFFFF',
+    pillInk: '#111111',
+    button: 'rgba(255,255,255,0.14)',
+  };
+}

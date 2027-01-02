@@ -71,6 +71,8 @@ import { buildDashboard, type DashboardData } from './stats/dashboardData';
 import { logUntil, previousSamePoint } from '../utils/dashboard';
 import { RoutineDetailBody } from './stats/RoutineDetail';
 import { captureView, shareImage } from './stats/share';
+import { RecapEntryCard, RecapPlayer } from './stats/Recap';
+import { recapEntryYear, yearHasCompletions } from '../utils/recap';
 
 interface StatsScreenProps {
   routines: Routine[];
@@ -393,15 +395,55 @@ export function StatsScreen({
     />
   );
 
-  /** 한 기간의 카드 대시보드 (넘겨지는 부분) */
-  const renderBody = (reference: Date, interactive: boolean) => (
-    <DashboardBody
-      data={dashFor(reference)}
-      width={contentWidth}
-      onOpenPeriod={interactive ? openPeriodDetail : undefined}
-      onOpenRoutine={interactive ? openRoutineDetail : undefined}
-    />
+  /* ── 1년 돌아보기 (리캡) ── */
+  const [recapYear, setRecapYear] = useState<number | null>(null);
+  /** 해마다 (지금 있는 루틴의) 기록이 있는지 — 입구 카드를 보일지 */
+  const recapYearCache = useMemo(
+    () => new Map<number, boolean>(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [routines, completions],
   );
+  const hasYearData = (year: number): boolean => {
+    let has = recapYearCache.get(year);
+    if (has === undefined) {
+      has = yearHasCompletions(completions, routines, year);
+      recapYearCache.set(year, has);
+    }
+    return has;
+  };
+  /** 이 화면 맨 위에 보일 리캡 해 — 지난해를 보는 연간 화면, 1월이면 지금 기간 화면에서도 작년 */
+  const entryYearFor = (reference: Date): number | null => {
+    const year = recapEntryYear(
+      period === 'year' ? reference.getFullYear() : null,
+      isCurrentPeriod(period, reference, today),
+      today,
+    );
+    return year !== null && hasYearData(year) ? year : null;
+  };
+
+  /** 한 기간의 카드 대시보드 (넘겨지는 부분) */
+  const renderBody = (reference: Date, interactive: boolean) => {
+    const entryYear = capturing === 'main' ? null : entryYearFor(reference);
+    const body = (
+      <DashboardBody
+        data={dashFor(reference)}
+        width={contentWidth}
+        onOpenPeriod={interactive ? openPeriodDetail : undefined}
+        onOpenRoutine={interactive ? openRoutineDetail : undefined}
+      />
+    );
+    if (entryYear === null) return body;
+    return (
+      <View style={styles.bodyStack}>
+        <RecapEntryCard
+          year={entryYear}
+          january={today.getMonth() === 0 && entryYear === today.getFullYear() - 1}
+          onOpen={interactive ? () => setRecapYear(entryYear) : undefined}
+        />
+        {body}
+      </View>
+    );
+  };
 
   /** 기간 자세히 보기 — 예전 주간·월간·연간 화면 */
   const renderPeriodDetail = (reference: Date) => {
@@ -551,6 +593,15 @@ export function StatsScreen({
           </Animated.View>
         </View>
       </Animated.View>
+
+      <RecapPlayer
+        year={recapYear}
+        routines={routines}
+        completions={completions}
+        startKeys={startKeys}
+        today={today}
+        onClose={() => setRecapYear(null)}
+      />
 
       {detail && !empty ? (
         <Animated.View
@@ -1439,6 +1490,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 14,
     gap: 16,
+  },
+  bodyStack: {
+    gap: 14,
   },
   shareBrand: {
     alignSelf: 'center',

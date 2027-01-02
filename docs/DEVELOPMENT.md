@@ -234,7 +234,8 @@ src/
   components/CheckCircle.tsx   동그란 체크
   screens/RoutineScreen.tsx    루틴 화면 (날짜 이동·스와이프 모션·드래그 순서 편집)
   screens/StatsScreen.tsx      달성률 화면 (주·월·년 + 좌우 스와이프 기간 이동)
-  screens/WidgetScreen.tsx     위젯 설정 화면
+  screens/WidgetScreen.tsx     위젯 설정 화면 (미리보기 카드 → 탭 안 미리보기 화면, 루틴 카드로 켜고 끄기)
+  screens/stats/Recap.tsx      '모아 YYYY 돌아보기' 입구 카드 + 스토리 플레이어 (값은 utils/recap.ts)
   screens/SettingsScreen.tsx   설정 화면 (테마·햅틱·테스트 루틴·버전)
   components/DatePickerSheet.tsx 날짜 선택 달력 모달 (미래 날짜 비활성)
 plugins/

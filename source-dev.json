@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.19",
+          "buildVersion": "110",
+          "date": "2027-01-02T03:50:47Z",
+          "size": 21414965,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b110.ipa",
+          "localizedDescription": "빌드 110 · 4f40bed · style: 위젯에 보일 루틴 칸 낮은 한 줄로 [w65] (v1.2.19)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.18",
           "buildVersion": "109",
           "date": "2027-01-02T03:36:24Z",
@@ -31,15 +40,6 @@
           "size": 21398324,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b107.ipa",
           "localizedDescription": "빌드 107 · 4f3abb5 · refactor: 공유는 화면 그대로만 · 뉴모피즘 제거 [w63] (v1.2.17)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.16",
-          "buildVersion": "106",
-          "date": "2027-01-02T02:44:17Z",
-          "size": 21408370,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b106.ipa",
-          "localizedDescription": "빌드 106 · 7eb20fc · style: 루틴·달성률 카드 정사각형 [w62] (v1.2.16)",
           "minOSVersion": "17.0"
         }
       ],

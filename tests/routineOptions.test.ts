@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import {
   amountHelper,
+  goalFootnote,
   clampWeeklyGoal,
   dailyTargetOf,
   dropsOf,
@@ -101,4 +102,14 @@ test('한 번에 도움말: 목표를 채우면 얼마', () => {
   assert.equal(amountHelper(3, 'atLeast', 1, '잔'), '3회 채우면 3잔');
   assert.equal(amountHelper(4, 'atLeast', null, 'mL'), null);
   assert.equal(amountHelper(4, 'atLeast', 500, ''), null);
+});
+
+test('goalFootnote — 목표 카드 아래 한 줄', () => {
+  assert.equal(goalFootnote(4, 'atLeast', 500, 'mL'), '4번 체크하면 오늘 완료 · 하루 2,000 mL');
+  assert.equal(goalFootnote(4, 'atLeast', null, 'mL'), '4번 체크하면 오늘 완료');
+  assert.equal(goalFootnote(4, 'atLeast', 500, ''), '4번 체크하면 오늘 완료');
+  assert.equal(goalFootnote(null, 'atLeast', 1, '잔'), '한 번 체크하면 오늘 완료 · 하루 1잔');
+  assert.equal(goalFootnote(null, 'atLeast', null, ''), '한 번 체크하면 오늘 완료');
+  assert.equal(goalFootnote(2, 'atMost', 150, 'mg'), '하루 2번까지 · 최대 300 mg');
+  assert.equal(goalFootnote(1, 'atMost', null, ''), '하루 1번까지만 체크해요');
 });

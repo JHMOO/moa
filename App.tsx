@@ -544,6 +544,7 @@ function RoutineApp({ appSettings }: { appSettings: AppSettingsStore }) {
         editing={editingRoutine}
         routines={store.routines}
         healthSync={appSettings.settings.healthSync}
+        haptics={appSettings.settings.haptics}
         onClose={closeSheet}
         onSave={handleSave}
         onDelete={(routineId) => deleteWithUndo([routineId])}

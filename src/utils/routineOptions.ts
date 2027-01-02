@@ -182,3 +182,23 @@ export function amountHelper(
     ? `하루 ${dailyTarget}회까지 ${total}`
     : `${dailyTarget}회 채우면 ${total}`;
 }
+
+/**
+ * 목표 카드 아래 한 줄 — `4번 체크하면 오늘 완료 · 하루 2,000 mL`, `한 번 체크하면 오늘 완료`,
+ * `하루 2번까지 · 최대 300 mg`. 양이나 단위가 없으면 뒤 합계는 뺀다.
+ */
+export function goalFootnote(
+  dailyTarget: number | null,
+  mode: TargetMode,
+  amount: number | null,
+  unit: string,
+): string {
+  const count = dailyTarget ?? 1;
+  const total =
+    amount !== null && unit ? formatAmount(Math.round(amount * count * 10) / 10, unit) : null;
+  if (mode === 'atMost' && dailyTarget !== null) {
+    return total ? `하루 ${count}번까지 · 최대 ${total}` : `하루 ${count}번까지만 체크해요`;
+  }
+  const head = dailyTarget === null ? '한 번 체크하면 오늘 완료' : `${count}번 체크하면 오늘 완료`;
+  return total ? `${head} · 하루 ${total}` : head;
+}

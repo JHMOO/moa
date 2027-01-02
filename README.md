@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.2.23" src="https://img.shields.io/badge/version-1.2.23-2C7FF9?style=flat-square" />
+  <img alt="version 1.2.24" src="https://img.shields.io/badge/version-1.2.24-2C7FF9?style=flat-square" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo%20SDK-58-111111?style=flat-square" />
   <img alt="Android·iOS 홈 위젯" src="https://img.shields.io/badge/%ED%99%88%20%EC%9C%84%EC%A0%AF-Android%C2%B7iOS-2C7FF9?style=flat-square" />
   <img alt="라이트·다크" src="https://img.shields.io/badge/%ED%85%8C%EB%A7%88-%EB%9D%BC%EC%9D%B4%ED%8A%B8%C2%B7%EB%8B%A4%ED%81%AC-111111?style=flat-square" />
@@ -88,7 +88,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 
 - 루틴을 **길게 누르면** 그날의 기록 시트가 열려요.
 - 루틴마다 단위를 정해 두면(`mL`, `잔`, `쪽`, `km`, `분` …) `−  5.2  +` 처럼 숫자로 남길 수 있어요.
-- 루틴 수정의 **한 번에** 칸에 한 번 체크할 때의 양을 적어 둘 수 있어요 (예: `500 mL` → `4회 채우면 2,000 mL`).
+- 루틴 수정의 **한 번에** 칸에 한 번 체크할 때의 양을 적어 둘 수 있어요 (예: `500 mL` → `4번 체크하면 오늘 완료 · 하루 2,000 mL`). `하루에`·`한 번에` 모두 −/+ 로 정하고, 길게 누르면 빠르게 바뀌어요.
 - 숫자를 적으면 그날 완료로도 체크되고, 적은 내용은 루틴 이름 아래 한 줄로 남아요.
 - **하루 목표 횟수** — `물 8잔 이상`처럼 횟수 목표를 정할 수 있어요. 누를 때마다 +1씩 쌓이고, 기록 시트에서 조정해요. 목표에 못 닿으면 빨갛게 표시돼요.
 

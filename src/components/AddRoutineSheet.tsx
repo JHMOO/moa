@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import * as Haptics from 'expo-haptics';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -12,7 +13,6 @@ import {
   Text,
   TextInput,
   View,
-  type LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -40,13 +40,12 @@ import {
 } from '../utils/healthSync';
 import {
   MAX_DAILY_TARGET,
-  MAX_VISIBLE_DROPS,
   UNIT_CHOICES,
   WEEKDAY_ORDER,
-  amountHelper,
   dailyTargetOf,
   defaultAmount,
   dropsOf,
+  goalFootnote,
   maxWeeklyGoal,
   parseAmount,
   repeatSummary,
@@ -80,6 +79,8 @@ interface AddRoutineSheetProps {
   routines?: readonly Routine[];
   /** 설정 › 건강 앱 연동 — '한 번에' 도움말에 건강 앱 기록을 함께 알린다 */
   healthSync?: HealthSyncSettings;
+  /** 설정 › 햅틱 진동 — 목표 −/+·단위를 누를 때 가벼운 진동 */
+  haptics?: boolean;
   onClose: () => void;
   /** 저장 — 누르면 바로 저장되고 시트가 닫힌다 (호출부가 add/update를 고른다) */
   onSave: (draft: RoutineDraft) => void;
@@ -99,11 +100,14 @@ const EMOJI_QUICK_COUNT = EMOJI_QUICK_COLUMNS * 2 - 1;
 const EMOJI_FULL_COLUMNS = 8;
 /** 단위 칩 한 줄 칸 수 — 7개 + '직접' = 4칸 × 2줄 */
 const UNIT_COLUMNS = 4;
-/** 하루에 동그라미 지름 최대 */
-const DROP_MAX = 34;
 /** 반복 칸 · 요일 칸 높이 */
 const DAY_CELL_HEIGHT = 32;
 const STEP_BUTTON = { width: 40, height: 36 } as const;
+/** 목표 스테퍼 전체 폭 — [−] 숫자 단위 [+] */
+const STEPPER_WIDTH = 170;
+/** 길게 누르면 — 이만큼 기다렸다가 이 간격으로 되풀이 */
+const REPEAT_DELAY = 400;
+const REPEAT_INTERVAL = 90;
 
 const TARGET_MODE_SEGMENTS = [
   { key: 'atLeast', label: '이상' },
@@ -127,6 +131,15 @@ function animateLayout() {
   });
 }
 
+/** 지금 열린 시트의 햅틱 설정 — 시트는 한 번에 하나만 열린다 */
+let hapticsOn = true;
+
+/** −/+·칩을 누를 때 가벼운 선택 진동 */
+function tick() {
+  if (!hapticsOn) return;
+  Haptics.selectionAsync().catch(() => undefined);
+}
+
 function amountText(value: number | null): string {
   return value === null ? '' : String(value);
 }
@@ -137,7 +150,7 @@ function amountText(value: number | null): string {
  *   취소 / '새 루틴'·'루틴 수정' + 큰 제목(= 이름 입력칸)
  *   카드 미리보기(실제 RoutineCard) | 이모지 2줄×4칸 (첫 칸 = 이름 추천, 마지막 '···' = 전체)
  *   반복: 일주일에 [1~6·매일] 칸 막대 + 쉬는 요일 (같은 칸 폭)
- *   목표: 하루에 물방울 N개 (+ 이상·이하) / 한 번에 양 + 단위
+ *   목표: 하루에 [−] N번 [+] (+ 이상·이하) / 한 번에 [−] 양 단위 [+] / 단위 칩 — 카드 아래 한 줄 요약
  *   알림 · 건강 앱으로 자동 완료(›, 아래 시트)
  *   맨 아래 '저장' (키보드 위로 따라 올라온다)
  *
@@ -150,11 +163,13 @@ export function AddRoutineSheet({
   editing,
   routines = [],
   healthSync,
+  haptics = true,
   onClose,
   onSave,
   onDelete,
 }: AddRoutineSheetProps) {
   const { colors, isDark } = useTheme();
+  hapticsOn = haptics;
   const insets = useSafeAreaInsets();
 
   const [title, setTitle] = useState(editing?.title ?? '');
@@ -170,7 +185,7 @@ export function AddRoutineSheet({
   const [restDays, setRestDays] = useState<number[]>(editing?.restDays ?? []);
   const weeklyMax = maxWeeklyGoal(restDays);
 
-  /** 하루에 물방울 N개 — 1개 + 이상 = 한 번 체크 */
+  /** 하루에 N번 — 1번 + 이상 = 한 번 체크 */
   const [drops, setDrops] = useState(() => dropsOf(editing?.dailyTarget ?? null));
   const [targetMode, setTargetMode] = useState<TargetMode>(editing?.targetMode ?? 'atLeast');
   const dailyTarget = dailyTargetOf(drops, targetMode);
@@ -291,7 +306,7 @@ export function AddRoutineSheet({
     ...(health ? { health } : {}),
   };
 
-  const helper = amountHelper(dailyTarget, targetMode, unit ? amount : null, unit);
+  const footnote = goalFootnote(dailyTarget, targetMode, unit ? amount : null, unit);
   const syncLine = useMemo(() => {
     if (!healthSync || !editing) return null;
     const targets = syncTargetsFor(healthSync, previewRoutine);
@@ -677,128 +692,150 @@ export function AddRoutineSheet({
           <View onLayout={(event) => (targetYRef.current = event.nativeEvent.layout.y)}>
             <FormSection title="목표" right={targetSummary(dailyTarget, targetMode)}>
               <FormCard padded>
-                <FieldLabel
-                  right={
-                    showsTargetMode(drops, targetMode) ? (
+                {/* 하루에 — 왼쪽 라벨(+ 이상·이하), 오른쪽 [−] 4 번 [+] */}
+                <View style={styles.goalRow}>
+                  <View style={styles.goalLabelArea}>
+                    <Text numberOfLines={1} style={[styles.goalLabel, { color: colors.label }]}>
+                      하루에
+                    </Text>
+                    {showsTargetMode(drops, targetMode) ? (
                       <View style={styles.modeSegment}>
                         <SegmentedControl
                           segments={TARGET_MODE_SEGMENTS}
                           value={targetMode}
-                          onChange={setTargetMode}
+                          onChange={(next) => {
+                            tick();
+                            setTargetMode(next);
+                          }}
                           compact
                         />
                       </View>
-                    ) : null
-                  }
-                >
-                  하루에
-                </FieldLabel>
-                <Drops
-                  count={drops}
-                  emoji={emoji}
-                  color={routinePointColor(previewRoutine)}
-                  isDark={isDark}
-                  colors={colors}
-                  onChange={changeDrops}
-                />
-                <GroupSeparator />
-                <FieldLabel>한 번에</FieldLabel>
-                <View style={styles.amountRow}>
-                  <StepButton
-                    icon="remove"
-                    label="한 번에 양 줄이기"
-                    disabled={!unit || amount === null}
-                    onPress={() => stepUnitAmount(-1)}
-                    colors={colors}
-                  />
-                  <View style={styles.amountValue}>
-                    <TextInput
-                      value={amountInput}
-                      onChangeText={(text) => {
-                        setAmountInput(text);
-                        setAmount(parseAmount(text, unit));
-                      }}
-                      onFocus={revealTarget}
-                      onBlur={() => setAmountInput(amountText(amount))}
-                      editable={unit !== ''}
-                      placeholder="–"
-                      placeholderTextColor={colors.tertiaryLabel}
-                      keyboardType="decimal-pad"
-                      maxLength={7}
-                      accessibilityLabel="한 번에 양"
-                      style={[styles.amountInput, { color: colors.label }]}
-                    />
-                    {unit ? (
-                      <Text
-                        numberOfLines={1}
-                        style={[styles.amountUnit, { color: colors.secondaryLabel }]}
-                      >
-                        {unit}
-                      </Text>
                     ) : null}
                   </View>
-                  <StepButton
-                    icon="add"
-                    label="한 번에 양 늘리기"
-                    disabled={!unit}
-                    onPress={() => stepUnitAmount(1)}
+                  <Stepper
+                    minusLabel="하루 횟수 줄이기"
+                    plusLabel="하루 횟수 늘리기"
+                    minusDisabled={drops <= 1}
+                    plusDisabled={drops >= MAX_DAILY_TARGET}
+                    onStep={(direction) => changeDrops(drops + direction)}
                     colors={colors}
-                  />
+                  >
+                    <View
+                      style={styles.stepValue}
+                      accessible
+                      accessibilityLabel={`하루 ${drops}번`}
+                    >
+                      <Text style={[styles.stepNumber, { color: colors.label }]}>{drops}</Text>
+                      <Text style={[styles.stepUnit, { color: colors.secondaryLabel }]}>번</Text>
+                    </View>
+                  </Stepper>
                 </View>
-                {/* 단위 칩 — 카드 안 16 여백 안에서 4칸 × 2줄, 모두 같은 너비 */}
-                <View style={styles.unitGrid}>
-                  {chunk<string | null>([...UNIT_CHOICES, null], UNIT_COLUMNS).map(
-                    (line, lineIndex) => (
-                      <View key={lineIndex} style={styles.unitLine}>
-                        {line.map((choice) =>
-                          choice === null ? (
-                            <TextInput
-                              key="custom"
-                              value={customUnit ? unit : ''}
-                              onChangeText={(text) => setUnit(text.replace(/\s/g, '').slice(0, 6))}
-                              onFocus={revealTarget}
-                              placeholder="직접"
-                              placeholderTextColor={colors.label}
-                              maxLength={6}
-                              accessibilityLabel="단위 직접 입력"
-                              style={[
-                                styles.chip,
-                                styles.unitInput,
-                                styles.unitCell,
-                                {
-                                  backgroundColor: customUnit ? colors.tint : colors.fill,
-                                  color: customUnit ? colors.onTint : colors.label,
-                                },
-                              ]}
-                            />
-                          ) : (
-                            <Chip
-                              key={choice}
-                              label={choice}
-                              selected={choice === unit}
-                              onPress={() => pickUnit(choice)}
-                              colors={colors}
-                              style={styles.unitCell}
-                            />
-                          ),
-                        )}
-                      </View>
-                    ),
-                  )}
+                <GroupSeparator />
+                {/* 한 번에 — 같은 스테퍼, 숫자는 눌러서 직접 입력 */}
+                <View style={styles.goalRow}>
+                  <View style={styles.goalLabelArea}>
+                    <Text numberOfLines={1} style={[styles.goalLabel, { color: colors.label }]}>
+                      한 번에
+                    </Text>
+                  </View>
+                  <Stepper
+                    minusLabel="한 번에 양 줄이기"
+                    plusLabel="한 번에 양 늘리기"
+                    minusDisabled={!unit || amount === null}
+                    plusDisabled={!unit}
+                    onStep={stepUnitAmount}
+                    colors={colors}
+                  >
+                    <View style={styles.stepValue}>
+                      <TextInput
+                        value={amountInput}
+                        onChangeText={(text) => {
+                          setAmountInput(text);
+                          setAmount(parseAmount(text, unit));
+                        }}
+                        onFocus={revealTarget}
+                        onBlur={() => setAmountInput(amountText(amount))}
+                        editable={unit !== ''}
+                        placeholder="–"
+                        placeholderTextColor={colors.tertiaryLabel}
+                        keyboardType="decimal-pad"
+                        maxLength={6}
+                        accessibilityLabel="한 번에 양"
+                        style={[styles.stepNumber, styles.stepInput, { color: colors.label }]}
+                      />
+                      {unit ? (
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.stepUnit,
+                            styles.stepUnitShrink,
+                            { color: colors.secondaryLabel },
+                          ]}
+                        >
+                          {unit}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </Stepper>
                 </View>
-                <View style={styles.hintGap}>
-                  <FormHint color={colors.secondaryLabel}>
-                    {unit
-                      ? [
-                          helper ?? '+ 를 눌러 한 번에 양을 정해요',
-                          syncLine ? `누를 때마다 건강 앱에 ${syncLine}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')
-                      : '단위를 고르면 한 번에 양과 그날 수치를 남길 수 있어요'}
-                  </FormHint>
+                {/* 단위 — 카드 안 16 여백 안에서 4칸 × 2줄, 모두 같은 너비 */}
+                <View style={styles.unitSection}>
+                  <FieldLabel>단위</FieldLabel>
+                  <View style={styles.unitGrid}>
+                    {chunk<string | null>([...UNIT_CHOICES, null], UNIT_COLUMNS).map(
+                      (line, lineIndex) => (
+                        <View key={lineIndex} style={styles.unitLine}>
+                          {line.map((choice) =>
+                            choice === null ? (
+                              <TextInput
+                                key="custom"
+                                value={customUnit ? unit : ''}
+                                onChangeText={(text) =>
+                                  setUnit(text.replace(/\s/g, '').slice(0, 6))
+                                }
+                                onFocus={revealTarget}
+                                placeholder="직접"
+                                placeholderTextColor={colors.label}
+                                maxLength={6}
+                                accessibilityLabel="단위 직접 입력"
+                                style={[
+                                  styles.chip,
+                                  styles.unitInput,
+                                  styles.unitCell,
+                                  {
+                                    backgroundColor: customUnit ? colors.tint : colors.fill,
+                                    color: customUnit ? colors.onTint : colors.label,
+                                  },
+                                ]}
+                              />
+                            ) : (
+                              <Chip
+                                key={choice}
+                                label={choice}
+                                selected={choice === unit}
+                                onPress={() => {
+                                  tick();
+                                  pickUnit(choice);
+                                }}
+                                colors={colors}
+                                style={styles.unitCell}
+                              />
+                            ),
+                          )}
+                        </View>
+                      ),
+                    )}
+                  </View>
                 </View>
               </FormCard>
+              {/* 카드 아래 한 줄 — 4번 체크하면 오늘 완료 · 하루 2,000 mL */}
+              <View style={styles.noteGap}>
+                <FormHint color={colors.secondaryLabel}>
+                  {[footnote, syncLine ? `누를 때마다 건강 앱에 ${syncLine}` : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </FormHint>
+              </View>
             </FormSection>
           </View>
 
@@ -1054,129 +1091,96 @@ function EmojiCell({
 }
 
 /**
- * 하루에 동그라미 N개 — 안에는 지금 고른 루틴 이모지(바꾸면 바로 따라 바뀐다), 바탕은 루틴 색을 옅게.
- * 동그라미를 누르면 그 개수로(마지막 것을 누르면 하나 줄어든다), 길게 누르면 하나 빼기,
- * '+' 로 하나 더하기. 8개를 넘으면 동그라미 하나 + `×N` 과 −/+ 로 줄인다.
+ * 목표 스테퍼 — [−] 값 [+], 폭 170. 버튼을 길게 누르면 계속 바뀐다.
+ * 값(children)은 가운데, 숫자 ExtraBold 22 + 단위 14.
  */
-function Drops({
-  count,
-  emoji,
-  color,
-  isDark,
+function Stepper({
+  minusLabel,
+  plusLabel,
+  minusDisabled,
+  plusDisabled,
+  onStep,
   colors,
-  onChange,
+  children,
 }: {
-  count: number;
-  emoji: string;
-  color: string;
-  isDark: boolean;
+  minusLabel: string;
+  plusLabel: string;
+  minusDisabled: boolean;
+  plusDisabled: boolean;
+  onStep: (direction: 1 | -1) => void;
   colors: ThemeColors;
-  onChange: (next: number) => void;
+  children: ReactNode;
 }) {
-  const filledBackground = withAlpha(color, isDark ? 0.3 : 0.2);
-  const filledBorder = withAlpha(color, isDark ? 0.7 : 0.55);
-  const emojiSize = (size: number) => Math.round(size * 0.5);
-  const [width, setWidth] = useState(0);
-  const slots = MAX_VISIBLE_DROPS + 1;
-  const size =
-    width > 0
-      ? Math.min(DROP_MAX, Math.floor((width - SPACE.cell * (slots - 1)) / slots))
-      : DROP_MAX;
-  const compact = count > MAX_VISIBLE_DROPS;
-  const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
-  const circle = { width: size, height: size, borderRadius: size / 2 };
-
-  const drop = (index: number) => (
-    <Pressable
-      key={index}
-      onPress={() => onChange(!compact && index + 1 === count ? count - 1 : index + 1)}
-      onLongPress={() => onChange(count - 1)}
-      delayLongPress={300}
-      accessibilityRole="button"
-      accessibilityLabel={`하루 ${index + 1}회`}
-      style={({ pressed }) => [
-        styles.drop,
-        circle,
-        styles.dropFilled,
-        {
-          backgroundColor: filledBackground,
-          borderColor: filledBorder,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
-    >
-      <Text
-        allowFontScaling={false}
-        style={[
-          styles.dropEmoji,
-          { fontSize: emojiSize(size), lineHeight: Math.round(emojiSize(size) * 1.25) },
-          emojiFont(),
-        ]}
-      >
-        {emoji}
-      </Text>
-    </Pressable>
-  );
-  const button = (kind: 'add' | 'remove', disabled: boolean) => (
-    <Pressable
-      key={kind}
-      onPress={() => onChange(count + (kind === 'add' ? 1 : -1))}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={kind === 'add' ? '하루 횟수 늘리기' : '하루 횟수 줄이기'}
-      style={({ pressed }) => [
-        styles.drop,
-        circle,
-        styles.dropButton,
-        { borderColor: colors.hairline, opacity: disabled ? 0.35 : pressed ? 0.6 : 1 },
-      ]}
-    >
-      <Ionicons name={kind} size={Math.round(size * 0.5)} color={colors.secondaryLabel} />
-    </Pressable>
-  );
-
   return (
-    <View
-      style={styles.drops}
-      onLayout={onLayout}
-      accessibilityLabel={`하루 ${count}회`}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(event) =>
-        onChange(count + (event.nativeEvent.actionName === 'increment' ? 1 : -1))
-      }
-    >
-      {compact ? (
-        <>
-          {drop(count - 1)}
-          <Text style={[styles.dropTimes, { color: colors.label }]}>×{count}</Text>
-          <View style={styles.flex} />
-          {button('remove', count <= 1)}
-        </>
-      ) : (
-        Array.from({ length: count }, (_, index) => drop(index))
-      )}
-      {button('add', count >= MAX_DAILY_TARGET)}
+    <View style={styles.stepper}>
+      <StepButton
+        icon="remove"
+        label={minusLabel}
+        disabled={minusDisabled}
+        onPress={() => onStep(-1)}
+        repeat
+        colors={colors}
+      />
+      {children}
+      <StepButton
+        icon="add"
+        label={plusLabel}
+        disabled={plusDisabled}
+        onPress={() => onStep(1)}
+        repeat
+        colors={colors}
+      />
     </View>
   );
 }
 
-/** − / + 네모 버튼 */
+/** − / + 네모 버튼 — repeat 면 길게 누르는 동안 되풀이 (매번 최신 onPress 를 부른다) */
 function StepButton({
   icon,
   label,
   onPress,
   disabled = false,
+  repeat = false,
   colors,
 }: {
   icon: 'add' | 'remove';
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  repeat?: boolean;
   colors: ThemeColors;
 }) {
+  const onPressRef = useRef(onPress);
+  onPressRef.current = onPress;
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stop = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+  };
+  useEffect(() => stop, []);
+  useEffect(() => {
+    if (disabled) stop();
+  }, [disabled]);
+
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        tick();
+        onPress();
+      }}
+      onLongPress={
+        repeat
+          ? () => {
+              stop();
+              timerRef.current = setInterval(() => {
+                tick();
+                onPressRef.current();
+              }, REPEAT_INTERVAL);
+            }
+          : undefined
+      }
+      delayLongPress={REPEAT_DELAY}
+      onPressOut={stop}
       disabled={disabled}
       hitSlop={6}
       accessibilityRole="button"
@@ -1356,59 +1360,64 @@ const styles = StyleSheet.create({
     marginTop: SPACE.labelToControl,
     paddingHorizontal: SPACE.cardInset,
   },
-  modeSegment: { width: 112 },
-  drops: {
+  modeSegment: { width: '100%', maxWidth: 112 },
+  /** 목표 한 줄 — 왼쪽 라벨, 오른쪽 스테퍼 (세로 가운데) */
+  goalRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.cell,
+    justifyContent: 'space-between',
+    gap: SPACE.gap,
+    minHeight: STEP_BUTTON.height,
   },
-  drop: {
-    alignItems: 'center',
+  goalLabelArea: {
+    flex: 1,
+    minWidth: 0,
     justifyContent: 'center',
+    gap: SPACE.labelToControl,
   },
-  dropButton: {
-    borderWidth: 1.5,
+  goalLabel: {
+    fontSize: 15.5,
+    fontWeight: '600',
+    letterSpacing: -0.3,
   },
-  dropFilled: {
-    borderWidth: 1.5,
+  stepper: {
+    width: STEPPER_WIDTH,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  dropEmoji: {
-    textAlign: 'center',
+  stepValue: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 3,
   },
-  dropTimes: {
+  stepNumber: {
     fontSize: 22,
     fontWeight: '800',
     letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
-    marginLeft: 4,
   },
+  stepInput: {
+    minWidth: 20,
+    maxWidth: 62,
+    textAlign: 'center',
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
+  stepUnit: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  stepUnitShrink: { flexShrink: 1 },
+  unitSection: { marginTop: SPACE.group },
   amountRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.gap,
   },
-  amountValue: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  amountInput: {
-    minWidth: 48,
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.6,
-    textAlign: 'center',
-    paddingVertical: 0,
-    fontVariant: ['tabular-nums'],
-  },
-  amountUnit: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
   unitGrid: {
-    marginTop: SPACE.labelToControl,
     gap: SPACE.cell,
   },
   unitLine: {

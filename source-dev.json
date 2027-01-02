@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.24",
+          "buildVersion": "115",
+          "date": "2027-01-02T08:16:48Z",
+          "size": 21450633,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b115.ipa",
+          "localizedDescription": "빌드 115 · d3dc427 · feat: 목표 하루에 스테퍼 행으로 [w70] (v1.2.24)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.23",
           "buildVersion": "114",
           "date": "2027-01-02T06:03:01Z",
@@ -31,15 +40,6 @@
           "size": 21450417,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b113.ipa",
           "localizedDescription": "빌드 113 · 57da371 · feat: 루틴 수정·설정 모아 스타일 재구성 · 설정 건강 앱 연동(물·카페인·마음챙김) · 한 번에 양+단위 [w68] (v1.2.22)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.21",
-          "buildVersion": "112",
-          "date": "2027-01-02T04:47:19Z",
-          "size": 21427404,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b112.ipa",
-          "localizedDescription": "빌드 112 · 080aaa0 · feat: 루틴 옵션 정리(반복·목표·알림·더 보기) · 물 체크 시 건강 앱 기록 · 길게 누르기 배경 부드럽게 [w67] (v1.2.21)",
           "minOSVersion": "17.0"
         }
       ],

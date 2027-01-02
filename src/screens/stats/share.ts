@@ -21,8 +21,3 @@ export async function shareImage(uri: string, title = '달성 카드 공유'): P
   if (!(await Sharing.isAvailableAsync())) return;
   await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: title });
 }
-
-/** 모달이 닫히는 애니메이션이 끝난 뒤 공유 시트를 띄운다 (모달 위에 겹쳐 띄우면 iOS가 막는다) */
-export function afterModalClose(ms = 360): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}

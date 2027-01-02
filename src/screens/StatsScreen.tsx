@@ -66,13 +66,11 @@ import {
   yearMonthBuckets,
   type StreakSummary,
 } from '../utils/stats';
-import { CardMenu, type CardMenuAction } from './stats/CardMenu';
-import { DashboardBody, type CardMenuRequest } from './stats/DashboardCards';
+import { DashboardBody } from './stats/DashboardCards';
 import { buildDashboard, type DashboardData } from './stats/dashboardData';
 import { logUntil, previousSamePoint } from '../utils/dashboard';
 import { RoutineDetailBody } from './stats/RoutineDetail';
-import { ShareSheet } from './stats/ShareSheet';
-import { afterModalClose, captureView, shareImage } from './stats/share';
+import { captureView, shareImage } from './stats/share';
 
 interface StatsScreenProps {
   routines: Routine[];
@@ -107,8 +105,7 @@ type Detail = { kind: 'period' } | { kind: 'routine'; routineId: string };
  * 위쪽 큰 제목(`달성률`) 위 날짜 줄의 ‹ › 또는 화면을 좌우로 밀어 이전 주 · 달 · 해로 간다
  * (미래로는 가지 않는다). 본문은 히어로 카드(물 찬 동그라미) + 기록 3칸 + 루틴별 기록 카드.
  * - 카드를 누르면 탭 안에서 세부 화면이 밀려 들어온다 (‹ 달성률 로 돌아온다, 왼쪽 끝을 밀어도 된다).
- * - 카드를 길게 누르면 이 카드 공유 · 이미지로 저장 · 자세히 보기 메뉴.
- * - 공유 버튼은 카드로 만든 공유 이미지 시트를 연다.
+ * - 공유 버튼은 지금 화면 전체(제목 줄 + 브랜드)를 찍어 바로 공유 시트를 연다.
  * 달성률 탭에서는 루틴을 고치지 않는다 (보기 전용).
  *
  * 모든 숫자는 기존 기간 집계(utils/periods) · 스트릭(utils/streak) · 하루 집계(utils/week)와
@@ -359,7 +356,7 @@ export function StatsScreen({
   /** 찍는 중인 화면 — 그 화면에만 제목 줄·브랜드를 넣는다 */
   const [capturing, setCapturing] = useState<'main' | 'detail' | null>(null);
   const [sharing, setSharing] = useState(false);
-  /** 지금 화면(또는 세부 화면) 전체를 이미지로 찍어 공유 시트를 연다 — '화면 그대로' */
+  /** 지금 화면(또는 세부 화면) 전체를 이미지로 찍어 공유 시트를 연다 */
   const shareScreen = useCallback(
     async (which: 'main' | 'detail') => {
       if (sharing) return;
@@ -382,26 +379,6 @@ export function StatsScreen({
     },
     [sharing],
   );
-  const [shareSheetOpen, setShareSheetOpen] = useState(false);
-  const openShareSheet = useCallback(() => setShareSheetOpen(true), []);
-
-  /** 카드 길게 누르기 메뉴 */
-  const [menu, setMenu] = useState<CardMenuRequest | null>(null);
-  const onMenuAction = useCallback(async (action: CardMenuAction, request: CardMenuRequest) => {
-    setMenu(null);
-    if (action === 'open') {
-      request.onOpen();
-      return;
-    }
-    try {
-      const uri = await captureView(request.target);
-      await afterModalClose(200);
-      await shareImage(uri, action === 'save' ? '이미지로 저장' : '달성 카드 공유');
-    } catch {
-      // 찍지 못하거나 취소해도 그대로 둔다
-    }
-  }, []);
-
   const renderHeader = (reference: Date, interactive: boolean) => (
     <StatsHeader
       period={period}
@@ -411,7 +388,7 @@ export function StatsScreen({
       interactive={interactive}
       onGoToCurrent={goToCurrent}
       onShift={shiftPeriod}
-      onShare={interactive ? openShareSheet : undefined}
+      onShare={interactive ? () => shareScreen('main') : undefined}
       sharing={sharing}
     />
   );
@@ -423,7 +400,6 @@ export function StatsScreen({
       width={contentWidth}
       onOpenPeriod={interactive ? openPeriodDetail : undefined}
       onOpenRoutine={interactive ? openRoutineDetail : undefined}
-      onMenu={interactive ? setMenu : undefined}
     />
   );
 
@@ -643,16 +619,6 @@ export function StatsScreen({
           </ScrollView>
         </Animated.View>
       ) : null}
-
-      <CardMenu request={menu} onAction={onMenuAction} onClose={() => setMenu(null)} />
-      <ShareSheet
-        visible={shareSheetOpen && !empty}
-        data={shareSheetOpen && !empty ? dashFor(anchor) : null}
-        onClose={() => setShareSheetOpen(false)}
-        onShareScreen={() => {
-          afterModalClose(300).then(() => shareScreen('main'));
-        }}
-      />
     </View>
   );
 }

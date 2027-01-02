@@ -9,7 +9,7 @@ import {
   rangeDays,
   weakestWeekday,
 } from '../../utils/dashboard';
-import { WEEKDAY_LABELS_LONG, formatWeekRange, startOfWeek, toDateKey } from '../../utils/date';
+import { WEEKDAY_LABELS_LONG, toDateKey } from '../../utils/date';
 import {
   getMonthGrid,
   isRoutineDone,
@@ -61,10 +61,6 @@ export interface DashboardData {
   year: { buckets: MonthBucket[]; currentMonth: number | null } | null;
   stats: StatCardData[];
   routines: RoutineCardData[];
-  /** 공유 이미지 제목 (`이번 주 모아`) */
-  shareTitle: string;
-  /** 공유 이미지 부제 (기간) */
-  shareSubtitle: string;
 }
 
 const pct = (ratio: number) => `${Math.round(ratio * 100)}%`;
@@ -231,22 +227,6 @@ export function buildDashboard({
     };
   });
 
-  const weekStart = startOfWeek(reference);
-  const shareTitle =
-    period === 'week'
-      ? isCurrent
-        ? '이번 주 모아'
-        : `${weekStart.getMonth() + 1}월 ${weekStart.getDate()}일 주 모아`
-      : period === 'month'
-        ? `${month}월 모아`
-        : `${year}년 모아`;
-  const shareSubtitle =
-    period === 'week'
-      ? formatWeekRange(reference)
-      : period === 'month'
-        ? `${year}년 ${month}월`
-        : `${year}년 1월 – 12월`;
-
   return {
     period,
     isCurrent,
@@ -260,7 +240,5 @@ export function buildDashboard({
     year: yearData,
     stats: [streakCard, perfectCard, thirdCard],
     routines: routineCards,
-    shareTitle,
-    shareSubtitle,
   };
 }

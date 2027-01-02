@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.2.16" src="https://img.shields.io/badge/version-1.2.16-2C7FF9?style=flat-square" />
+  <img alt="version 1.2.17" src="https://img.shields.io/badge/version-1.2.17-2C7FF9?style=flat-square" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo%20SDK-58-111111?style=flat-square" />
   <img alt="Android·iOS 홈 위젯" src="https://img.shields.io/badge/%ED%99%88%20%EC%9C%84%EC%A0%AF-Android%C2%B7iOS-2C7FF9?style=flat-square" />
   <img alt="라이트·다크" src="https://img.shields.io/badge/%ED%85%8C%EB%A7%88-%EB%9D%BC%EC%9D%B4%ED%8A%B8%C2%B7%EB%8B%A4%ED%81%AC-111111?style=flat-square" />
@@ -113,9 +113,9 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - **달성률 카드** — 큰 %와 `지난주보다 +N%p`, 루틴 탭 이번 주 띠와 같은 물 찬 동그라미(주간 7개 · 월간 한 달 달력 · 연간 12달).
 - **기록 3칸** — 🔥 연속 기록 · ⭐ 완벽한 날 · 📅 놓치기 쉬운 요일 (연간은 🏆 가장 잘한 달).
 - **루틴별 기록** — 루틴 카드 모양 그대로, 기간 목표를 채우면 체크와 루틴 색으로 물들어요.
-- 카드를 누르면 **세부 화면**(예전 주간·월간·연간 화면, 루틴은 그 루틴 색으로 물 찬 한 달 달력)이 열리고, 길게 누르면 `이 카드 공유 · 이미지로 저장 · 자세히 보기` 메뉴가 떠요.
+- 카드를 누르면 **세부 화면**(예전 주간·월간·연간 화면, 루틴은 그 루틴 색으로 물 찬 한 달 달력)이 열려요.
 - **만든 날부터 계산** — 루틴을 만든 날부터 분모에 넣어요. 그 전 칸은 흐리게 표시돼요.
-- **달성 카드 공유** — 오른쪽 위 `공유`로 카드로 만든 이미지를 미리 보고 비율(정사각형 · 스토리 · 화면 그대로)과 넣을 카드를 골라 공유해요.
+- **달성 카드 공유** — 오른쪽 위 `공유`를 누르면 지금 보는 달성률 화면 전체(기간 제목 + `모아 · 매일의 루틴`)를 그대로 찍어 바로 공유 시트를 열어요. 세부 화면의 공유 버튼도 같아요.
 - 화면을 좌우로 밀거나 위 세그먼트에서 **지난 기간**을 넘겨 봐요. 같은 기간을 한 번 더 누르면 오늘로 돌아와요.
 
 ### 위젯
@@ -135,7 +135,6 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 
 - 테마 — **시스템 / 라이트 / 다크** (iOS HIG 팔레트: 다크 바탕 `#000000` · 카드 `#1C1C1E` · 강조 `#0A84FF`, 라이트 바탕 `#F2F2F7` · 카드 `#FFFFFF` · 강조 `#007AFF`)
 - 보기 방식 — **리스트 / 카드(3열 그리드)**
-- 디자인 — **기본(평면) / 뉴모피즘**
 - 햅틱 진동 켜기 / 끄기
 - 백업 — 내보내기 · 불러오기
 
@@ -154,7 +153,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 - **하루 목표 횟수** (이상/이하) — 누를 때마다 +1
 - **카드 보기**와 **이번 주 띠**, **달성 카드 공유**
 - 달성률은 루틴을 **만든 날부터** 계산
-- 새 디자인 **뉴모피즘** 옵션과 토스페이스 이모지 서체
+- 토스페이스 이모지 서체 (뉴모피즘 옵션은 v1.2.17에서 없앴어요)
 
 자세한 변경 기록은 [CHANGELOG.md](CHANGELOG.md) 에 있어요.
 

@@ -51,7 +51,7 @@ export function RoutineDetailBody({
   /** 본문 폭 */
   width: number;
 }) {
-  const { colors, neu } = useTheme();
+  const { colors } = useTheme();
   const color = routinePointColor(routine);
   const [month, setMonth] = useState(
     () => new Date(initialMonth.getFullYear(), initialMonth.getMonth(), 1),
@@ -163,13 +163,7 @@ export function RoutineDetailBody({
         </View>
       </View>
 
-      <View
-        style={[
-          styles.calendar,
-          { backgroundColor: neu ? colors.background : colors.surface },
-          neu ? neu.raised : null,
-        ]}
-      >
+      <View style={[styles.calendar, { backgroundColor: colors.surface }]}>
         <View style={styles.row}>
           {WEEKDAY_LABELS.map((label) => (
             <Text

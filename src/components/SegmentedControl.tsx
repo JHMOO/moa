@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string>({
   compact = false,
   large = false,
 }: SegmentedControlProps<T>) {
-  const { colors, neu } = useTheme();
+  const { colors } = useTheme();
   const [boxes, setBoxes] = useState<ItemBox[]>([]);
   const translateX = useRef(new Animated.Value(0)).current;
 
@@ -88,7 +88,7 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <View style={[styles.track, { backgroundColor: colors.segmentTrack }, neu?.inset]}>
+    <View style={[styles.track, { backgroundColor: colors.segmentTrack }]}>
       <View style={[styles.row, compact && styles.rowCompact, large && styles.rowLarge]}>
         {thumbWidth > 0 ? (
           <Animated.View
@@ -100,7 +100,6 @@ export function SegmentedControl<T extends string>({
                 transform: [{ translateX }],
                 backgroundColor: colors.segmentThumb,
               },
-              neu && { ...neu.raisedSmall, shadowOpacity: 0 },
             ]}
           />
         ) : null}

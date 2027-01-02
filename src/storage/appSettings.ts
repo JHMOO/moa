@@ -35,14 +35,6 @@ export const POINT_COLOR = {
 /** 루틴 탭 보기 방식 — 카드(3열 그리드, 기본) | 리스트 */
 export type RoutineLayout = 'card' | 'list';
 
-/** 디자인 — 기본(평면, 기본값) | 뉴모피즘(노션 1-7) */
-export type DesignStyle = 'neu' | 'flat';
-
-export const DESIGN_STYLE_OPTIONS: ReadonlyArray<{ key: DesignStyle; label: string }> = [
-  { key: 'flat', label: '기본' },
-  { key: 'neu', label: '뉴모피즘' },
-];
-
 export const ROUTINE_LAYOUT_OPTIONS: ReadonlyArray<{ key: RoutineLayout; label: string }> = [
   { key: 'card', label: '카드' },
   { key: 'list', label: '리스트' },
@@ -55,8 +47,6 @@ export interface AppSettings {
   haptics: boolean;
   /** 루틴 탭 보기 방식 */
   routineLayout: RoutineLayout;
-  /** 디자인 스타일 */
-  designStyle: DesignStyle;
 }
 
 export const APP_SETTINGS_KEY = 'daily-routine-app:app-settings';
@@ -65,7 +55,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   themeMode: 'system',
   haptics: true,
   routineLayout: 'card',
-  designStyle: 'flat',
 };
 
 function isThemeMode(value: unknown): value is ThemeMode {
@@ -74,7 +63,8 @@ function isThemeMode(value: unknown): value is ThemeMode {
 
 /**
  * 저장된 설정을 읽는다. 없거나 깨졌으면 그 항목만 기본값으로 둔다.
- * 예전 버전이 저장한 `accent`(포인트 색)는 이제 쓰지 않으므로 그냥 버린다.
+ * 예전 버전이 저장한 `accent`(포인트 색)·`designStyle`(뉴모피즘, v1.2.17에서 없앰)은
+ * 이제 쓰지 않으므로 그냥 버린다 (다음 저장 때 빠진다).
  */
 export async function loadAppSettings(): Promise<AppSettings> {
   try {
@@ -95,10 +85,6 @@ export async function loadAppSettings(): Promise<AppSettings> {
         candidate.routineLayout === 'list' || candidate.routineLayout === 'card'
           ? candidate.routineLayout
           : DEFAULT_APP_SETTINGS.routineLayout,
-      designStyle:
-        candidate.designStyle === 'neu' || candidate.designStyle === 'flat'
-          ? candidate.designStyle
-          : DEFAULT_APP_SETTINGS.designStyle,
     };
   } catch (error) {
     console.warn('[settings] 설정을 읽지 못했습니다. 기본값으로 시작합니다.', error);

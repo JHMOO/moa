@@ -25,12 +25,12 @@ interface GlassSurfaceProps {
 /**
  * 컨트롤 층(탭바·툴바 버튼·+ 버튼)이 한 가지 재질로 보이도록 모은 Liquid Glass 면.
  * HIG: Liquid Glass 는 컨트롤·내비게이션에만, 콘텐츠(카드)는 불투명 면을 쓴다.
- * iOS 26 미만·안드로이드·뉴모피즘 테마에서는 같은 자리의 반투명 면으로 대신한다.
+ * iOS 26 미만·안드로이드에서는 같은 자리의 반투명 면으로 대신한다.
  */
 export function GlassSurface({ style, interactive = false, tint, children }: GlassSurfaceProps) {
-  const { colors, isDark, neu } = useTheme();
+  const { colors, isDark } = useTheme();
 
-  if (GLASS_AVAILABLE && !neu) {
+  if (GLASS_AVAILABLE) {
     return (
       <GlassView
         glassEffectStyle="regular"
@@ -54,7 +54,6 @@ export function GlassSurface({ style, interactive = false, tint, children }: Gla
           borderWidth: tint ? 0 : StyleSheet.hairlineWidth,
         },
         style,
-        neu && !tint && { ...neu.raised, borderWidth: 0 },
       ]}
     >
       {children}

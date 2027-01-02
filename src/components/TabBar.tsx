@@ -66,7 +66,7 @@ const ADD_SPACE = FAB_SIZE + FAB_GAP;
  * - 애니메이션 값은 모두 JS 드라이버 한 종류만 쓴다 (폭·위치를 함께 움직이므로).
  */
 export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBarProps) {
-  const { colors, isDark, neu } = useTheme();
+  const { colors, isDark } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
 
   const activeIndex = Math.max(
@@ -141,7 +141,7 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
-  const glass = GLASS_AVAILABLE && !neu;
+  const glass = GLASS_AVAILABLE;
   const fallbackBar = {
     backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
     borderColor: colors.separator,
@@ -215,7 +215,6 @@ export function TabBar({ active, bottomInset, onChange, showAdd, onAdd }: TabBar
     { right: Animated.subtract(barRight, SCREEN_PADDING) },
     !glass && fallbackBar,
     !glass && { overflow: 'visible' as const },
-    !glass && neu && { ...neu.raised, borderWidth: 0 },
   ];
   const addStyle = [
     styles.add,

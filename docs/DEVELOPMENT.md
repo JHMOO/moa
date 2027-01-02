@@ -107,7 +107,7 @@ npx expo start
 ### 달성률
 - **카드 대시보드 (v1.2.15)**: 첫 화면은 히어로 카드(WaterBubble — WeekStrip 동그라미의 정적 버전) + 기록 3칸 + 루틴별 기록 카드(CardFrame — RoutineCard 와 같은 틀).
   값은 `src/screens/stats/dashboardData.ts` 의 `buildDashboard` 가 만들고, 작은 계산은 `src/utils/dashboard.ts`(tests/dashboard.test.ts).
-  카드를 누르면 탭 안 세부 화면(네이티브 slide, 왼쪽 끝 밀어 뒤로), 길게 누르면 CardMenu, 공유 버튼은 ShareSheet(화면 밖에 실제 크기로 그린 공유 이미지를 captureRef).
+  카드를 누르면 탭 안 세부 화면(네이티브 slide, 왼쪽 끝 밀어 뒤로). 공유 버튼은 지금 ScrollView 전체를 제목 줄·브랜드와 함께 captureRef(`snapshotContentContainer`)로 찍어 바로 공유 시트를 연다 (v1.2.17: 비율·카드 고르는 공유 시트와 카드 길게 누르기 메뉴는 없앰).
   아래 항목들(주간·월간·연간 화면)은 지금 '자세히 보기' 세부 화면에 있다. 달성률 탭은 보기 전용(루틴 편집 없음).
 - 상단 세그먼트: **주간 | 월간 | 연간** (유리 썸이 미끄러지는 컨트롤)
 - 요약 카드: 기간 달성률 %, 달성/목표, 활동일 수

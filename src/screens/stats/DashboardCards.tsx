@@ -1,14 +1,6 @@
-import {
-  cloneElement,
-  isValidElement,
-  memo,
-  useRef,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Haptics from 'expo-haptics';
 
 import {
   CardFootText,
@@ -27,59 +19,23 @@ import { useTheme } from '../../theme';
 import { WEEKDAY_LABELS } from '../../utils/date';
 import type { DashboardData, RoutineCardData, SegmentState, StatCardData } from './dashboardData';
 
-type ViewInstance = React.ComponentRef<typeof View>;
-
-/** 카드를 길게 눌렀을 때 — 그 카드를 들어 올려 메뉴를 띄운다 */
-export interface CardMenuRequest {
-  /** 들어 올려 다시 그릴 카드 */
-  node: ReactNode;
-  /** 화면(창) 기준 카드 자리 */
-  rect: { x: number; y: number; width: number; height: number };
-  /** 이 카드만 찍어 공유할 때 쓰는 뷰 */
-  target: ViewInstance;
-  /** 자세히 보기 */
-  onOpen: () => void;
-}
-
-/** 누르면 세부 화면, 길게 누르면 카드 메뉴 */
-export function LiftableCard({
+/** 누르면 세부 화면 (미리보기처럼 onOpen 이 없으면 그냥 카드) */
+function OpenableCard({
   children,
   onOpen,
-  onMenu,
   accessibilityLabel,
 }: {
   children: ReactNode;
   onOpen?: () => void;
-  onMenu?: (request: CardMenuRequest) => void;
   accessibilityLabel?: string;
 }) {
-  const ref = useRef<ViewInstance>(null);
   if (!onOpen) return <>{children}</>;
   return (
     <Pressable
-      ref={ref}
-      collapsable={false}
       onPress={onOpen}
-      onLongPress={
-        onMenu
-          ? () => {
-              const target = ref.current;
-              if (!target) return;
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-              // 들어 올린 카드는 숫자가 다시 차오르지 않게 그린다
-              const node = isValidElement(children)
-                ? cloneElement(children as ReactElement<{ animate?: boolean }>, { animate: false })
-                : children;
-              target.measureInWindow((x, y, width, height) =>
-                onMenu({ node, rect: { x, y, width, height }, target, onOpen }),
-              );
-            }
-          : undefined
-      }
-      delayLongPress={320}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityHint="누르면 자세히 봅니다. 길게 누르면 공유 메뉴가 열립니다."
+      accessibilityHint="누르면 자세히 봅니다."
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
       {children}
@@ -93,15 +49,12 @@ export function LiftableCard({
 export function HeroCard({
   data,
   width,
-  animate = true,
 }: {
   data: DashboardData;
   /** 카드 폭 */
   width: number;
-  /** 숫자가 차오르는 효과 (공유 이미지에서는 끈다) */
-  animate?: boolean;
 }) {
-  const { colors, neu } = useTheme();
+  const { colors } = useTheme();
   const inner = width - HERO_PADDING * 2;
   const delta = data.delta;
   const deltaColor =
@@ -111,13 +64,7 @@ export function HeroCard({
         ? colors.success
         : colors.danger;
   return (
-    <View
-      style={[
-        styles.hero,
-        { width, backgroundColor: neu ? colors.background : colors.surface },
-        neu ? neu.raised : null,
-      ]}
-    >
+    <View style={[styles.hero, { width, backgroundColor: colors.surface }]}>
       <View style={styles.heroTop}>
         <View style={styles.heroText}>
           <Text numberOfLines={1} style={[styles.heroLabel, { color: colors.tertiaryLabel }]}>
@@ -125,7 +72,7 @@ export function HeroCard({
           </Text>
           <View style={styles.heroValueRow}>
             <Text style={[styles.heroValue, { color: colors.label }]}>
-              {animate ? <CountUp value={data.percent} /> : data.percent}
+              <CountUp value={data.percent} />
               <Text style={styles.heroUnit}>%</Text>
             </Text>
             {delta !== null ? (
@@ -363,10 +310,9 @@ interface DashboardBodyProps {
   data: DashboardData;
   /** 본문 폭 (화면 폭 − 양옆 여백) */
   width: number;
-  /** 누르기·길게 누르기 (미리보기에서는 없다) */
+  /** 누르기 (미리보기에서는 없다) */
   onOpenPeriod?: () => void;
   onOpenRoutine?: (routineId: string) => void;
-  onMenu?: (request: CardMenuRequest) => void;
 }
 
 /** 달성률 탭 첫 화면 — 히어로 카드 + 기록 3칸 + 루틴별 기록 카드 */
@@ -375,30 +321,24 @@ export const DashboardBody = memo(function DashboardBody({
   width,
   onOpenPeriod,
   onOpenRoutine,
-  onMenu,
 }: DashboardBodyProps) {
   const { colors } = useTheme();
   const cardWidth = cardWidthFor(width);
   return (
     <View style={styles.body}>
-      <LiftableCard
-        onOpen={onOpenPeriod}
-        onMenu={onMenu}
-        accessibilityLabel={`${data.heroLabel} ${data.percent}%`}
-      >
+      <OpenableCard onOpen={onOpenPeriod} accessibilityLabel={`${data.heroLabel} ${data.percent}%`}>
         <HeroCard data={data} width={width} />
-      </LiftableCard>
+      </OpenableCard>
 
       <View style={styles.statRow}>
         {data.stats.map((stat) => (
-          <LiftableCard
+          <OpenableCard
             key={stat.key}
             onOpen={onOpenPeriod}
-            onMenu={onMenu}
             accessibilityLabel={`${stat.foot} ${stat.value}, ${stat.meta}`}
           >
             <StatCard data={stat} width={cardWidth} />
-          </LiftableCard>
+          </OpenableCard>
         ))}
       </View>
 
@@ -422,12 +362,7 @@ export const DashboardBody = memo(function DashboardBody({
           </View>
         )}
       </View>
-      <RoutineCardGrid
-        cards={data.routines}
-        cardWidth={cardWidth}
-        onOpenRoutine={onOpenRoutine}
-        onMenu={onMenu}
-      />
+      <RoutineCardGrid cards={data.routines} cardWidth={cardWidth} onOpenRoutine={onOpenRoutine} />
     </View>
   );
 });
@@ -437,36 +372,21 @@ export function RoutineCardGrid({
   cards,
   cardWidth,
   onOpenRoutine,
-  onMenu,
 }: {
   cards: RoutineCardData[];
   cardWidth: number;
   onOpenRoutine?: (routineId: string) => void;
-  onMenu?: (request: CardMenuRequest) => void;
 }) {
   return (
     <View style={styles.grid}>
       {cards.map((card) => (
-        <LiftableCard
+        <OpenableCard
           key={card.routine.id}
           onOpen={onOpenRoutine ? () => onOpenRoutine(card.routine.id) : undefined}
-          onMenu={onMenu}
           accessibilityLabel={`${card.routine.title}, ${card.foot}${card.achieved ? ', 목표 달성' : ''}`}
         >
           <StatRoutineCard data={card} width={cardWidth} />
-        </LiftableCard>
-      ))}
-    </View>
-  );
-}
-
-/** 기록 3칸 한 줄 (공유 이미지용) */
-export function StatCardRow({ stats, width }: { stats: StatCardData[]; width: number }) {
-  const cardWidth = cardWidthFor(width);
-  return (
-    <View style={styles.statRow}>
-      {stats.map((stat) => (
-        <StatCard key={stat.key} data={stat} width={cardWidth} />
+        </OpenableCard>
       ))}
     </View>
   );

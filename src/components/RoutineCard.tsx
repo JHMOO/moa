@@ -82,12 +82,12 @@ export const RoutineCard = memo(function RoutineCard({
   failed = false,
   resting = false,
 }: RoutineCardProps) {
-  const { colors, isDark, neu } = useTheme();
+  const { colors, isDark } = useTheme();
   const showFail = failed && !editing;
   const tinted = completed && !editing && !showFail;
   const background = showFail
     ? withAlpha(colors.danger, isDark ? 0.2 : 0.1)
-    : cardBackground(colors, isDark, !!neu, tinted ? color : null);
+    : cardBackground(colors, isDark, tinted ? color : null);
   const over = !!progress && progress.mode === 'atMost' && progress.count > progress.target;
   const track = segmentTrack(colors, isDark);
 
@@ -171,8 +171,6 @@ export const RoutineCard = memo(function RoutineCard({
     styles.card,
     { width, height: width, backgroundColor: background },
     showFail && { borderWidth: 1.5, borderColor: withAlpha(colors.danger, 0.55) },
-    // 뉴모피즘: 할 일 카드만 살짝 떠 있다. 끝낸 카드는 평면(색만 물듦) — 사용자 요청
-    neu && !dragging && !tinted ? neu.raised : null,
     resting && !editing && { opacity: 0.5 },
     dragging && {
       backgroundColor: colors.surface,

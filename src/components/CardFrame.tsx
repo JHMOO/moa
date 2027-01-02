@@ -69,11 +69,10 @@ export const cardFrameStyles = StyleSheet.create({
 export function cardBackground(
   colors: ThemeColors,
   isDark: boolean,
-  neu: boolean,
   tintColor: string | null,
 ): string {
   if (tintColor) return withAlpha(tintColor, isDark ? 0.24 : 0.14);
-  return neu ? colors.background : colors.surface;
+  return colors.surface;
 }
 
 /** 칸 막대의 빈 칸 색 */
@@ -100,13 +99,12 @@ export function CardFrame({
   children,
   style,
 }: CardFrameProps) {
-  const { colors, isDark, neu } = useTheme();
+  const { colors, isDark } = useTheme();
   return (
     <View
       style={[
         cardFrameStyles.card,
-        { width, height: width, backgroundColor: cardBackground(colors, isDark, !!neu, tintColor) },
-        neu && !tintColor ? neu.raised : null,
+        { width, height: width, backgroundColor: cardBackground(colors, isDark, tintColor) },
         style,
       ]}
     >

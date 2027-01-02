@@ -25,13 +25,13 @@ export function cardWidthFor(gridWidth: number): number {
 export function cardPosition(index: number, cardWidth: number): { x: number; y: number } {
   const column = index % CARD_COLUMNS;
   const row = Math.floor(index / CARD_COLUMNS);
-  return { x: column * (cardWidth + CARD_GAP), y: row * (CARD_HEIGHT + CARD_GAP) };
+  return { x: column * (cardWidth + CARD_GAP), y: row * (cardWidth + CARD_GAP) };
 }
 
-/** 카드 개수 → 그리드 전체 높이 */
-export function gridHeightFor(count: number): number {
+/** 카드 개수 → 그리드 전체 높이 (카드는 정사각형: 높이 = 폭) */
+export function gridHeightFor(count: number, cardWidth: number): number {
   const rows = Math.ceil(count / CARD_COLUMNS);
-  return rows === 0 ? 1 : rows * CARD_HEIGHT + (rows - 1) * CARD_GAP;
+  return rows === 0 ? 1 : rows * cardWidth + (rows - 1) * CARD_GAP;
 }
 
 interface RoutineCardProps {
@@ -169,7 +169,7 @@ export const RoutineCard = memo(function RoutineCard({
 
   const frame = [
     styles.card,
-    { width, backgroundColor: background },
+    { width, height: width, backgroundColor: background },
     showFail && { borderWidth: 1.5, borderColor: withAlpha(colors.danger, 0.55) },
     // 뉴모피즘: 할 일 카드만 살짝 떠 있다. 끝낸 카드는 평면(색만 물듦) — 사용자 요청
     neu && !dragging && !tinted ? neu.raised : null,

@@ -4,7 +4,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import { withAlpha } from '../constants/emojiPalette';
 import { useTheme, type ThemeColors } from '../theme';
 
-/** 카드 한 장의 높이 — 루틴 그리드 배치 계산(SortableRoutineGrid)과 같아야 한다 */
+/** 기본 높이 — 실제 카드는 정사각형(높이 = 폭)으로 덮어쓴다 (2027-01-02 사용자 결정) */
 export const CARD_HEIGHT = 120;
 /** 카드 모서리 */
 export const CARD_RADIUS = 20;
@@ -105,7 +105,7 @@ export function CardFrame({
     <View
       style={[
         cardFrameStyles.card,
-        { width, backgroundColor: cardBackground(colors, isDark, !!neu, tintColor) },
+        { width, height: width, backgroundColor: cardBackground(colors, isDark, !!neu, tintColor) },
         neu && !tintColor ? neu.raised : null,
         style,
       ]}

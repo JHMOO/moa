@@ -11,14 +11,7 @@ import {
 
 import { routinePointColor } from '../constants/emojiPalette';
 import type { Routine } from '../models/types';
-import {
-  CARD_COLUMNS,
-  CARD_GAP,
-  CARD_HEIGHT,
-  RoutineCard,
-  cardPosition,
-  gridHeightFor,
-} from './RoutineCard';
+import { CARD_COLUMNS, CARD_GAP, RoutineCard, cardPosition, gridHeightFor } from './RoutineCard';
 
 /** 카드를 집기까지 누르고 있어야 하는 시간 (ms) — 짧게 둬서 '아무 데나 잡아 끌기'처럼 느껴지게 */
 const HOLD_MS = 140;
@@ -109,12 +102,12 @@ export function SortableRoutineGrid({
     const scrollDelta = scrollApiRef.current.getScrollOffset() - drag.startScroll;
     const maxX = (CARD_COLUMNS - 1) * (width + CARD_GAP);
     const lastRow = Math.floor((ids.length - 1) / CARD_COLUMNS);
-    const maxY = lastRow * (CARD_HEIGHT + CARD_GAP);
+    const maxY = lastRow * (width + CARD_GAP);
     const x = clamp(start.x + drag.pointerX - drag.startPageX, 0, maxX);
     const y = clamp(start.y + drag.pointerY - drag.startPageY + scrollDelta, 0, maxY);
 
     const column = clamp(Math.round(x / (width + CARD_GAP)), 0, CARD_COLUMNS - 1);
-    const row = clamp(Math.round(y / (CARD_HEIGHT + CARD_GAP)), 0, lastRow);
+    const row = clamp(Math.round(y / (width + CARD_GAP)), 0, lastRow);
     const nextIndex = clamp(row * CARD_COLUMNS + column, 0, ids.length - 1);
     if (nextIndex !== currentIndex) {
       const next = [...ids];
@@ -216,7 +209,7 @@ export function SortableRoutineGrid({
   useEffect(() => stopAutoScroll, [stopAutoScroll]);
 
   return (
-    <View style={[styles.container, { height: gridHeightFor(routines.length) }]}>
+    <View style={[styles.container, { height: gridHeightFor(routines.length, cardWidth) }]}>
       {routines.map((routine) => (
         <SortableCard
           key={routine.id}
@@ -345,6 +338,7 @@ function SortableCard({
         styles.cell,
         {
           width: cardWidth,
+          height: cardWidth,
           transform: position.getTranslateTransform(),
           zIndex: dragging ? 10 : 0,
         },
@@ -380,6 +374,5 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     top: 0,
-    height: CARD_HEIGHT,
   },
 });

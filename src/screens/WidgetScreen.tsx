@@ -454,8 +454,8 @@ function PreviewButton({ onPress }: { onPress: () => void }) {
 }
 
 /**
- * 위젯에 보일 루틴 카드 — 루틴 탭 카드와 같은 크기·모양.
- * 켠 카드는 루틴 색으로 옅게 물들고 체크 원이 찬다, 끈 카드는 기본 면 + 흐린 이름.
+ * 위젯에 보일 루틴 칸 — 고른 것만 알아보면 되므로 낮은 한 줄 칸 (2027-01-02 사용자 요청).
+ * 켠 칸은 루틴 색으로 옅게 물들고 체크 원이 찬다, 끈 칸은 기본 면 + 흐린 이름.
  */
 const WidgetRoutineCard = memo(function WidgetRoutineCard({
   routine,
@@ -480,16 +480,12 @@ const WidgetRoutineCard = memo(function WidgetRoutineCard({
         styles.card,
         {
           width,
-          height: width,
           backgroundColor: cardBackground(colors, isDark, selected ? color : null),
           transform: [{ scale: pressed ? 0.96 : 1 }],
         },
       ]}
     >
-      <View style={styles.cardTop}>
-        <Text style={[styles.cardEmoji, emojiFont()]}>{routine.emoji}</Text>
-        <CheckCircle completed={selected} color={color} size={22} />
-      </View>
+      <Text style={[styles.cardEmoji, emojiFont()]}>{routine.emoji}</Text>
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -498,6 +494,7 @@ const WidgetRoutineCard = memo(function WidgetRoutineCard({
       >
         {routine.title}
       </Text>
+      <CheckCircle completed={selected} color={color} size={18} />
     </Pressable>
   );
 });
@@ -758,21 +755,20 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   card: {
-    borderRadius: CARD_RADIUS,
-    padding: 12,
-    justifyContent: 'space-between',
-  },
-  cardTop: {
+    height: 44,
+    borderRadius: 14,
+    paddingHorizontal: 10,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 6,
   },
   cardEmoji: {
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: 17,
+    lineHeight: 21,
   },
   cardTitle: {
-    fontSize: 14,
+    flex: 1,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: -0.3,
     lineHeight: 18,

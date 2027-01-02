@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.18",
+          "buildVersion": "109",
+          "date": "2027-01-02T03:36:24Z",
+          "size": 21415064,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b109.ipa",
+          "localizedDescription": "빌드 109 · 44e9246 · fix: 리캡 첫 장에서 왼쪽 누르면 멈추던 문제 [w64] (v1.2.18)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.17",
           "buildVersion": "107",
           "date": "2027-01-02T03:02:29Z",
@@ -31,15 +40,6 @@
           "size": 21408370,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b106.ipa",
           "localizedDescription": "빌드 106 · 7eb20fc · style: 루틴·달성률 카드 정사각형 [w62] (v1.2.16)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.15",
-          "buildVersion": "105",
-          "date": "2027-01-02T00:19:01Z",
-          "size": 21407114,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b105.ipa",
-          "localizedDescription": "빌드 105 · b4139d8 · feat: 달성률 탭 카드 대시보드·세부 화면·카드 공유 [w61] (v1.2.15)",
           "minOSVersion": "17.0"
         }
       ],

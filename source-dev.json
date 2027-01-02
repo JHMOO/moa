@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.22",
+          "buildVersion": "113",
+          "date": "2027-01-02T05:23:37Z",
+          "size": 21450417,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b113.ipa",
+          "localizedDescription": "빌드 113 · 57da371 · feat: 루틴 수정·설정 모아 스타일 재구성 · 설정 건강 앱 연동(물·카페인·마음챙김) · 한 번에 양+단위 [w68] (v1.2.22)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.21",
           "buildVersion": "112",
           "date": "2027-01-02T04:47:19Z",
@@ -31,15 +40,6 @@
           "size": 21415264,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b111.ipa",
           "localizedDescription": "빌드 111 · 3aa1d2e · fix: 리캡 카드 기간 넘김 번쩍임 · 테스트 루틴 채우기 개발자 정보로 · 자주 쓰는 이모지 대칭 [w66] (v1.2.20)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.19",
-          "buildVersion": "110",
-          "date": "2027-01-02T03:50:47Z",
-          "size": 21414965,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b110.ipa",
-          "localizedDescription": "빌드 110 · 4f40bed · style: 위젯에 보일 루틴 칸 낮은 한 줄로 [w65] (v1.2.19)",
           "minOSVersion": "17.0"
         }
       ],

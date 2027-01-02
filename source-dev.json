@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.17",
+          "buildVersion": "107",
+          "date": "2027-01-02T03:02:29Z",
+          "size": 21398324,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b107.ipa",
+          "localizedDescription": "빌드 107 · 4f3abb5 · refactor: 공유는 화면 그대로만 · 뉴모피즘 제거 [w63] (v1.2.17)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.16",
           "buildVersion": "106",
           "date": "2027-01-02T02:44:17Z",
@@ -31,15 +40,6 @@
           "size": 21407114,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b105.ipa",
           "localizedDescription": "빌드 105 · b4139d8 · feat: 달성률 탭 카드 대시보드·세부 화면·카드 공유 [w61] (v1.2.15)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.14",
-          "buildVersion": "104",
-          "date": "2027-01-01T14:56:04Z",
-          "size": 21379063,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b104.ipa",
-          "localizedDescription": "빌드 104 · 2f764d3 · perf: 위젯 탭 미리보기 지연·보이는 크기만 그리기 [w60] (v1.2.14)",
           "minOSVersion": "17.0"
         }
       ],

@@ -16,6 +16,15 @@
       "tintColor": "#2C7FF9",
       "versions": [
         {
+          "version": "1.2.21",
+          "buildVersion": "112",
+          "date": "2027-01-02T04:47:19Z",
+          "size": 21427404,
+          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b112.ipa",
+          "localizedDescription": "빌드 112 · 080aaa0 · feat: 루틴 옵션 정리(반복·목표·알림·더 보기) · 물 체크 시 건강 앱 기록 · 길게 누르기 배경 부드럽게 [w67] (v1.2.21)",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.2.20",
           "buildVersion": "111",
           "date": "2027-01-02T04:17:46Z",
@@ -31,15 +40,6 @@
           "size": 21414965,
           "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b110.ipa",
           "localizedDescription": "빌드 110 · 4f40bed · style: 위젯에 보일 루틴 칸 낮은 한 줄로 [w65] (v1.2.19)",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.2.18",
-          "buildVersion": "109",
-          "date": "2027-01-02T03:36:24Z",
-          "size": 21415064,
-          "downloadURL": "https://raw.githubusercontent.com/JHMOO/moa/altstore/ipa-dev/moa-b109.ipa",
-          "localizedDescription": "빌드 109 · 44e9246 · fix: 리캡 첫 장에서 왼쪽 누르면 멈추던 문제 [w64] (v1.2.18)",
           "minOSVersion": "17.0"
         }
       ],

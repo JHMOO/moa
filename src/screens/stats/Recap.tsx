@@ -200,9 +200,11 @@ function RecapStory({ data, onClose }: { data: RecapData; onClose: () => void })
   }, [index, cycle, last, run, appear, progress]);
 
   const goTo = (next: number) => {
+    const target = Math.max(0, Math.min(last, next));
     progress.stopAnimation();
-    setIndex(Math.max(0, Math.min(last, next)));
-    if (next === index) setCycle((c) => c + 1);
+    setIndex(target);
+    // 첫 장에서 왼쪽을 누르면 같은 장을 처음부터 다시 튼다
+    if (target === index) setCycle((c) => c + 1);
   };
 
   const onTap = (event: GestureResponderEvent) => {

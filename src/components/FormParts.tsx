@@ -149,8 +149,15 @@ export function FormRow({
           {value}
         </Text>
       ) : null}
-      {right}
-      {chevron ? <Ionicons name="chevron-forward" size={16} color={colors.tertiaryLabel} /> : null}
+      {right ? <View style={styles.rowAccessory}>{right}</View> : null}
+      {chevron ? (
+        <Ionicons
+          name="chevron-forward"
+          size={16}
+          color={colors.tertiaryLabel}
+          style={styles.rowAccessory}
+        />
+      ) : null}
     </>
   );
   const rowStyle = [styles.row, { minHeight: subtitle ? SPACE.rowTall : SPACE.row }];
@@ -167,7 +174,11 @@ export function FormRow({
   );
 }
 
-/** 폼 스위치 — 켜지면 시스템 그린 (iOS 설정과 같다) */
+/**
+ * 폼 스위치 — 켜지면 시스템 그린 (iOS 설정과 같다).
+ * RN 의 iOS Switch 는 기본 스타일에 `alignSelf: 'flex-start'` 를 넣어 줄 맨 위에 붙는다 —
+ * `alignSelf: 'center'` 로 덮어 목록 줄 가운데에 둔다. 크기는 UISwitch 가 스스로 잰다(31pt, iOS 26 은 28pt).
+ */
 export function FormSwitch({
   value,
   onValueChange,
@@ -188,6 +199,7 @@ export function FormSwitch({
       accessibilityLabel={accessibilityLabel}
       trackColor={{ true: colors.success, false: colors.fill }}
       ios_backgroundColor={colors.fill}
+      style={styles.switch}
     />
   );
 }
@@ -264,6 +276,14 @@ const styles = StyleSheet.create({
   rowText: {
     flex: 1,
     gap: 2,
+  },
+  /** 오른쪽 값·스위치·› — 줄 높이와 상관없이 세로 가운데 */
+  rowAccessory: {
+    alignSelf: 'center',
+    flexShrink: 0,
+  },
+  switch: {
+    alignSelf: 'center',
   },
   rowTitle: {
     fontSize: 15.5,

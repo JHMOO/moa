@@ -6,6 +6,7 @@ import {
   formatAmount,
   healthAmountFor,
   healthSyncConflict,
+  healthSyncNeedsRoutine,
   healthSyncSubtitle,
   legacyHealthWriteIds,
   mergeLegacyHealthWrite,
@@ -118,6 +119,19 @@ test('설정 목록 한 줄 요약', () => {
     healthSyncSubtitle('water', { enabled: false, routineIds: [] }, [bottle]),
     '연결할 루틴 고르기',
   );
+  // 켰는데 루틴을 안 고르고 닫았거나, 연결한 루틴을 다 지웠으면 — 주의 안내
+  assert.equal(
+    healthSyncSubtitle('water', { enabled: true, routineIds: [] }, [bottle]),
+    '루틴을 연결해 주세요',
+  );
+  assert.equal(
+    healthSyncSubtitle('water', { enabled: true, routineIds: ['gone'] }, [bottle]),
+    '루틴을 연결해 주세요',
+  );
+  assert.equal(healthSyncNeedsRoutine({ enabled: true, routineIds: [] }, [bottle]), true);
+  assert.equal(healthSyncNeedsRoutine({ enabled: true, routineIds: ['gone'] }, [bottle]), true);
+  assert.equal(healthSyncNeedsRoutine({ enabled: false, routineIds: [] }, [bottle]), false);
+  assert.equal(healthSyncNeedsRoutine({ enabled: true, routineIds: ['w'] }, [bottle]), false);
   assert.equal(
     healthSyncSubtitle('water', { enabled: true, routineIds: ['k'] }, [cup]),
     '차 마시기 · 한 번에 양 정하기',

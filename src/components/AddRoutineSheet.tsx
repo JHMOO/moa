@@ -97,7 +97,9 @@ const EMOJI_QUICK_COLUMNS = 4;
 const EMOJI_QUICK_COUNT = EMOJI_QUICK_COLUMNS * 2 - 1;
 /** '···' 로 펼친 전체 이모지 한 줄 칸 수 */
 const EMOJI_FULL_COLUMNS = 8;
-/** 물방울 지름 최대 */
+/** 단위 칩 한 줄 칸 수 — 7개 + '직접' = 4칸 × 2줄 */
+const UNIT_COLUMNS = 4;
+/** 하루에 동그라미 지름 최대 */
 const DROP_MAX = 34;
 /** 반복 칸 · 요일 칸 높이 */
 const DAY_CELL_HEIGHT = 32;
@@ -691,7 +693,14 @@ export function AddRoutineSheet({
                 >
                   하루에
                 </FieldLabel>
-                <Drops count={drops} color={colors.tint} colors={colors} onChange={changeDrops} />
+                <Drops
+                  count={drops}
+                  emoji={emoji}
+                  color={routinePointColor(previewRoutine)}
+                  isDark={isDark}
+                  colors={colors}
+                  onChange={changeDrops}
+                />
                 <GroupSeparator />
                 <FieldLabel>한 번에</FieldLabel>
                 <View style={styles.amountRow}>
@@ -736,40 +745,47 @@ export function AddRoutineSheet({
                     colors={colors}
                   />
                 </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="always"
-                  style={styles.unitScroll}
-                  contentContainerStyle={styles.unitRow}
-                >
-                  {UNIT_CHOICES.map((choice) => (
-                    <Chip
-                      key={choice}
-                      label={choice}
-                      selected={choice === unit}
-                      onPress={() => pickUnit(choice)}
-                      colors={colors}
-                    />
-                  ))}
-                  <TextInput
-                    value={customUnit ? unit : ''}
-                    onChangeText={(text) => setUnit(text.replace(/\s/g, '').slice(0, 6))}
-                    onFocus={revealTarget}
-                    placeholder="직접"
-                    placeholderTextColor={colors.label}
-                    maxLength={6}
-                    accessibilityLabel="단위 직접 입력"
-                    style={[
-                      styles.chip,
-                      styles.unitInput,
-                      {
-                        backgroundColor: customUnit ? colors.tint : colors.fill,
-                        color: customUnit ? colors.onTint : colors.label,
-                      },
-                    ]}
-                  />
-                </ScrollView>
+                {/* 단위 칩 — 카드 안 16 여백 안에서 4칸 × 2줄, 모두 같은 너비 */}
+                <View style={styles.unitGrid}>
+                  {chunk<string | null>([...UNIT_CHOICES, null], UNIT_COLUMNS).map(
+                    (line, lineIndex) => (
+                      <View key={lineIndex} style={styles.unitLine}>
+                        {line.map((choice) =>
+                          choice === null ? (
+                            <TextInput
+                              key="custom"
+                              value={customUnit ? unit : ''}
+                              onChangeText={(text) => setUnit(text.replace(/\s/g, '').slice(0, 6))}
+                              onFocus={revealTarget}
+                              placeholder="직접"
+                              placeholderTextColor={colors.label}
+                              maxLength={6}
+                              accessibilityLabel="단위 직접 입력"
+                              style={[
+                                styles.chip,
+                                styles.unitInput,
+                                styles.unitCell,
+                                {
+                                  backgroundColor: customUnit ? colors.tint : colors.fill,
+                                  color: customUnit ? colors.onTint : colors.label,
+                                },
+                              ]}
+                            />
+                          ) : (
+                            <Chip
+                              key={choice}
+                              label={choice}
+                              selected={choice === unit}
+                              onPress={() => pickUnit(choice)}
+                              colors={colors}
+                              style={styles.unitCell}
+                            />
+                          ),
+                        )}
+                      </View>
+                    ),
+                  )}
+                </View>
                 <View style={styles.hintGap}>
                   <FormHint color={colors.secondaryLabel}>
                     {unit
@@ -834,9 +850,11 @@ export function AddRoutineSheet({
                         selected={preset === reminderTime}
                         onPress={() => setReminderTime(preset)}
                         colors={colors}
+                        style={styles.unitCell}
                       />
                     ))}
-                    <View style={styles.flex} />
+                  </View>
+                  <View style={styles.hintGap}>
                     <FormHint>이미 했으면 안 울려요</FormHint>
                   </View>
                 </View>
@@ -1036,20 +1054,28 @@ function EmojiCell({
 }
 
 /**
- * 하루에 물방울 N개 — 물방울을 누르면 그 개수로(마지막 것을 누르면 하나 줄어든다), 길게 누르면 하나 빼기,
- * '+' 로 하나 더하기. 8개를 넘으면 물방울 하나 + `×N` 과 −/+ 로 줄인다.
+ * 하루에 동그라미 N개 — 안에는 지금 고른 루틴 이모지(바꾸면 바로 따라 바뀐다), 바탕은 루틴 색을 옅게.
+ * 동그라미를 누르면 그 개수로(마지막 것을 누르면 하나 줄어든다), 길게 누르면 하나 빼기,
+ * '+' 로 하나 더하기. 8개를 넘으면 동그라미 하나 + `×N` 과 −/+ 로 줄인다.
  */
 function Drops({
   count,
+  emoji,
   color,
+  isDark,
   colors,
   onChange,
 }: {
   count: number;
+  emoji: string;
   color: string;
+  isDark: boolean;
   colors: ThemeColors;
   onChange: (next: number) => void;
 }) {
+  const filledBackground = withAlpha(color, isDark ? 0.3 : 0.2);
+  const filledBorder = withAlpha(color, isDark ? 0.7 : 0.55);
+  const emojiSize = (size: number) => Math.round(size * 0.5);
   const [width, setWidth] = useState(0);
   const slots = MAX_VISIBLE_DROPS + 1;
   const size =
@@ -1071,10 +1097,24 @@ function Drops({
       style={({ pressed }) => [
         styles.drop,
         circle,
-        { backgroundColor: color, opacity: pressed ? 0.7 : 1 },
+        styles.dropFilled,
+        {
+          backgroundColor: filledBackground,
+          borderColor: filledBorder,
+          opacity: pressed ? 0.7 : 1,
+        },
       ]}
     >
-      <Ionicons name="water" size={Math.round(size * 0.42)} color="rgba(255,255,255,0.9)" />
+      <Text
+        allowFontScaling={false}
+        style={[
+          styles.dropEmoji,
+          { fontSize: emojiSize(size), lineHeight: Math.round(emojiSize(size) * 1.25) },
+          emojiFont(),
+        ]}
+      >
+        {emoji}
+      </Text>
     </Pressable>
   );
   const button = (kind: 'add' | 'remove', disabled: boolean) => (
@@ -1156,11 +1196,13 @@ function Chip({
   selected,
   onPress,
   colors,
+  style,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   colors: ThemeColors;
+  style?: object;
 }) {
   return (
     <Pressable
@@ -1169,10 +1211,14 @@ function Chip({
       accessibilityState={{ selected }}
       style={({ pressed }) => [
         styles.chip,
+        style,
         { backgroundColor: selected ? colors.tint : colors.fill, opacity: pressed ? 0.7 : 1 },
       ]}
     >
-      <Text style={[styles.chipText, { color: selected ? colors.onTint : colors.label }]}>
+      <Text
+        numberOfLines={1}
+        style={[styles.chipText, { color: selected ? colors.onTint : colors.label }]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -1323,6 +1369,12 @@ const styles = StyleSheet.create({
   dropButton: {
     borderWidth: 1.5,
   },
+  dropFilled: {
+    borderWidth: 1.5,
+  },
+  dropEmoji: {
+    textAlign: 'center',
+  },
   dropTimes: {
     fontSize: 22,
     fontWeight: '800',
@@ -1355,13 +1407,19 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
   },
-  unitScroll: {
+  unitGrid: {
     marginTop: SPACE.labelToControl,
-    marginHorizontal: -SPACE.cardInset,
-  },
-  unitRow: {
     gap: SPACE.cell,
-    paddingHorizontal: SPACE.cardInset,
+  },
+  unitLine: {
+    flexDirection: 'row',
+    gap: SPACE.cell,
+  },
+  /** 한 줄을 같은 너비로 나눠 갖는 칩 (카드 안 여백을 넘지 않게) */
+  unitCell: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 4,
   },
   healthGoal: {
     flex: 1,

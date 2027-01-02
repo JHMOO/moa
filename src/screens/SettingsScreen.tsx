@@ -39,6 +39,7 @@ import {
   healthAmountFor,
   healthSyncConflict,
   healthSyncInfo,
+  healthSyncNeedsRoutine,
   healthSyncSubtitle,
   mergeLegacyHealthWrite,
   toggleSyncRoutine,
@@ -67,7 +68,7 @@ interface SettingsScreenProps {
 
 const APP_VERSION = appConfig.expo.version;
 /** 지금 설치된 빌드 표시 (점검용) */
-const BUILD_MARK = '[앱 w68]';
+const BUILD_MARK = '[앱 w69]';
 
 /** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
 function readWidgetDebug(): string {
@@ -249,7 +250,13 @@ export function SettingsScreen({
                   <FormRow
                     title={info.label}
                     subtitle={healthSyncSubtitle(info.key, item, routines)}
-                    subtitleColor={item.enabled ? colors.secondaryLabel : colors.tertiaryLabel}
+                    subtitleColor={
+                      healthSyncNeedsRoutine(item, routines)
+                        ? colors.warning
+                        : item.enabled
+                          ? colors.secondaryLabel
+                          : colors.tertiaryLabel
+                    }
                     onPress={() => {
                       setSyncError(null);
                       setSyncSheet(info.key);

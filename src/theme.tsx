@@ -49,6 +49,8 @@ export interface ThemeColors {
   danger: string;
   /** 좋아진 값 (달성률 '지난주보다 +N%p') — 시스템 그린 */
   success: string;
+  /** 주의 — 켜 놓고 아직 덜 정한 것 (설정 '루틴을 연결해 주세요') — 시스템 오렌지 */
+  warning: string;
   /** 아직 채우지 않은 칸·차트 트랙 */
   track: string;
 
@@ -85,6 +87,7 @@ const lightBase: BasePalette = {
 
   danger: '#FF3B30',
   success: '#34C759',
+  warning: '#FF9500',
   track: '#E5E5EA',
 
   segmentTrack: 'rgba(118,118,128,0.12)',
@@ -115,6 +118,7 @@ const darkBase: BasePalette = {
 
   danger: '#FF453A',
   success: '#30D158',
+  warning: '#FF9F0A',
   track: '#2C2C2E',
 
   segmentTrack: 'rgba(118,118,128,0.24)',

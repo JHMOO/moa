@@ -338,6 +338,7 @@ export function WidgetScreen({
                 trackColor={{ false: colors.track, true: colors.tint }}
                 thumbColor="#FFFFFF"
                 ios_backgroundColor={colors.track}
+                style={styles.switch}
               />
             </View>
             {isAndroidWidgetAvailable ? (
@@ -652,6 +653,8 @@ const KindPreviews = memo(function KindPreviews({
 });
 
 const styles = StyleSheet.create({
+  /** iOS Switch 기본 alignSelf:'flex-start' 를 덮어 줄 가운데에 */
+  switch: { alignSelf: 'center' },
   root: {
     flex: 1,
   },

@@ -160,16 +160,34 @@ export function formatAmount(value: number, unit: string): string {
   return /^[A-Za-z]/.test(unit) ? `${number} ${unit}` : `${number}${unit}`;
 }
 
-/** 설정 목록 한 줄 아래 글 — `물 2L 마시기 · 한 번에 500 mL` / `연결할 루틴 고르기` */
+function linkedRoutines(item: HealthSyncItem, routines: readonly Routine[]): Routine[] {
+  return item.routineIds
+    .map((id) => routines.find((routine) => routine.id === id))
+    .filter((routine): routine is Routine => routine !== undefined);
+}
+
+/**
+ * 켜 놓았는데 연결된 루틴이 없다 — 스위치를 켜고 루틴 고르는 시트를 그냥 닫았거나, 연결한 루틴을 다 지운 경우.
+ * 이때는 아무것도 기록되지 않으니 설정 목록에서 주의 색으로 알린다.
+ */
+export function healthSyncNeedsRoutine(
+  item: HealthSyncItem,
+  routines: readonly Routine[],
+): boolean {
+  return item.enabled && linkedRoutines(item, routines).length === 0;
+}
+
+/**
+ * 설정 목록 한 줄 아래 글 — `물 2L 마시기 · 한 번에 500 mL` / 꺼져 있고 연결 없음 `연결할 루틴 고르기` /
+ * 켜져 있는데 연결 없음 `루틴을 연결해 주세요`
+ */
 export function healthSyncSubtitle(
   type: HealthSyncType,
   item: HealthSyncItem,
   routines: readonly Routine[],
 ): string {
-  const linked = item.routineIds
-    .map((id) => routines.find((routine) => routine.id === id))
-    .filter((routine): routine is Routine => routine !== undefined);
-  if (linked.length === 0) return '연결할 루틴 고르기';
+  const linked = linkedRoutines(item, routines);
+  if (linked.length === 0) return item.enabled ? '루틴을 연결해 주세요' : '연결할 루틴 고르기';
   const name =
     linked.length === 1 ? linked[0].title : `${linked[0].title} 외 ${linked.length - 1}개`;
   const amounts = linked.map((routine) => healthAmountFor(type, routine));

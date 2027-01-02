@@ -54,6 +54,8 @@ const TARGET_SEGMENTS = [
 ] as const satisfies ReadonlyArray<Segment<'off' | TargetMode>>;
 const TARGET_PRESETS = [1, 2, 3, 5, 8, 10];
 const EMOJI_GAP = 5;
+/** 자주 쓰는 이모지 한 줄 칸 수 */
+const EMOJI_COLUMNS = 8;
 const DEFAULT_GOAL = 7;
 const DEFAULT_REMINDER = '08:00';
 const REMINDER_PRESETS = ['07:00', '12:30', '21:00'];
@@ -102,18 +104,24 @@ export function AddRoutineSheet({
   /** 자주 쓰는 이모지 — 처음엔 두 줄만, 펼치기 버튼으로 전부 */
   const [emojiExpanded, setEmojiExpanded] = useState(false);
   const [emojiGridWidth, setEmojiGridWidth] = useState(0);
-  const emojiPerRow = Math.max(
-    1,
-    Math.floor((emojiGridWidth + EMOJI_GAP) / (EMOJI_CELL + EMOJI_GAP)),
-  );
-  const emojiTwoRows = emojiPerRow * 2;
-  const emojiCollapsible = emojiGridWidth > 0 && EMOJI_CHOICES.length > emojiTwoRows;
+  /**
+   * 한 줄에 8칸 — 칸 크기를 재어 둔 폭에서 계산해, 왼쪽·오른쪽 끝이 아래 주간 목표 줄과 맞게 한다.
+   * (예전엔 36pt 고정이라 8칸 뒤 오른쪽에 빈 틈이 남았다)
+   * 칸은 정수 크기로 내리고 남는 폭은 칸 사이 간격으로 나눈다 (소수 오차로 줄바꿈되지 않게 살짝 뺀다).
+   */
+  const emojiCellSize =
+    emojiGridWidth > 0
+      ? Math.floor((emojiGridWidth - EMOJI_GAP * (EMOJI_COLUMNS - 1)) / EMOJI_COLUMNS)
+      : EMOJI_CELL;
+  const emojiColumnGap =
+    emojiGridWidth > 0
+      ? Math.max(0, (emojiGridWidth - emojiCellSize * EMOJI_COLUMNS) / (EMOJI_COLUMNS - 1) - 0.01)
+      : EMOJI_GAP;
+  const emojiTwoRows = EMOJI_COLUMNS * 2;
+  const emojiCollapsible = EMOJI_CHOICES.length > emojiTwoRows;
   const visibleEmojis =
-    emojiGridWidth === 0
-      ? EMOJI_CHOICES.slice(0, 14)
-      : !emojiCollapsible || emojiExpanded
-        ? EMOJI_CHOICES
-        : EMOJI_CHOICES.slice(0, emojiTwoRows - 1); // 마지막 칸은 펼치기 버튼
+    !emojiCollapsible || emojiExpanded ? EMOJI_CHOICES : EMOJI_CHOICES.slice(0, emojiTwoRows - 1); // 마지막 칸은 펼치기 버튼
+  const emojiCellBox = { width: emojiCellSize, height: emojiCellSize };
   /** 하루 목표 횟수 (null = 끔) */
   const [dailyTarget, setDailyTarget] = useState<number | null>(editing?.dailyTarget ?? null);
   const [targetMode, setTargetMode] = useState<TargetMode>(editing?.targetMode ?? 'atLeast');
@@ -401,7 +409,7 @@ export function AddRoutineSheet({
             자주 쓰는 이모지
           </Text>
           <View
-            style={styles.emojiGrid}
+            style={[styles.emojiGrid, { columnGap: emojiColumnGap }]}
             onLayout={(event) => setEmojiGridWidth(event.nativeEvent.layout.width)}
           >
             {visibleEmojis.map((choice) => {
@@ -415,6 +423,7 @@ export function AddRoutineSheet({
                   accessibilityLabel={`이모지 ${choice}`}
                   style={[
                     styles.emojiCell,
+                    emojiCellBox,
                     {
                       backgroundColor: selected ? colors.tintSoft : colors.fill,
                       borderColor: selected ? colors.tint : 'transparent',
@@ -432,6 +441,7 @@ export function AddRoutineSheet({
                 accessibilityLabel={emojiExpanded ? '이모지 접기' : '이모지 더 보기'}
                 style={({ pressed }) => [
                   styles.emojiCell,
+                  emojiCellBox,
                   {
                     backgroundColor: colors.fill,
                     borderColor: 'transparent',
@@ -1097,7 +1107,7 @@ const styles = StyleSheet.create({
   emojiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 5,
+    rowGap: EMOJI_GAP,
   },
   emojiCell: {
     width: 36,

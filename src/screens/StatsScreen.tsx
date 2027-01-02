@@ -421,26 +421,33 @@ export function StatsScreen({
     return year !== null && hasYearData(year) ? year : null;
   };
 
-  /** 한 기간의 카드 대시보드 (넘겨지는 부분) */
+  /**
+   * 한 기간의 카드 대시보드 (넘겨지는 부분).
+   * 리캡 입구 카드가 있든 없든 트리 모양을 늘 같게 둔다 (bodyStack > [카드?] + 대시보드).
+   * 예전에는 카드가 없으면 DashboardBody 를 그대로, 있으면 View 로 감싸 돌려줘서
+   * 카드가 있는 기간 ↔ 없는 기간으로 넘길 때마다 같은 자리의 요소 종류가 바뀌어
+   * 대시보드 전체가 언마운트 → 다시 마운트됐다. 그 한두 프레임 동안 띠가 가운데로
+   * 돌아온 화면이 비거나 새로 그려져 번쩍였다.
+   */
   const renderBody = (reference: Date, interactive: boolean) => {
     const entryYear = capturing === 'main' ? null : entryYearFor(reference);
-    const body = (
-      <DashboardBody
-        data={dashFor(reference)}
-        width={contentWidth}
-        onOpenPeriod={interactive ? openPeriodDetail : undefined}
-        onOpenRoutine={interactive ? openRoutineDetail : undefined}
-      />
-    );
-    if (entryYear === null) return body;
     return (
       <View style={styles.bodyStack}>
-        <RecapEntryCard
-          year={entryYear}
-          january={today.getMonth() === 0 && entryYear === today.getFullYear() - 1}
-          onOpen={interactive ? () => setRecapYear(entryYear) : undefined}
+        {entryYear !== null ? (
+          <RecapEntryCard
+            key="recap-entry"
+            year={entryYear}
+            january={today.getMonth() === 0 && entryYear === today.getFullYear() - 1}
+            onOpen={interactive ? () => setRecapYear(entryYear) : undefined}
+          />
+        ) : null}
+        <DashboardBody
+          key="dashboard"
+          data={dashFor(reference)}
+          width={contentWidth}
+          onOpenPeriod={interactive ? openPeriodDetail : undefined}
+          onOpenRoutine={interactive ? openRoutineDetail : undefined}
         />
-        {body}
       </View>
     );
   };

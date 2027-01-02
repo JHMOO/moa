@@ -31,7 +31,7 @@ interface SettingsScreenProps {
 
 const APP_VERSION = appConfig.expo.version;
 /** 지금 설치된 빌드 표시 (점검용) */
-const BUILD_MARK = '[앱 w65]';
+const BUILD_MARK = '[앱 w66]';
 
 /** 점검용: 앱이 쓴 위젯 데이터와 위젯이 마지막으로 읽은 내용 */
 function readWidgetDebug(): string {
@@ -47,7 +47,7 @@ function readWidgetDebug(): string {
  *
  *  - 테마: 시스템 · 라이트 · 다크 — 고르는 즉시 화면 색이 바뀐다.
  *  - 햅틱: 체크할 때 가볍게 울리는 진동.
- *  - 테스트: 루틴 30개를 한 번에 채우는 버튼 (위젯이 꽉 찼는지 바로 확인할 때)
+ *  - 개발자 정보(펼치면): 위젯 점검 데이터 · 루틴 30개를 한 번에 채우는 테스트 버튼
  * 두 값은 AsyncStorage에 저장돼 앱을 다시 켜도 유지된다.
  * 포인트 컬러는 아이콘의 파랑으로 고정이라 여기서 고를 것이 없다.
  */
@@ -243,38 +243,6 @@ export function SettingsScreen({
 
       <View style={[styles.divider, { backgroundColor: colors.separator }]} />
 
-      {/* 테스트용 루틴 채우기 */}
-      <View style={styles.section}>
-        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>테스트</Text>
-        <Text style={[styles.sectionCaption, { color: colors.tertiaryLabel }]}>
-          위젯에 루틴이 꽉 찼는지 바로 보려면 아래 버튼을 누르세요. 기존 루틴과 체크 기록은 테스트용{' '}
-          {DEFAULT_ROUTINE_SEEDS.length}개로 갈아 끼워져요.
-        </Text>
-        <Pressable
-          onPress={() => {
-            onFillTestRoutines();
-            setFilledMessage(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`테스트용 루틴 ${DEFAULT_ROUTINE_SEEDS.length}개 채우기`}
-          style={({ pressed }) => [
-            styles.testButton,
-            { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
-          ]}
-        >
-          <Text style={[styles.testButtonText, { color: colors.label }]}>
-            테스트용 루틴 {DEFAULT_ROUTINE_SEEDS.length}개 채우기
-          </Text>
-        </Pressable>
-        {filledMessage ? (
-          <Text style={[styles.filledMessage, { color: colors.tint }]}>
-            테스트용 루틴 {DEFAULT_ROUTINE_SEEDS.length}개로 채웠어요
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={[styles.divider, { backgroundColor: colors.separator }]} />
-
       {/* 버전 */}
       <View style={styles.row}>
         <Text style={[styles.rowTitle, { color: colors.label }]}>버전 정보</Text>
@@ -293,9 +261,40 @@ export function SettingsScreen({
         </Text>
       </Pressable>
       {debugOpen ? (
-        <Text selectable style={[styles.debugText, { color: colors.tertiaryLabel }]}>
-          {readWidgetDebug()}
-        </Text>
+        <>
+          <Text selectable style={[styles.debugText, { color: colors.tertiaryLabel }]}>
+            {readWidgetDebug()}
+          </Text>
+          {/* 테스트용 루틴 채우기 — 개발자 정보를 펼쳤을 때만 보인다 */}
+          <View style={styles.devSection}>
+            <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>테스트</Text>
+            <Text style={[styles.sectionCaption, { color: colors.tertiaryLabel }]}>
+              위젯에 루틴이 꽉 찼는지 바로 보려면 아래 버튼을 누르세요. 기존 루틴과 체크 기록은
+              테스트용 {DEFAULT_ROUTINE_SEEDS.length}개로 갈아 끼워져요.
+            </Text>
+            <Pressable
+              onPress={() => {
+                onFillTestRoutines();
+                setFilledMessage(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`테스트용 루틴 ${DEFAULT_ROUTINE_SEEDS.length}개 채우기`}
+              style={({ pressed }) => [
+                styles.testButton,
+                { backgroundColor: colors.fill, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Text style={[styles.testButtonText, { color: colors.label }]}>
+                테스트용 루틴 {DEFAULT_ROUTINE_SEEDS.length}개 채우기
+              </Text>
+            </Pressable>
+            {filledMessage ? (
+              <Text style={[styles.filledMessage, { color: colors.tint }]}>
+                테스트용 루틴 {DEFAULT_ROUTINE_SEEDS.length}개로 채웠어요
+              </Text>
+            ) : null}
+          </View>
+        </>
       ) : null}
 
       <Text style={[styles.footer, { color: colors.tertiaryLabel }]}>
@@ -419,6 +418,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     lineHeight: 17,
+  },
+  devSection: {
+    gap: 12,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
   testButton: {
     height: 48,

@@ -68,7 +68,8 @@ export function RecordSheet({
   };
 
   /**
-   * 열고 닫는 움직임 — 어둠은 제자리에서 나타나고 사라지며(투명도), 시트만 아래에서 올라온다.
+   * 열고 닫는 움직임 — 고른 어둠 한 장이 제자리에서 서서히 나타나고 사라지며(투명도 250ms/200ms),
+   * 시트만 아래에서 올라온다.
    * (예전엔 Modal 의 slide 가 어둠까지 통째로 밀어 올려, 경계가 날카로운 어두운 상자가 따라 올라왔다)
    * 두 값 모두 네이티브 드라이버이고, 서로 다른 뷰에 붙는다.
    */
@@ -79,7 +80,7 @@ export function RecordSheet({
     Animated.parallel([
       Animated.timing(fade, {
         toValue: 1,
-        duration: 240,
+        duration: 250,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),

@@ -6,7 +6,9 @@ import type { HealthLink, HealthMetric } from '../models/types';
 /**
  * 건강 앱 연동 (iOS) — 루틴에 건강 지표와 목표를 붙여 두면,
  * 앱을 열 때 그날 합계를 읽어 목표를 넘긴 루틴을 자동으로 완료한다.
- * 읽기만 하고 건강 앱에 쓰지는 않는다.
+ * 건강 앱에 쓰는 건 '체크할 때 물 기록'(storage/healthWrite.ts) 하나뿐이다.
+ * 모아가 쓴 물도 합계에 들어간다 — 다른 루틴의 물 자동 완료에는 실제로 마신 물이라 그대로 센다.
+ * 한 루틴에 물 자동 완료와 물 기록을 같이 켜지는 못한다 (제가 쓴 물로 제가 체크되지 않게).
  */
 export interface HealthMetricInfo {
   key: HealthMetric;

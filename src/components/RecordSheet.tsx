@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Dimensions,
+  Easing,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,6 +17,7 @@ import { emojiFont } from '../constants/emojiFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Routine, RoutineEntry } from '../models/types';
+import { SoftBackdrop } from './SoftBackdrop';
 import { useTheme } from '../theme';
 import { WEEKDAY_LABELS, fromDateKey, weekdayIndex } from '../utils/date';
 
@@ -63,30 +67,83 @@ export function RecordSheet({
     setValueText(next === 0 ? '' : String(next));
   };
 
+  /**
+   * 열고 닫는 움직임 — 어둠은 제자리에서 나타나고 사라지며(투명도), 시트만 아래에서 올라온다.
+   * (예전엔 Modal 의 slide 가 어둠까지 통째로 밀어 올려, 경계가 날카로운 어두운 상자가 따라 올라왔다)
+   * 두 값 모두 네이티브 드라이버이고, 서로 다른 뷰에 붙는다.
+   */
+  const fade = useRef(new Animated.Value(0)).current;
+  const slide = useRef(new Animated.Value(Dimensions.get('window').height)).current;
+  const closingRef = useRef(false);
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fade, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(slide, {
+        toValue: 0,
+        duration: 320,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fade, slide]);
+
+  /** 닫는 움직임이 끝난 뒤 부른다 — 두 번 눌러도 한 번만 */
+  const dismiss = (after: () => void = onClose) => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    Animated.parallel([
+      Animated.timing(fade, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(slide, {
+        toValue: Dimensions.get('window').height,
+        duration: 240,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(() => after());
+  };
+
   const save = () => {
+    if (closingRef.current) return;
     if (target && onSaveCount && countValue !== (count ?? 0)) onSaveCount(countValue);
     onSave({ memo, value: unit ? value : entry?.value });
-    onClose();
+    dismiss();
   };
 
   return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={() => dismiss()}
+    >
+      <Animated.View pointerEvents="none" style={[styles.backdrop, { opacity: fade }]}>
+        <SoftBackdrop isDark={isDark} />
+      </Animated.View>
+      <Pressable style={styles.backdrop} onPress={() => dismiss()} accessibilityLabel="닫기" />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        pointerEvents="box-none"
       >
-        <Pressable
-          style={[
-            styles.backdrop,
-            { backgroundColor: isDark ? 'rgba(0,0,0,0.55)' : 'rgba(17,17,17,0.28)' },
-          ]}
-          onPress={onClose}
-          accessibilityLabel="닫기"
-        />
-        <View
+        <Animated.View
           style={[
             styles.card,
-            { backgroundColor: colors.surface, paddingBottom: insets.bottom + 16 },
+            {
+              backgroundColor: colors.surface,
+              paddingBottom: insets.bottom + 16,
+              transform: [{ translateY: slide }],
+            },
           ]}
         >
           <View style={[styles.grabber, { backgroundColor: colors.hairline }]} />
@@ -206,7 +263,7 @@ export function RecordSheet({
               <Text style={[styles.buttonText, { color: colors.background }]}>기록 저장</Text>
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

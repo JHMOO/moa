@@ -1,7 +1,10 @@
 import ExpoModulesCore
 import HealthKit
 
-/// 건강 앱(HealthKit) 읽기 전용 통로 — 루틴 자동 완료용.
+/// 건강 앱(HealthKit) 통로 — 루틴 자동 완료(읽기)와, 물 마시기 체크 기록(쓰기).
+///
+/// 쓰기는 물(dietaryWater) 하나뿐이고, 사용자가 루틴에서 '체크할 때 건강 앱에 물 기록'을
+/// 켰을 때만 쓰기 권한을 묻는다 (requestWriteAuthorization).
 ///
 /// 하루(`YYYY-MM-DD`, 기기 시간대) 합계만 읽는다.
 ///   steps    : 걸음 수
@@ -23,6 +26,19 @@ public class MoaHealthModule: Module {
     return types
   }
 
+  private var waterType: HKQuantityType? {
+    HKQuantityType.quantityType(forIdentifier: .dietaryWater)
+  }
+
+  private static func parseISO(_ text: String) -> Date? {
+    let withFraction = ISO8601DateFormatter()
+    withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = withFraction.date(from: text) { return date }
+    let plain = ISO8601DateFormatter()
+    plain.formatOptions = [.withInternetDateTime]
+    return plain.date(from: text)
+  }
+
   public func definition() -> ModuleDefinition {
     Name("MoaHealth")
 
@@ -42,6 +58,58 @@ public class MoaHealthModule: Module {
         } else {
           promise.resolve(success ? "ok" : "권한 요청이 끝나지 않았어요")
         }
+      }
+    }
+
+    /// 물 쓰기 권한(+ 기존 읽기 권한)을 묻는다. 이미 답했으면 창 없이 끝난다.
+    AsyncFunction("requestWriteAuthorization") { (promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable(), let water = self.waterType else {
+        promise.resolve("이 기기에서는 건강 앱을 쓸 수 없어요")
+        return
+      }
+      self.store.requestAuthorization(toShare: [water], read: self.readTypes) { success, error in
+        if let error = error {
+          promise.resolve(error.localizedDescription)
+        } else {
+          promise.resolve(success ? "ok" : "권한 요청이 끝나지 않았어요")
+        }
+      }
+    }
+
+    /// 물 `ml` mL 를 그 시각에 기록한다. 쓴 샘플의 UUID, 실패하면 빈 문자열.
+    AsyncFunction("saveWater") { (ml: Double, dateISO: String, promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable(), let water = self.waterType, ml > 0 else {
+        promise.resolve("")
+        return
+      }
+      let date = Self.parseISO(dateISO) ?? Date()
+      let quantity = HKQuantity(unit: .literUnit(with: .milli), doubleValue: ml)
+      let sample = HKQuantitySample(type: water, quantity: quantity, start: date, end: date)
+      self.store.save(sample) { success, error in
+        if success {
+          promise.resolve(sample.uuid.uuidString)
+        } else {
+          NSLog("[MoaHealth] saveWater failed: \(error?.localizedDescription ?? "unknown")")
+          promise.resolve("")
+        }
+      }
+    }
+
+    /// 이 앱이 쓴 물 샘플 하나를 UUID 로 지운다. 지웠으면 true.
+    /// (HealthKit 은 다른 앱이 쓴 샘플은 지우게 두지 않는다)
+    AsyncFunction("deleteSample") { (uuid: String, promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable(), let water = self.waterType,
+        let id = UUID(uuidString: uuid)
+      else {
+        promise.resolve(false)
+        return
+      }
+      let predicate = HKQuery.predicateForObject(with: id)
+      self.store.deleteObjects(of: water, predicate: predicate) { success, count, error in
+        if !success {
+          NSLog("[MoaHealth] deleteSample failed: \(error?.localizedDescription ?? "unknown")")
+        }
+        promise.resolve(success && count > 0)
       }
     }
 

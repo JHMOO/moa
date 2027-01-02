@@ -99,10 +99,26 @@ npx expo start
   - `🧘‍♀️`·`🧑‍💻`·`👍🏽`·`🇰🇷`처럼 여러 코드포인트로 된 이모지도 **한 덩어리로 유지** (`src/utils/emojiText.ts`)
   - 여러 글자가 들어와도 **마지막 이모지 1개**만 남기고, 한글·영문은 이모지 칸에 들어가지 않음
   - 키보드로 직접 넣은 이모지는 "직접 고른 것"으로 보고 추천이 덮어쓰지 않음
-- 자주 쓰는 이모지 40종, 주간 목표 `1~7회`(7 = 매일)
-- 맨 아래 **오늘 화면 미리보기**로 저장 후 모습을 미리 확인
-- 시트 하단에 **항상 보이는 큰 저장 버튼 하나** (상단에는 `취소`만 — 같은 일을 하는 버튼을 두 곳에 두지 않음)
-- 이름이 비어 있으면 저장 버튼이 회색으로 죽어 있지 않고, **누르면 그 자리에서 `이름을 입력하면 저장할 수 있어요` 안내**가 뜨고 이름 칸으로 커서가 갑니다
+- 자주 쓰는 이모지 40종 (한 줄 8칸, 처음엔 두 줄)
+- 옵션은 **묶은 목록 한 장** (v1.2.21): `반복` · `목표` · `알림` + `더 보기`
+  - 반복 줄을 누르면 그 자리에서 펼침: `매일 | 주 N회`, 주 N회면 −/+ (1~6, 쉬는 날을 뺀 날 수까지), 쉬는 요일 7개 동그라미.
+    모델은 그대로 `weeklyGoal`(7 = 매일) + `restDays` — 주 N회와 쉬는 요일을 함께 쓴다. 요약·범위 계산은 `src/utils/routineOptions.ts`
+  - 목표 줄: `한 번 체크 | 횟수 세기`, 횟수 세기면 −/+ (1~20)와 `이상 | 이하` (`dailyTarget` + `targetMode`)
+  - 알림: 스위치 + 아래 시각 카드 (± 10분, 시각 누르면 +1시간, 프리셋)
+  - 더 보기: 건강 앱 자동 완료(`health`), 체크할 때 건강 앱에 물 기록(`healthWrite`), 수치 기록 단위(`unit`). 수정할 때 이미 쓰고 있으면 펼친 채로
+  - 펼침은 `LayoutAnimation` 만 쓴다 (반복·목표는 한 번에 하나)
+- 저장은 오른쪽 위 `저장` 하나 (승인된 목업대로 아래 고정 버튼은 뺐다)
+- 이름이 비어 있으면 저장 버튼이 죽어 있지 않고, **누르면 이름 칸 아래 `이름을 입력하면 저장할 수 있어요` 안내**가 뜨고 이름 칸으로 커서가 갑니다
+
+### 건강 앱에 물 기록 (v1.2.21, iOS)
+- 루틴의 `healthWrite: { type: 'water', amountMl }` 가 있으면, 체크·횟수 변화 때 오늘 것만 `planHealthWrites`(`src/utils/healthSamples.ts`)로
+  '기록 단위'(횟수 세기 = 그날 횟수, 한 번 체크 = 0/1)의 차이를 구해 그만큼 물 샘플을 쓰거나(+) 지운다(−).
+- `src/storage/healthWrite.ts` 가 한 줄 큐로 차례대로 `MoaHealth.saveWater` / `deleteSample` 을 부른다. 쓴 샘플 UUID 는
+  AsyncStorage `moa.healthWriteSamples.v1` 에 `날짜#루틴id → [uuid]` 로 남기고 (오늘·어제만), 지울 때는 마지막 것부터.
+- 기다리지 않는다(fire-and-forget). 실패는 `console.warn` 만 — 체크는 막지 않는다.
+- 위젯·실시간 현황 탭은 확장 프로그램에서 쓰지 않고, 앱이 `widget_pending` 을 합칠 때(`applyWidgetToggles`) 그 시각으로 쓴다.
+- 건강 앱 자동 완료(`applyHealthTotals`)로 켜진 체크는 쓰지 않는다. 같은 루틴에 물 자동 완료와 물 기록은 함께 켤 수 없다(시트에서 막고, 계획에서도 건너뜀).
+- 쓰기 권한(`requestWriteAuthorization`, 물만)은 스위치를 켤 때 묻고, 그 세션의 첫 쓰기 전에도 한 번 확인한다. 엔타이틀먼트는 읽기와 같은 `com.apple.developer.healthkit` 하나로 충분하다.
 
 ### 달성률
 - **카드 대시보드 (v1.2.15)**: 첫 화면은 히어로 카드(WaterBubble — WeekStrip 동그라미의 정적 버전) + 기록 3칸 + 루틴별 기록 카드(CardFrame — RoutineCard 와 같은 틀).
@@ -212,6 +228,9 @@ src/
   storage/backup.ts            백업 JSON 내보내기/불러오기
   storage/reminders.ts         리마인더 예약 (앞으로 7일치, 완료한 날 제외)
   storage/health.ts            건강 앱 연동 지표 정의와 자동 완료 연결
+  storage/healthWrite.ts       체크할 때 건강 앱에 물 기록 (쓰기 큐 + 샘플 UUID 장부)
+  utils/healthSamples.ts       물 기록 계획·장부 순수 함수
+  utils/routineOptions.ts      루틴 시트 반복·목표 요약과 범위 계산
   hooks/useRoutineStore.ts     상태 + 저장 (체크/추가/수정/삭제, 위젯 체크 합치기)
   hooks/useAppSettings.ts      앱 설정 상태 + 저장
   hooks/useWidgetSettings.ts   위젯 설정 상태 + 저장
@@ -229,8 +248,9 @@ src/
   components/WeekStrip.tsx     이번 주 띠 (요일 동그라미 달성률, 물결 게이지)
   components/RoutineCard.tsx   카드 보기용 루틴 카드
   components/SortableRoutineGrid.tsx  카드 순서 편집 그리드
-  components/RecordSheet.tsx   수치·메모 기록 시트
-  components/AddRoutineSheet.tsx 루틴 추가/수정 시트 (이모지 키보드 입력 + 추천 + 하단 고정 저장)
+  components/RecordSheet.tsx   수치·메모 기록 시트 (배경은 제자리 페이드, 시트만 올라옴)
+  components/SoftBackdrop.tsx  아래 시트 뒤 부드러운 어둠 (옅은 띠를 겹친 그라데이션)
+  components/AddRoutineSheet.tsx 루틴 추가/수정 시트 (이모지 + 이름, 반복·목표·알림·더 보기 묶은 목록)
   components/CheckCircle.tsx   동그란 체크
   screens/RoutineScreen.tsx    루틴 화면 (날짜 이동·스와이프 모션·드래그 순서 편집)
   screens/StatsScreen.tsx      달성률 화면 (주·월·년 + 좌우 스와이프 기간 이동)

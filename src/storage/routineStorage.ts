@@ -1,3 +1,4 @@
+import { normalizeHealthWrite } from '../utils/routineOptions';
 import { normalizeRestDays } from '../utils/targets';
 import { normalizeHealthLink } from './health';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -54,13 +55,18 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** 알림 시각·단위 같은 선택 필드를 검사해 남긴다 (잘못된 값은 버린다) */
 function normalizeOptional(
   routine: Routine,
-): Pick<Routine, 'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays' | 'health'> {
+): Pick<
+  Routine,
+  'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays' | 'health' | 'healthWrite'
+> {
   const result: Pick<
     Routine,
-    'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays' | 'health'
+    'reminderTime' | 'unit' | 'dailyTarget' | 'targetMode' | 'restDays' | 'health' | 'healthWrite'
   > = {};
   const health = normalizeHealthLink(routine.health);
   if (health) result.health = health;
+  const healthWrite = normalizeHealthWrite(routine.healthWrite);
+  if (healthWrite) result.healthWrite = healthWrite;
   const restDays = normalizeRestDays(routine.restDays);
   if (restDays) result.restDays = restDays;
   if (typeof routine.dailyTarget === 'number' && Number.isFinite(routine.dailyTarget)) {

@@ -1,7 +1,9 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Modal,
   Platform,
   Pressable,
@@ -16,24 +18,45 @@ import {
 import { emojiFont } from '../constants/emojiFont';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { routinePointColor } from '../constants/emojiPalette';
-import { EMOJI_CHOICES, WEEKLY_GOAL_OPTIONS } from '../constants/routines';
+import { withAlpha } from '../constants/emojiPalette';
+import { EMOJI_CHOICES } from '../constants/routines';
 import type { RoutineDraft } from '../hooks/useRoutineStore';
 import { ConfirmDialog } from './ConfirmDialog';
-import type { Routine } from '../models/types';
-import { SCREEN_PADDING, useTheme } from '../theme';
+import type { HealthLink, HealthMetric, HealthWrite, Routine, TargetMode } from '../models/types';
+import { SCREEN_PADDING, useTheme, type ThemeColors } from '../theme';
 import { suggestEmojis } from '../utils/emoji';
 import { lastEmoji } from '../utils/emojiText';
-import { PrimaryButton } from './PrimaryButton';
-import type { HealthLink, HealthMetric, TargetMode } from '../models/types';
 import {
   HEALTH_METRICS,
   healthMetricInfo,
   isHealthUsable,
   requestHealthAccessDetail,
 } from '../storage/health';
+import { requestHealthWriteAccessDetail } from '../storage/healthWrite';
 import { SegmentedControl, type Segment } from './SegmentedControl';
 import { ensureReminderPermission, formatReminderTime } from '../storage/reminders';
+import {
+  DEFAULT_WATER_ML,
+  MAX_DAILY_TARGET,
+  MIN_DAILY_TARGET,
+  WATER_MAX_ML,
+  WATER_MIN_ML,
+  WATER_PRESETS_ML,
+  WATER_STEP_ML,
+  WEEKDAY_ORDER,
+  clampDailyTarget,
+  clampWaterMl,
+  defaultDailyTarget,
+  maxWeeklyGoal,
+  moreSummary,
+  repeatModeOf,
+  repeatSummary,
+  shouldExpandMore,
+  targetSummary,
+  toggleRestDay,
+  weeklyGoalForMode,
+  type RepeatMode,
+} from '../utils/routineOptions';
 
 interface AddRoutineSheetProps {
   visible: boolean;
@@ -47,12 +70,6 @@ interface AddRoutineSheetProps {
 
 const DEFAULT_EMOJI = '💧';
 const EMOJI_CELL = 36;
-const TARGET_SEGMENTS = [
-  { key: 'off', label: '안 씀' },
-  { key: 'atLeast', label: 'N회 이상' },
-  { key: 'atMost', label: 'N회 이하' },
-] as const satisfies ReadonlyArray<Segment<'off' | TargetMode>>;
-const TARGET_PRESETS = [1, 2, 3, 5, 8, 10];
 const EMOJI_GAP = 5;
 /** 자주 쓰는 이모지 한 줄 칸 수 */
 const EMOJI_COLUMNS = 8;
@@ -61,6 +78,21 @@ const DEFAULT_REMINDER = '08:00';
 const REMINDER_PRESETS = ['07:00', '12:30', '21:00'];
 const UNIT_PRESETS = ['잔', '쪽', '분', '회', 'km'];
 
+const REPEAT_SEGMENTS = [
+  { key: 'daily', label: '매일' },
+  { key: 'weekly', label: '주 N회' },
+] as const satisfies ReadonlyArray<Segment<RepeatMode>>;
+const TARGET_KIND_SEGMENTS = [
+  { key: 'once', label: '한 번 체크' },
+  { key: 'count', label: '횟수 세기' },
+] as const satisfies ReadonlyArray<Segment<'once' | 'count'>>;
+const TARGET_MODE_SEGMENTS = [
+  { key: 'atLeast', label: '이상' },
+  { key: 'atMost', label: '이하' },
+] as const satisfies ReadonlyArray<Segment<TargetMode>>;
+
+type Section = 'repeat' | 'target';
+
 /** `HH:MM` 에 분을 더한다 (하루를 넘으면 돌아온다) */
 function shiftTime(time: string, minutes: number): string {
   const [hour, minute] = time.split(':').map(Number);
@@ -68,18 +100,30 @@ function shiftTime(time: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/** 펼치고 접을 때 — 짧고 조용하게 (레이아웃 애니메이션만, Animated 값은 쓰지 않는다) */
+function animateLayout() {
+  LayoutAnimation.configureNext({
+    duration: 200,
+    create: { type: 'easeInEaseOut', property: 'opacity' },
+    update: { type: 'easeInEaseOut' },
+    delete: { type: 'easeInEaseOut', property: 'opacity' },
+  });
+}
+
 /**
  * 루틴 추가/수정 시트 — 전체 화면 모달.
  *
- * 저장 버튼은 **화면 아래에 고정된 단 하나**다. 헤더에는 '취소'만 둔다
- * (같은 일을 하는 버튼을 두 군데 두면 어느 쪽이 눌렸는지 헷갈리고,
- *  상단 작은 글자 버튼은 키보드가 올라왔을 때 터치가 빗나가기 쉽다).
+ * 맨 위 취소 · 제목 · 저장, 그 아래 이모지 + 이름, 추천 이모지, 자주 쓰는 이모지.
+ * 옵션은 iOS 설정처럼 묶은 목록 한 장이다: 반복 · 목표 · 알림, 나머지(건강 앱·수치 기록)는 '더 보기'.
+ * 반복·목표 줄을 누르면 그 자리에서 펼쳐진다 (한 번에 하나만).
  *
  * - 이 컴포넌트는 열릴 때마다 **새로 마운트**된다(App이 `key`를 바꾼다).
  *   그래서 폼 값·제출 잠금이 이전 열림에서 남아 저장을 막는 일이 없다.
- * - 저장 버튼은 `disabled`로 잠그지 않는다. 눌리지 않는 버튼은 "고장"으로 보이므로,
- *   이름이 비었을 때는 **버튼이 눌리면 그 자리에서 안내 문구를 보여 주고** 이름 칸으로 포커스를 준다.
+ * - 저장 버튼은 `disabled`로 잠그지 않는다. 이름이 비었을 때는 **눌리면 그 자리에서 안내 문구를 보여 주고**
+ *   이름 칸으로 포커스를 준다.
  * - `keyboardShouldPersistTaps="always"` + 전체 화면 Modal — 키보드가 올라온 상태의 첫 탭도 먹힌다.
+ * - 수정할 때 읽고 쓰는 필드는 예전과 같다 (weeklyGoal · restDays · dailyTarget · targetMode ·
+ *   reminderTime · unit · health) + 새 선택 필드 healthWrite.
  */
 export function AddRoutineSheet({
   visible,
@@ -105,8 +149,7 @@ export function AddRoutineSheet({
   const [emojiExpanded, setEmojiExpanded] = useState(false);
   const [emojiGridWidth, setEmojiGridWidth] = useState(0);
   /**
-   * 한 줄에 8칸 — 칸 크기를 재어 둔 폭에서 계산해, 왼쪽·오른쪽 끝이 아래 주간 목표 줄과 맞게 한다.
-   * (예전엔 36pt 고정이라 8칸 뒤 오른쪽에 빈 틈이 남았다)
+   * 한 줄에 8칸 — 칸 크기를 재어 둔 폭에서 계산해, 왼쪽·오른쪽 끝이 아래 목록과 맞게 한다.
    * 칸은 정수 크기로 내리고 남는 폭은 칸 사이 간격으로 나눈다 (소수 오차로 줄바꿈되지 않게 살짝 뺀다).
    */
   const emojiCellSize =
@@ -122,15 +165,39 @@ export function AddRoutineSheet({
   const visibleEmojis =
     !emojiCollapsible || emojiExpanded ? EMOJI_CHOICES : EMOJI_CHOICES.slice(0, emojiTwoRows - 1); // 마지막 칸은 펼치기 버튼
   const emojiCellBox = { width: emojiCellSize, height: emojiCellSize };
-  /** 하루 목표 횟수 (null = 끔) */
+  /** 하루 목표 횟수 (null = 한 번 체크) */
   const [dailyTarget, setDailyTarget] = useState<number | null>(editing?.dailyTarget ?? null);
   const [targetMode, setTargetMode] = useState<TargetMode>(editing?.targetMode ?? 'atLeast');
   const [restDays, setRestDays] = useState<number[]>(editing?.restDays ?? []);
-  // 건강 앱 권한이 실제로 있을 때만 보여 준다 (AltStore 무료 서명은 권한이 빠진다)
+  // 건강 앱 권한이 실제로 있을 때만 보여 준다 (무료 서명 설치는 권한이 빠질 수 있다)
   const showHealth = useMemo(() => isHealthUsable(), []);
   const [health, setHealth] = useState<HealthLink | null>(editing?.health ?? null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const healthInfo = health ? healthMetricInfo(health.metric) : null;
+  const [healthWrite, setHealthWrite] = useState<HealthWrite | null>(editing?.healthWrite ?? null);
+  const [healthWriteError, setHealthWriteError] = useState<string | null>(null);
+  /** 물 자동 완료(읽기)와 물 기록(쓰기)은 한 루틴에 같이 켜지 않는다 — 같은 물을 두 번 세지 않게 */
+  const waterConflict = health?.metric === 'water';
+
+  /** 지금 펼친 줄 (반복·목표 중 하나) */
+  const [open, setOpen] = useState<Section | null>(null);
+  /** 더 보기 — 수정할 때 건강 앱 연동·단위를 이미 쓰고 있으면 펼친 채로 */
+  const [moreOpen, setMoreOpen] = useState(() => (editing ? shouldExpandMore(editing) : false));
+
+  const toggleSection = (section: Section) => {
+    Keyboard.dismiss();
+    animateLayout();
+    setOpen((current) => (current === section ? null : section));
+  };
+  const toggleMore = () => {
+    Keyboard.dismiss();
+    animateLayout();
+    setMoreOpen((current) => !current);
+  };
+
+  const repeatMode = repeatModeOf(weeklyGoal);
+  const weeklyMax = maxWeeklyGoal(restDays);
+
   const pickHealthMetric = (metric: HealthMetric | null) => {
     if (metric === null) {
       setHealth(null);
@@ -138,6 +205,7 @@ export function AddRoutineSheet({
     }
     if (health?.metric === metric) return;
     setHealth({ metric, goal: healthMetricInfo(metric).defaultGoal });
+    if (metric === 'water' && healthWrite) setHealthWrite(null);
     // 처음 연동할 때 건강 앱 읽기 권한을 묻고, 안 되면 이유를 보여 준다
     setHealthError(null);
     void requestHealthAccessDetail().then((result) => {
@@ -151,14 +219,24 @@ export function AddRoutineSheet({
       goal: Math.max(healthInfo.step, health.goal + delta * healthInfo.step),
     });
   };
-  const toggleRestDay = (day: number) =>
-    setRestDays((current) => {
-      if (current.includes(day)) return current.filter((value) => value !== day);
-      // 일주일을 전부 쉬는 날로 둘 수는 없다
-      return current.length >= 6 ? current : [...current, day].sort((a, b) => a - b);
+
+  const toggleHealthWrite = (on: boolean) => {
+    setHealthWriteError(null);
+    if (!on) {
+      setHealthWrite(null);
+      return;
+    }
+    setHealthWrite({ type: 'water', amountMl: DEFAULT_WATER_ML });
+    // 켤 때 한 번 건강 앱 쓰기 권한을 묻는다 (이미 답했으면 창 없이 끝난다)
+    void requestHealthWriteAccessDetail().then((result) => {
+      if (result === 'ok') return;
+      setHealthWrite(null);
+      setHealthWriteError(result);
     });
+  };
 
   const toggleReminder = async (on: boolean) => {
+    animateLayout();
     if (!on) {
       setReminderTime(null);
       setReminderNote(null);
@@ -174,13 +252,12 @@ export function AddRoutineSheet({
     }
   };
 
-  /** 저장을 누를 수 없는 이유를 버튼 옆에 보여 준다 */
+  /** 저장을 누를 수 없는 이유를 이름 칸 아래 보여 준다 */
   const [error, setError] = useState<string | null>(null);
 
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const savedRef = useRef(false);
 
-  const trimmedTitle = title.trim();
   const suggestions = useMemo(() => suggestEmojis(title), [title]);
 
   // 이름을 입력하는 동안, 아직 직접 고르지 않았다면 1순위 추천을 자동 선택
@@ -244,7 +321,7 @@ export function AddRoutineSheet({
         targetMode,
         restDays,
         // 연동 칸이 숨겨져 있으면 기존 연동 값은 건드리지 않는다
-        ...(showHealth ? { health } : {}),
+        ...(showHealth ? { health, healthWrite: waterConflict ? null : healthWrite } : {}),
       });
       onClose();
     } catch (cause) {
@@ -267,7 +344,7 @@ export function AddRoutineSheet({
     onClose();
   };
 
-  const emojiColor = routinePointColor({ id: 'sheet', emoji });
+  const dangerSoft = withAlpha(colors.danger, 0.1);
 
   return (
     <Modal
@@ -281,34 +358,48 @@ export function AddRoutineSheet({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
       >
-        {/* 헤더 — 저장 버튼은 여기 두지 않는다 (아래 고정 버튼 하나뿐) */}
+        {/* 헤더 — 취소 · 제목 · 저장 */}
         <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
           <Pressable
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel="취소"
             hitSlop={12}
-            style={styles.headerButton}
+            style={[styles.headerButton, styles.headerLeft]}
           >
-            <Text style={[styles.headerButtonText, { color: colors.secondaryLabel }]}>취소</Text>
+            <Text style={[styles.headerButtonText, { color: colors.tint }]}>취소</Text>
           </Pressable>
 
           <Text style={[styles.headerTitle, { color: colors.label }]}>
             {editing ? '루틴 수정' : '새 루틴'}
           </Text>
 
-          <View style={styles.headerButton} />
+          <Pressable
+            onPress={handleSave}
+            accessibilityRole="button"
+            accessibilityLabel={editing ? '수정 저장' : '루틴 저장'}
+            hitSlop={12}
+            style={({ pressed }) => [
+              styles.headerButton,
+              styles.headerRight,
+              { opacity: pressed ? 0.5 : 1 },
+            ]}
+          >
+            <Text style={[styles.headerButtonText, styles.headerSave, { color: colors.tint }]}>
+              저장
+            </Text>
+          </Pressable>
         </View>
 
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}
         >
           {/* 이름 — 왼쪽 이모지는 키보드로 직접 입력할 수 있는 칸 */}
-          <View style={[styles.inputRow, { borderBottomColor: colors.hairline }]}>
+          <View style={[styles.nameCard, { backgroundColor: colors.surface }]}>
             <TextInput
               value={emojiInput}
               onChangeText={changeEmojiInput}
@@ -316,7 +407,11 @@ export function AddRoutineSheet({
               maxLength={40}
               accessibilityLabel="루틴 이모지 직접 입력"
               accessibilityHint="아이폰 이모지 키보드로 어떤 이모지든 입력할 수 있어요."
-              style={[styles.inputEmoji, { color: colors.label }, emojiFont()]}
+              style={[
+                styles.inputEmoji,
+                { color: colors.label, backgroundColor: colors.fill },
+                emojiFont(),
+              ]}
             />
             <TextInput
               ref={titleRef}
@@ -341,43 +436,24 @@ export function AddRoutineSheet({
                 hitSlop={10}
                 style={styles.clearButtonArea}
               >
-                <Text style={[styles.clearButton, { color: colors.tertiaryLabel }]}>✕</Text>
+                <Ionicons name="close-circle" size={18} color={colors.tertiaryLabel} />
               </Pressable>
             ) : null}
           </View>
+          {error ? (
+            <Text
+              style={[styles.errorText, { color: colors.danger }]}
+              accessibilityLiveRegion="polite"
+            >
+              {error}
+            </Text>
+          ) : null}
 
-          <Text style={[styles.keyboardHint, { color: colors.tertiaryLabel }]}>
-            왼쪽 이모지를 누르면 키보드로 어떤 이모지든 직접 입력할 수 있어요.
-          </Text>
-
-          {/* 추천 이모지 */}
-          <View style={styles.sectionRow}>
-            <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>추천 이모지</Text>
-            {suggestions.length > 0 ? (
-              <Pressable onPress={useSuggestionMode} hitSlop={8} accessibilityRole="button">
-                <Text
-                  style={[
-                    styles.sectionAction,
-                    { color: emojiPickedByUser ? colors.tint : colors.tertiaryLabel },
-                  ]}
-                >
-                  {emojiPickedByUser ? '추천으로 되돌리기' : '이름에 맞춰 자동 선택'}
-                </Text>
-              </Pressable>
-            ) : (
-              <Text style={[styles.sectionAction, { color: colors.tertiaryLabel }]}>
-                이름을 입력하면 자동으로 골라요
-              </Text>
-            )}
-          </View>
-
-          <View style={styles.chipRow}>
-            {suggestions.length === 0 ? (
-              <Text style={[styles.emptyHint, { color: colors.tertiaryLabel }]}>
-                예: 물 마시기 → 💧 · 스트레칭 → 🧘 · 독서 → 📚
-              </Text>
-            ) : (
-              suggestions.map((candidate, index) => {
+          {/* 추천 이모지 — 이름에 맞는 게 있을 때만 한 줄 */}
+          {suggestions.length > 0 ? (
+            <View style={styles.suggestRow}>
+              <Text style={[styles.suggestLabel, { color: colors.secondaryLabel }]}>추천</Text>
+              {suggestions.map((candidate, index) => {
                 const selected = candidate === emoji;
                 return (
                   <Pressable
@@ -389,7 +465,7 @@ export function AddRoutineSheet({
                     style={[
                       styles.suggestChip,
                       {
-                        backgroundColor: selected ? colors.tintSoft : colors.fill,
+                        backgroundColor: selected ? colors.tintSoft : colors.surface,
                         borderColor: selected ? colors.tint : 'transparent',
                       },
                     ]}
@@ -400,14 +476,17 @@ export function AddRoutineSheet({
                     ) : null}
                   </Pressable>
                 );
-              })
-            )}
-          </View>
+              })}
+              <View style={styles.flex} />
+              {emojiPickedByUser ? (
+                <Pressable onPress={useSuggestionMode} hitSlop={8} accessibilityRole="button">
+                  <Text style={[styles.suggestAction, { color: colors.tint }]}>자동으로</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
 
           {/* 자주 쓰는 이모지 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
-            자주 쓰는 이모지
-          </Text>
           <View
             style={[styles.emojiGrid, { columnGap: emojiColumnGap }]}
             onLayout={(event) => setEmojiGridWidth(event.nativeEvent.layout.width)}
@@ -425,7 +504,7 @@ export function AddRoutineSheet({
                     styles.emojiCell,
                     emojiCellBox,
                     {
-                      backgroundColor: selected ? colors.tintSoft : colors.fill,
+                      backgroundColor: selected ? colors.tintSoft : colors.surface,
                       borderColor: selected ? colors.tint : 'transparent',
                     },
                   ]}
@@ -436,235 +515,165 @@ export function AddRoutineSheet({
             })}
             {emojiCollapsible ? (
               <Pressable
-                onPress={() => setEmojiExpanded((open) => !open)}
+                onPress={() => setEmojiExpanded((current) => !current)}
                 accessibilityRole="button"
                 accessibilityLabel={emojiExpanded ? '이모지 접기' : '이모지 더 보기'}
                 style={({ pressed }) => [
                   styles.emojiCell,
                   emojiCellBox,
                   {
-                    backgroundColor: colors.fill,
+                    backgroundColor: colors.surface,
                     borderColor: 'transparent',
                     opacity: pressed ? 0.6 : 1,
                   },
                 ]}
               >
-                <Text style={[styles.emojiMore, { color: colors.secondaryLabel }]}>
-                  {emojiExpanded ? '⌃' : '⌄'}
-                </Text>
+                <Ionicons
+                  name={emojiExpanded ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={colors.secondaryLabel}
+                />
               </Pressable>
             ) : null}
           </View>
 
-          {/* 주간 목표 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
-            주간 목표 (월~일)
-          </Text>
-          <View style={styles.goalRow}>
-            {WEEKLY_GOAL_OPTIONS.map((option) => {
-              const selected = option === weeklyGoal;
-              return (
-                <Pressable
-                  key={option}
-                  onPress={() => setWeeklyGoal(option)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={[
-                    styles.goalChip,
-                    { backgroundColor: selected ? colors.label : colors.fill },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.goalChipText,
-                      { color: selected ? colors.background : colors.secondaryLabel },
-                    ]}
-                  >
-                    {option === 7 ? '매일' : option}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* 쉬는 날 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
-            쉬는 날
-          </Text>
-          <View style={styles.goalRow}>
-            {REST_DAY_ORDER.map(({ day, label }) => {
-              const selected = restDays.includes(day);
-              return (
-                <Pressable
-                  key={day}
-                  onPress={() => toggleRestDay(day)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${label}요일 쉬기`}
-                  accessibilityState={{ selected }}
-                  style={[
-                    styles.goalChip,
-                    { backgroundColor: selected ? colors.label : colors.fill },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.goalChipText,
-                      { color: selected ? colors.background : colors.secondaryLabel },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={[styles.restHint, { color: colors.tertiaryLabel }]}>
-            {restDays.length === 0
-              ? '쉬는 요일을 고르면 그날은 진행률·연속 기록·알림에서 빠져요.'
-              : '고른 요일엔 안 해도 연속 기록이 이어지고 알림도 쉬어요.'}
-          </Text>
-
-          {/* 건강 앱 연동 (iOS) */}
-          {showHealth ? (
-            <>
-              <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
-                건강 앱으로 자동 완료
-              </Text>
-              <View style={styles.healthRow}>
-                {[null, ...HEALTH_METRICS].map((item) => {
-                  const key = item?.key ?? null;
-                  const selected = (health?.metric ?? null) === key;
-                  return (
-                    <Pressable
-                      key={key ?? 'off'}
-                      onPress={() => pickHealthMetric(key)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      style={[
-                        styles.healthChip,
-                        { backgroundColor: selected ? colors.label : colors.fill },
-                      ]}
-                    >
-                      <Text
+          {/* 반복 · 목표 · 알림 */}
+          <View style={[styles.group, { backgroundColor: colors.surface }]}>
+            <OptionRow
+              label="반복"
+              value={repeatSummary(weeklyGoal, restDays)}
+              expanded={open === 'repeat'}
+              onPress={() => toggleSection('repeat')}
+              colors={colors}
+            />
+            {open === 'repeat' ? (
+              <View style={styles.panel}>
+                <SegmentedControl
+                  segments={REPEAT_SEGMENTS}
+                  value={repeatMode}
+                  onChange={(mode) => setWeeklyGoal(weeklyGoalForMode(mode, weeklyGoal, restDays))}
+                />
+                {repeatMode === 'weekly' ? (
+                  <View style={styles.panelRow}>
+                    <Text style={[styles.panelLabel, { color: colors.label }]}>일주일에</Text>
+                    <Stepper
+                      value={`${weeklyGoal}회`}
+                      canDecrease={weeklyGoal > 1}
+                      canIncrease={weeklyGoal < weeklyMax}
+                      onDecrease={() => setWeeklyGoal(Math.max(1, weeklyGoal - 1))}
+                      onIncrease={() => setWeeklyGoal(Math.min(weeklyMax, weeklyGoal + 1))}
+                      label="주간 횟수"
+                      colors={colors}
+                    />
+                  </View>
+                ) : null}
+                <Text style={[styles.panelCaption, { color: colors.secondaryLabel }]}>
+                  쉬는 요일
+                </Text>
+                <View style={styles.dayRow}>
+                  {WEEKDAY_ORDER.map(({ day, label }) => {
+                    const resting = restDays.includes(day);
+                    return (
+                      <Pressable
+                        key={day}
+                        onPress={() => {
+                          const next = toggleRestDay(restDays, day, weeklyGoal);
+                          setRestDays(next.restDays);
+                          setWeeklyGoal(next.weeklyGoal);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${label}요일 쉬기`}
+                        accessibilityState={{ selected: resting }}
                         style={[
-                          styles.goalChipText,
-                          { color: selected ? colors.background : colors.secondaryLabel },
+                          styles.dayCircle,
+                          {
+                            backgroundColor: resting ? dangerSoft : colors.fill,
+                            borderColor: resting ? colors.danger : 'transparent',
+                          },
                         ]}
                       >
-                        {item ? (
-                          <>
-                            <Text style={emojiFont()}>{item.emoji}</Text> {item.label}
-                          </>
-                        ) : (
-                          '안 씀'
-                        )}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              {health && healthInfo ? (
-                <>
-                  <View style={[styles.targetCard, { backgroundColor: colors.fill }]}>
-                    <Pressable
-                      onPress={() => changeHealthGoal(-1)}
-                      disabled={health.goal <= healthInfo.step}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel="건강 목표 줄이기"
-                      style={({ pressed }) => [
-                        styles.targetStep,
-                        {
-                          backgroundColor: colors.surface,
-                          opacity: health.goal <= healthInfo.step ? 0.35 : pressed ? 0.6 : 1,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.targetStepText, { color: colors.label }]}>−</Text>
-                    </Pressable>
-                    <View style={styles.targetValue}>
-                      <Text style={[styles.targetNumber, { color: colors.label }]}>
-                        {health.goal.toLocaleString('ko-KR')}
-                      </Text>
-                      <Text style={[styles.targetUnit, { color: colors.secondaryLabel }]}>
-                        {healthInfo.unit} 이상
-                      </Text>
-                    </View>
-                    <Pressable
-                      onPress={() => changeHealthGoal(1)}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel="건강 목표 늘리기"
-                      style={({ pressed }) => [
-                        styles.targetStep,
-                        { backgroundColor: colors.surface, opacity: pressed ? 0.6 : 1 },
-                      ]}
-                    >
-                      <Text style={[styles.targetStepText, { color: colors.label }]}>+</Text>
-                    </Pressable>
-                  </View>
-                  <View style={styles.goalRow}>
-                    {healthInfo.presets.map((preset) => {
-                      const selected = preset === health.goal;
-                      return (
-                        <Pressable
-                          key={preset}
-                          onPress={() => setHealth({ ...health, goal: preset })}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
+                        <Text
                           style={[
-                            styles.goalChip,
-                            { backgroundColor: selected ? colors.label : colors.fill },
+                            styles.dayText,
+                            { color: resting ? colors.danger : colors.secondaryLabel },
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.goalChipText,
-                              { color: selected ? colors.background : colors.secondaryLabel },
-                            ]}
-                          >
-                            {preset.toLocaleString('ko-KR')}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </>
-              ) : null}
-              {healthError ? (
-                <Text style={[styles.restHint, { color: colors.danger }]}>
-                  건강 앱 연결 실패: {healthError}
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
+                  쉬는 요일은 기록·연속·알림에서 빠져요.
                 </Text>
-              ) : null}
-              <Text style={[styles.restHint, { color: colors.tertiaryLabel }]}>
-                {health && healthInfo
-                  ? `건강 앱의 오늘 ${healthInfo.label}이(가) ${health.goal.toLocaleString('ko-KR')}${healthInfo.unit}을 넘으면 앱을 열 때 자동으로 체크돼요.`
-                  : '걷기·운동·물·스트레칭 루틴을 건강 앱 기록으로 자동 체크할 수 있어요.'}
-              </Text>
-            </>
-          ) : null}
-
-          {/* 알림 */}
-          <View style={[styles.sectionRow, { marginTop: 10 }]}>
-            <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>알림</Text>
-            <Switch
-              value={reminderTime !== null}
-              onValueChange={toggleReminder}
-              accessibilityLabel="매일 알림"
-              trackColor={{ true: colors.tint, false: colors.fill }}
+              </View>
+            ) : null}
+            <Separator colors={colors} />
+            <OptionRow
+              label="목표"
+              value={targetSummary(dailyTarget, targetMode)}
+              expanded={open === 'target'}
+              onPress={() => toggleSection('target')}
+              colors={colors}
             />
+            {open === 'target' ? (
+              <View style={styles.panel}>
+                <SegmentedControl
+                  segments={TARGET_KIND_SEGMENTS}
+                  value={dailyTarget === null ? 'once' : 'count'}
+                  onChange={(kind) => {
+                    if (kind === 'once') setDailyTarget(null);
+                    else if (dailyTarget === null) setDailyTarget(defaultDailyTarget(targetMode));
+                  }}
+                />
+                {dailyTarget !== null ? (
+                  <View style={styles.panelRow}>
+                    <Stepper
+                      value={`${dailyTarget}회`}
+                      large
+                      canDecrease={dailyTarget > MIN_DAILY_TARGET}
+                      canIncrease={dailyTarget < MAX_DAILY_TARGET}
+                      onDecrease={() => setDailyTarget(clampDailyTarget(dailyTarget - 1))}
+                      onIncrease={() => setDailyTarget(clampDailyTarget(dailyTarget + 1))}
+                      label="하루 목표 횟수"
+                      colors={colors}
+                    />
+                    <View style={styles.modeSegment}>
+                      <SegmentedControl
+                        segments={TARGET_MODE_SEGMENTS}
+                        value={targetMode}
+                        onChange={setTargetMode}
+                        compact
+                      />
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+            <Separator colors={colors} />
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, { color: colors.label }]}>알림</Text>
+              <Switch
+                value={reminderTime !== null}
+                onValueChange={toggleReminder}
+                accessibilityLabel="매일 알림"
+                trackColor={{ true: colors.success, false: colors.fill }}
+              />
+            </View>
           </View>
+
           {reminderTime ? (
-            <>
+            <View style={[styles.group, styles.timeCard, { backgroundColor: colors.surface }]}>
               <View style={styles.timeRow}>
                 <Pressable
                   onPress={() => setReminderTime(shiftTime(reminderTime, -10))}
                   accessibilityRole="button"
                   accessibilityLabel="10분 앞당기기"
                   hitSlop={6}
-                  style={[styles.timeStep, { backgroundColor: colors.fill }]}
+                  style={[styles.stepButton, { backgroundColor: colors.fill }]}
                 >
-                  <Text style={[styles.timeStepText, { color: colors.label }]}>−</Text>
+                  <Ionicons name="remove" size={18} color={colors.label} />
                 </Pressable>
                 <Pressable
                   onPress={() => setReminderTime(shiftTime(reminderTime, 60))}
@@ -673,11 +682,8 @@ export function AddRoutineSheet({
                   accessibilityHint="누를 때마다 한 시간씩 늦춰요"
                   style={styles.timeValueArea}
                 >
-                  <Text style={[styles.timeValue, { color: colors.label }]}>
+                  <Text style={[styles.timeValue, { color: colors.tint }]}>
                     {formatReminderTime(reminderTime)}
-                  </Text>
-                  <Text style={[styles.timeHint, { color: colors.tertiaryLabel }]}>
-                    누르면 1시간씩 · ± 는 10분씩
                   </Text>
                 </Pressable>
                 <Pressable
@@ -685,254 +691,222 @@ export function AddRoutineSheet({
                   accessibilityRole="button"
                   accessibilityLabel="10분 늦추기"
                   hitSlop={6}
-                  style={[styles.timeStep, { backgroundColor: colors.fill }]}
+                  style={[styles.stepButton, { backgroundColor: colors.fill }]}
                 >
-                  <Text style={[styles.timeStepText, { color: colors.label }]}>+</Text>
+                  <Ionicons name="add" size={18} color={colors.label} />
                 </Pressable>
               </View>
-              <View style={styles.goalRow}>
-                {REMINDER_PRESETS.map((preset) => {
-                  const selected = preset === reminderTime;
-                  return (
-                    <Pressable
-                      key={preset}
-                      onPress={() => setReminderTime(preset)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      style={[
-                        styles.goalChip,
-                        { backgroundColor: selected ? colors.label : colors.fill },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.goalChipText,
-                          { color: selected ? colors.background : colors.secondaryLabel },
-                        ]}
-                      >
-                        {formatReminderTime(preset)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Text style={[styles.keyboardHint, { color: colors.tertiaryLabel }]}>
-                그날 이미 완료했으면 울리지 않아요.
-              </Text>
-            </>
-          ) : reminderNote ? (
-            <Text style={[styles.keyboardHint, { color: colors.danger }]}>{reminderNote}</Text>
-          ) : null}
-
-          {/* 하루 목표 횟수 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
-            하루 목표 횟수
-          </Text>
-          <SegmentedControl
-            segments={TARGET_SEGMENTS}
-            value={dailyTarget === null ? 'off' : targetMode}
-            onChange={(key) => {
-              if (key === 'off') {
-                setDailyTarget(null);
-                return;
-              }
-              setTargetMode(key);
-              if (dailyTarget === null) setDailyTarget(key === 'atMost' ? 1 : 2);
-            }}
-          />
-          {dailyTarget !== null ? (
-            <View style={[styles.targetCard, { backgroundColor: colors.fill }]}>
-              <Pressable
-                onPress={() => setDailyTarget(Math.max(1, dailyTarget - 1))}
-                disabled={dailyTarget <= 1}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="목표 횟수 줄이기"
-                style={({ pressed }) => [
-                  styles.targetStep,
-                  {
-                    backgroundColor: colors.surface,
-                    opacity: dailyTarget <= 1 ? 0.35 : pressed ? 0.6 : 1,
-                  },
-                ]}
-              >
-                <Text style={[styles.targetStepText, { color: colors.label }]}>−</Text>
-              </Pressable>
-              <View style={styles.targetValue}>
-                <Text style={[styles.targetNumber, { color: colors.label }]}>{dailyTarget}</Text>
-                <Text style={[styles.targetUnit, { color: colors.secondaryLabel }]}>
-                  회 {targetMode === 'atMost' ? '이하' : '이상'}
+              <View style={styles.chipRow}>
+                {REMINDER_PRESETS.map((preset) => (
+                  <Chip
+                    key={preset}
+                    label={formatReminderTime(preset)}
+                    selected={preset === reminderTime}
+                    onPress={() => setReminderTime(preset)}
+                    colors={colors}
+                  />
+                ))}
+                <View style={styles.flex} />
+                <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
+                  이미 했으면 안 울려요
                 </Text>
               </View>
-              <Pressable
-                onPress={() => setDailyTarget(Math.min(20, dailyTarget + 1))}
-                disabled={dailyTarget >= 20}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="목표 횟수 늘리기"
-                style={({ pressed }) => [
-                  styles.targetStep,
-                  {
-                    backgroundColor: colors.surface,
-                    opacity: dailyTarget >= 20 ? 0.35 : pressed ? 0.6 : 1,
-                  },
-                ]}
-              >
-                <Text style={[styles.targetStepText, { color: colors.label }]}>+</Text>
-              </Pressable>
             </View>
+          ) : reminderNote ? (
+            <Text style={[styles.hint, styles.groupNote, { color: colors.danger }]}>
+              {reminderNote}
+            </Text>
           ) : null}
-          {dailyTarget !== null ? (
-            <View style={styles.goalRow}>
-              {TARGET_PRESETS.map((preset) => {
-                const selected = preset === dailyTarget;
-                return (
-                  <Pressable
-                    key={preset}
-                    onPress={() => setDailyTarget(preset)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`${preset}회`}
-                    style={[
-                      styles.goalChip,
-                      { backgroundColor: selected ? colors.label : colors.fill },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.goalChipText,
-                        { color: selected ? colors.background : colors.secondaryLabel },
-                      ]}
-                    >
-                      {preset}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
-          <Text style={[styles.keyboardHint, { color: colors.tertiaryLabel }]}>
-            {dailyTarget === null
-              ? '누를 때마다 1회씩 세고 싶다면 골라 주세요 (예: 물 8잔 이상, 커피 1잔 이하).'
-              : targetMode === 'atLeast'
-                ? `하루 ${dailyTarget}회 채우면 달성, 더 할수록 달성률 칸이 진해져요. 못 채운 날은 빨간 표시가 남아요.`
-                : `하루 ${dailyTarget}회까지는 달성(안 한 날 포함), 넘기면 빨간 실패 표시로 바뀌어요.`}
-          </Text>
 
-          {/* 수치 기록 단위 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
-            수치 기록 (선택)
-          </Text>
-          <View style={styles.goalRow}>
-            {UNIT_PRESETS.map((preset) => {
-              const selected = preset === unit;
-              return (
-                <Pressable
-                  key={preset}
-                  onPress={() => setUnit(selected ? '' : preset)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`단위 ${preset}`}
+          {/* 더 보기 — 건강 앱 · 수치 기록 */}
+          <View style={[styles.group, { backgroundColor: colors.surface }]}>
+            <Pressable
+              onPress={toggleMore}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: moreOpen }}
+              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[styles.rowLabel, { color: colors.label }]}>더 보기</Text>
+              <View style={styles.rowValueArea}>
+                {!moreOpen ? (
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.rowValue, styles.moreValue, { color: colors.tertiaryLabel }]}
+                  >
+                    {moreSummary({
+                      healthLabel: healthInfo?.label ?? null,
+                      unit,
+                      healthWrite,
+                      healthUsable: showHealth,
+                    })}
+                  </Text>
+                ) : null}
+                <Ionicons
+                  name={moreOpen ? 'chevron-up' : 'chevron-down'}
+                  size={15}
+                  color={colors.tertiaryLabel}
+                />
+              </View>
+            </Pressable>
+            {moreOpen ? (
+              <View style={[styles.panel, styles.morePanel]}>
+                {showHealth ? (
+                  <>
+                    <Text style={[styles.panelCaption, { color: colors.secondaryLabel }]}>
+                      건강 앱으로 자동 완료
+                    </Text>
+                    <View style={styles.chipRow}>
+                      {[null, ...HEALTH_METRICS].map((item) => {
+                        const key = item?.key ?? null;
+                        return (
+                          <Chip
+                            key={key ?? 'off'}
+                            label={item ? `${item.label}` : '안 씀'}
+                            selected={(health?.metric ?? null) === key}
+                            onPress={() => pickHealthMetric(key)}
+                            colors={colors}
+                          />
+                        );
+                      })}
+                    </View>
+                    {health && healthInfo ? (
+                      <View style={styles.panelRow}>
+                        <Text style={[styles.panelLabel, { color: colors.label }]}>
+                          오늘 합계가
+                        </Text>
+                        <Stepper
+                          value={`${health.goal.toLocaleString('ko-KR')}${healthInfo.unit === '걸음' ? '보' : healthInfo.unit} 이상`}
+                          canDecrease={health.goal > healthInfo.step}
+                          canIncrease
+                          onDecrease={() => changeHealthGoal(-1)}
+                          onIncrease={() => changeHealthGoal(1)}
+                          label="건강 목표"
+                          colors={colors}
+                        />
+                      </View>
+                    ) : null}
+                    {healthError ? (
+                      <Text style={[styles.hint, { color: colors.danger }]}>
+                        건강 앱 연결 실패: {healthError}
+                      </Text>
+                    ) : null}
+
+                    <View style={[styles.switchRow, { borderTopColor: colors.separator }]}>
+                      <Text style={[styles.panelLabel, { color: colors.label }]}>
+                        체크할 때 건강 앱에 물 기록
+                      </Text>
+                      <Switch
+                        value={healthWrite !== null && !waterConflict}
+                        onValueChange={toggleHealthWrite}
+                        disabled={waterConflict}
+                        accessibilityLabel="체크할 때 건강 앱에 물 기록"
+                        trackColor={{ true: colors.success, false: colors.fill }}
+                      />
+                    </View>
+                    {waterConflict ? (
+                      <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
+                        물 자동 완료와 함께 쓰면 같은 물을 두 번 세게 돼서 꺼 둬요.
+                      </Text>
+                    ) : healthWrite ? (
+                      <>
+                        <View style={styles.panelRow}>
+                          <Text style={[styles.panelLabel, { color: colors.label }]}>한 번에</Text>
+                          <Stepper
+                            value={`${healthWrite.amountMl}mL`}
+                            canDecrease={healthWrite.amountMl > WATER_MIN_ML}
+                            canIncrease={healthWrite.amountMl < WATER_MAX_ML}
+                            onDecrease={() =>
+                              setHealthWrite({
+                                ...healthWrite,
+                                amountMl: clampWaterMl(healthWrite.amountMl - WATER_STEP_ML),
+                              })
+                            }
+                            onIncrease={() =>
+                              setHealthWrite({
+                                ...healthWrite,
+                                amountMl: clampWaterMl(healthWrite.amountMl + WATER_STEP_ML),
+                              })
+                            }
+                            label="한 번에 기록할 물의 양"
+                            colors={colors}
+                          />
+                        </View>
+                        <View style={styles.chipRow}>
+                          {WATER_PRESETS_ML.map((preset) => (
+                            <Chip
+                              key={preset}
+                              label={`${preset}mL`}
+                              selected={healthWrite.amountMl === preset}
+                              onPress={() => setHealthWrite({ ...healthWrite, amountMl: preset })}
+                              colors={colors}
+                            />
+                          ))}
+                        </View>
+                        <Text style={[styles.hint, { color: colors.tertiaryLabel }]}>
+                          체크를 풀면 방금 쓴 기록도 지워요.
+                        </Text>
+                      </>
+                    ) : null}
+                    {healthWriteError ? (
+                      <Text style={[styles.hint, { color: colors.danger }]}>
+                        건강 앱에 쓸 수 없어요: {healthWriteError}
+                      </Text>
+                    ) : null}
+                  </>
+                ) : null}
+
+                <Text
                   style={[
-                    styles.goalChip,
-                    { backgroundColor: selected ? colors.label : colors.fill },
+                    styles.panelCaption,
+                    showHealth && styles.captionGap,
+                    { color: colors.secondaryLabel },
                   ]}
                 >
-                  <Text
+                  수치 기록 단위
+                </Text>
+                <View style={styles.chipRow}>
+                  <Chip label="없음" selected={!unit} onPress={() => setUnit('')} colors={colors} />
+                  {UNIT_PRESETS.map((preset) => (
+                    <Chip
+                      key={preset}
+                      label={preset}
+                      selected={preset === unit}
+                      onPress={() => setUnit(preset === unit ? '' : preset)}
+                      colors={colors}
+                    />
+                  ))}
+                  <TextInput
+                    value={UNIT_PRESETS.includes(unit) ? '' : unit}
+                    onChangeText={(text) => setUnit(text.replace(/\s/g, '').slice(0, 6))}
+                    placeholder="직접"
+                    placeholderTextColor={colors.secondaryLabel}
+                    maxLength={6}
+                    accessibilityLabel="단위 직접 입력"
                     style={[
-                      styles.goalChipText,
-                      { color: selected ? colors.background : colors.secondaryLabel },
+                      styles.chip,
+                      styles.unitInput,
+                      {
+                        backgroundColor:
+                          unit && !UNIT_PRESETS.includes(unit) ? colors.tint : colors.fill,
+                        color: unit && !UNIT_PRESETS.includes(unit) ? colors.onTint : colors.label,
+                      },
                     ]}
-                  >
-                    {preset}
-                  </Text>
-                </Pressable>
-              );
-            })}
-            <TextInput
-              value={UNIT_PRESETS.includes(unit) ? '' : unit}
-              onChangeText={(text) => setUnit(text.replace(/\s/g, '').slice(0, 6))}
-              placeholder="직접"
-              placeholderTextColor={colors.tertiaryLabel}
-              maxLength={6}
-              accessibilityLabel="단위 직접 입력"
-              style={[
-                styles.goalChip,
-                styles.unitInput,
-                {
-                  backgroundColor:
-                    unit && !UNIT_PRESETS.includes(unit) ? colors.tintSoft : colors.fill,
-                  color: colors.label,
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.keyboardHint, { color: colors.tertiaryLabel }]}>
-            {unit
-              ? `루틴을 길게 눌러 그날 몇 ${unit} 했는지 남길 수 있어요.`
-              : '단위를 고르면 루틴을 길게 눌러 그날의 수치(몇 잔·몇 쪽)를 남길 수 있어요.'}
-          </Text>
-
-          {/* 오늘 화면 미리보기 */}
-          <Text style={[styles.sectionLabel, { color: colors.secondaryLabel, marginTop: 10 }]}>
-            오늘 화면 미리보기
-          </Text>
-          <View style={[styles.previewRow, { borderBottomColor: colors.separator }]}>
-            <Text style={[styles.previewEmoji, emojiFont()]}>{emoji}</Text>
-            <View style={styles.previewText}>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.previewTitle,
-                  { color: trimmedTitle ? colors.label : colors.tertiaryLabel },
-                ]}
-              >
-                {trimmedTitle || '이름을 입력해 주세요'}
-              </Text>
-              <Text style={[styles.previewSub, { color: colors.tertiaryLabel }]}>
-                {weeklyGoal >= 7 ? '매일' : `주 ${weeklyGoal}회`} · 주간 목표
-              </Text>
-            </View>
-            <View style={[styles.previewCheck, { borderColor: emojiColor, borderWidth: 1.5 }]} />
+                  />
+                </View>
+              </View>
+            ) : null}
           </View>
 
           {editing ? (
             <Pressable
               onPress={handleDelete}
-              style={styles.deleteButton}
+              style={[styles.group, styles.deleteButton, { backgroundColor: colors.surface }]}
               accessibilityRole="button"
             >
               <Text style={[styles.deleteText, { color: colors.danger }]}>루틴 삭제</Text>
             </Pressable>
           ) : null}
         </ScrollView>
-
-        {/* 하단 고정 저장 — 화면에서 유일한 저장 버튼 */}
-        <View
-          style={[
-            styles.footer,
-            {
-              paddingBottom: insets.bottom + 10,
-              borderTopColor: colors.separator,
-              backgroundColor: colors.background,
-            },
-          ]}
-        >
-          {error ? (
-            <Text
-              style={[styles.errorText, { color: colors.danger }]}
-              accessibilityLiveRegion="polite"
-            >
-              {error}
-            </Text>
-          ) : null}
-          <PrimaryButton
-            label={editing ? '수정 저장' : '루틴 저장'}
-            onPress={handleSave}
-            accessibilityLabel={editing ? '수정 저장' : '루틴 저장'}
-            height={52}
-          />
-        </View>
       </KeyboardAvoidingView>
       <ConfirmDialog
         visible={confirmVisible}
@@ -947,39 +921,141 @@ export function AddRoutineSheet({
   );
 }
 
-/** 쉬는 날 칩 — 월요일부터 (값은 Date.getDay: 0=일) */
-const REST_DAY_ORDER = [
-  { day: 1, label: '월' },
-  { day: 2, label: '화' },
-  { day: 3, label: '수' },
-  { day: 4, label: '목' },
-  { day: 5, label: '금' },
-  { day: 6, label: '토' },
-  { day: 0, label: '일' },
-];
+/** 목록 한 줄 — 이름 · 값 · 펼침 화살표 */
+function OptionRow({
+  label,
+  value,
+  expanded,
+  onPress,
+  colors,
+}: {
+  label: string;
+  value: string;
+  expanded: boolean;
+  onPress: () => void;
+  colors: ThemeColors;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}`}
+      accessibilityState={{ expanded }}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <Text style={[styles.rowLabel, { color: colors.label }]}>{label}</Text>
+      <View style={styles.rowValueArea}>
+        <Text
+          numberOfLines={1}
+          style={[styles.rowValue, { color: expanded ? colors.tint : colors.secondaryLabel }]}
+        >
+          {value}
+        </Text>
+        <Ionicons
+          name={expanded ? 'chevron-up' : 'chevron-forward'}
+          size={15}
+          color={expanded ? colors.tint : colors.tertiaryLabel}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
+function Separator({ colors }: { colors: ThemeColors }) {
+  return <View style={[styles.separator, { backgroundColor: colors.separator }]} />;
+}
+
+/** − 값 + */
+function Stepper({
+  value,
+  canDecrease,
+  canIncrease,
+  onDecrease,
+  onIncrease,
+  label,
+  large = false,
+  colors,
+}: {
+  value: string;
+  canDecrease: boolean;
+  canIncrease: boolean;
+  onDecrease: () => void;
+  onIncrease: () => void;
+  label: string;
+  large?: boolean;
+  colors: ThemeColors;
+}) {
+  return (
+    <View style={styles.stepper}>
+      <Pressable
+        onPress={onDecrease}
+        disabled={!canDecrease}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} 줄이기`}
+        style={({ pressed }) => [
+          styles.stepButton,
+          { backgroundColor: colors.fill, opacity: !canDecrease ? 0.35 : pressed ? 0.6 : 1 },
+        ]}
+      >
+        <Ionicons name="remove" size={18} color={colors.label} />
+      </Pressable>
+      <Text
+        style={[styles.stepValue, large && styles.stepValueLarge, { color: colors.label }]}
+        accessibilityLabel={`${label} ${value}`}
+      >
+        {value}
+      </Text>
+      <Pressable
+        onPress={onIncrease}
+        disabled={!canIncrease}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} 늘리기`}
+        style={({ pressed }) => [
+          styles.stepButton,
+          { backgroundColor: colors.fill, opacity: !canIncrease ? 0.35 : pressed ? 0.6 : 1 },
+        ]}
+      >
+        <Ionicons name="add" size={18} color={colors.label} />
+      </Pressable>
+    </View>
+  );
+}
+
+function Chip({
+  label,
+  selected,
+  onPress,
+  colors,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  colors: ThemeColors;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [
+        styles.chip,
+        { backgroundColor: selected ? colors.tint : colors.fill, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <Text style={[styles.chipText, { color: selected ? colors.onTint : colors.label }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
-  healthRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 5,
-  },
-  healthChip: {
-    // 다른 칩(주간 목표·쉬는 날)과 같은 높이
-    height: 36,
-    paddingHorizontal: 11,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  restHint: {
-    fontSize: 12,
-    marginTop: 6,
-    lineHeight: 17,
-  },
   root: {
     flex: 1,
   },
+  flex: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -988,23 +1064,24 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   headerButton: {
-    minWidth: 44,
+    minWidth: 52,
     height: 32,
-    alignItems: 'center',
     justifyContent: 'center',
   },
+  headerLeft: { alignItems: 'flex-start' },
+  headerRight: { alignItems: 'flex-end' },
   headerButtonText: {
-    fontSize: 14.5,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-    lineHeight: 19,
-    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: '500',
+    letterSpacing: -0.3,
+    lineHeight: 21,
   },
+  headerSave: { fontWeight: '700' },
   headerTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.3,
-    lineHeight: 20,
+    lineHeight: 21,
     textAlign: 'center',
   },
   scroll: {
@@ -1012,20 +1089,22 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: SCREEN_PADDING,
-    paddingTop: 4,
-    paddingBottom: 28,
-    gap: 8,
+    paddingTop: 6,
+    gap: 12,
   },
-  inputRow: {
+  nameCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    height: 56,
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    gap: 12,
+    height: 64,
+    borderRadius: 16,
+    paddingLeft: 10,
+    paddingRight: 14,
   },
   inputEmoji: {
-    width: 40,
+    width: 44,
     height: 44,
+    borderRadius: 12,
     fontSize: 24,
     fontWeight: '400',
     paddingVertical: 0,
@@ -1033,16 +1112,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     textAlignVertical: 'center',
   },
-  keyboardHint: {
-    fontSize: 11,
-    fontWeight: '500',
-    lineHeight: 15,
-  },
   input: {
     flex: 1,
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '600',
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
     paddingVertical: 0,
   },
   clearButtonArea: {
@@ -1051,55 +1125,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  clearButton: {
-    fontSize: 14,
-    fontWeight: '700',
-    textAlign: 'center',
-    lineHeight: 18,
+  errorText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    lineHeight: 16,
+    marginTop: -6,
+    paddingHorizontal: 4,
   },
-  sectionRow: {
+  suggestRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 10,
+    gap: 6,
   },
-  sectionLabel: {
-    fontSize: 12,
+  suggestLabel: {
+    fontSize: 12.5,
     fontWeight: '600',
-    letterSpacing: -0.1,
+    marginRight: 2,
   },
-  sectionAction: {
-    fontSize: 11,
+  suggestAction: {
+    fontSize: 12.5,
     fontWeight: '600',
-    textAlign: 'center',
-  },
-  chipRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    flexWrap: 'wrap',
-    minHeight: 42,
-  },
-  emptyHint: {
-    fontSize: 11.5,
-    fontWeight: '500',
   },
   suggestChip: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   suggestEmoji: {
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 18,
+    lineHeight: 24,
     textAlign: 'center',
   },
   rankDot: {
     position: 'absolute',
-    bottom: 4,
+    bottom: 3,
     width: 4,
     height: 4,
     borderRadius: 2,
@@ -1117,158 +1179,175 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emojiMore: {
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 22,
-  },
   emojiChoice: {
     fontSize: 18,
     lineHeight: 24,
     textAlign: 'center',
   },
-  goalRow: {
-    flexDirection: 'row',
-    gap: 5,
+  group: {
+    borderRadius: 16,
+    overflow: 'hidden',
   },
+  groupNote: { paddingHorizontal: 4, marginTop: -4 },
+  row: {
+    minHeight: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  rowLabel: {
+    fontSize: 16,
+    fontWeight: '500',
+    letterSpacing: -0.3,
+  },
+  rowValueArea: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rowValue: {
+    flexShrink: 1,
+    fontSize: 15.5,
+    letterSpacing: -0.3,
+  },
+  moreValue: { fontSize: 13.5 },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 16,
+  },
+  panel: {
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    gap: 10,
+  },
+  morePanel: { paddingTop: 2 },
+  panelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  panelLabel: {
+    flexShrink: 1,
+    fontSize: 15,
+    fontWeight: '500',
+    letterSpacing: -0.3,
+  },
+  panelCaption: {
+    fontSize: 13,
+    fontWeight: '500',
+    letterSpacing: -0.2,
+  },
+  captionGap: { marginTop: 6 },
+  modeSegment: { width: 124 },
+  dayRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  dayCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  hint: {
+    fontSize: 12,
+    lineHeight: 17,
+    letterSpacing: -0.1,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  stepButton: {
+    width: 40,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepValue: {
+    minWidth: 44,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+  },
+  stepValueLarge: { minWidth: 52, fontSize: 22 },
+  timeCard: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 8,
-  },
-  timeStep: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  timeStepText: {
-    fontSize: 20,
-    fontWeight: '500',
-    lineHeight: 24,
   },
   timeValueArea: {
     flex: 1,
     alignItems: 'center',
   },
   timeValue: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '700',
     letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
   },
-  timeHint: {
-    marginTop: 2,
-    fontSize: 11,
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
+  chip: {
+    height: 32,
+    minWidth: 44,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: -0.2,
+    textAlign: 'center',
   },
   unitInput: {
+    minWidth: 56,
     textAlign: 'center',
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     paddingVertical: 0,
   },
-  targetCard: {
+  switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    marginTop: 8,
-  },
-  targetStep: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  targetStepText: { fontSize: 24, fontWeight: '500', lineHeight: 28 },
-  targetValue: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  targetNumber: {
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.6,
-    fontVariant: ['tabular-nums'],
-  },
-  targetUnit: { fontSize: 15, fontWeight: '600' },
-  goalChip: {
-    flex: 1,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  goalChipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    lineHeight: 17,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
-  previewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    height: 56,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  previewEmoji: {
-    width: 22,
-    fontSize: 17,
-    lineHeight: 22,
-    textAlign: 'center',
-  },
-  previewText: {
-    flex: 1,
-    gap: 2,
-  },
-  previewTitle: {
-    fontSize: 15.5,
-    fontWeight: '500',
-    letterSpacing: -0.3,
-    lineHeight: 20,
-  },
-  previewSub: {
-    fontSize: 11,
-    fontWeight: '500',
-    lineHeight: 15,
-  },
-  previewCheck: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.5,
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 6,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   deleteButton: {
-    marginTop: 20,
-    paddingVertical: 12,
+    marginTop: 8,
+    height: 50,
     alignItems: 'center',
     justifyContent: 'center',
   },
   deleteText: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    lineHeight: 18,
-    textAlign: 'center',
-  },
-  footer: {
-    paddingHorizontal: SCREEN_PADDING,
-    paddingTop: 10,
-    gap: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  errorText: {
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 16,
+    fontSize: 15.5,
+    fontWeight: '500',
+    letterSpacing: -0.3,
     textAlign: 'center',
   },
 });

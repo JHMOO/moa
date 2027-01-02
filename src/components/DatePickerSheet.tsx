@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { SoftBackdrop } from './SoftBackdrop';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SCREEN_PADDING, useTheme } from '../theme';
@@ -90,8 +92,9 @@ export function DatePickerSheet({
       statusBarTranslucent
     >
       <View style={styles.root}>
+        <SoftBackdrop isDark={isDark} />
         <Pressable
-          style={[styles.backdrop, { backgroundColor: isDark ? '#00000099' : '#00000055' }]}
+          style={styles.backdrop}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="날짜 선택 닫기"
@@ -143,7 +146,10 @@ export function DatePickerSheet({
               accessibilityRole="button"
               accessibilityLabel="다음 달"
               accessibilityState={{ disabled: !canGoNext }}
-              style={({ pressed }) => [styles.arrow, { opacity: !canGoNext ? 0.18 : pressed ? 0.4 : 1 }]}
+              style={({ pressed }) => [
+                styles.arrow,
+                { opacity: !canGoNext ? 0.18 : pressed ? 0.4 : 1 },
+              ]}
             >
               <Text style={[styles.arrowText, { color: colors.label }]}>›</Text>
             </Pressable>

@@ -41,6 +41,18 @@ export interface Routine {
   restDays?: number[];
   /** 건강 앱 연동 (iOS) — 그날 합계가 목표 이상이면 앱을 열 때 자동 완료 */
   health?: HealthLink;
+  /**
+   * 건강 앱에 쓰기 (iOS) — 체크·횟수 +1 마다 그 시각에 물 `amountMl` mL 를 기록하고,
+   * 체크 해제·횟수 −1 이면 그날 이 루틴이 쓴 마지막 기록을 지운다. 없으면 쓰지 않는다.
+   */
+  healthWrite?: HealthWrite;
+}
+
+/** 건강 앱에 쓰는 기록 — 지금은 물만 */
+export interface HealthWrite {
+  type: 'water';
+  /** 한 번 체크할 때 쓰는 양 (mL) */
+  amountMl: number;
 }
 
 /** 건강 앱에서 읽는 지표 */

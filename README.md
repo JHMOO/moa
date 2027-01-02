@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.2.20" src="https://img.shields.io/badge/version-1.2.20-2C7FF9?style=flat-square" />
+  <img alt="version 1.2.21" src="https://img.shields.io/badge/version-1.2.21-2C7FF9?style=flat-square" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo%20SDK-58-111111?style=flat-square" />
   <img alt="Android·iOS 홈 위젯" src="https://img.shields.io/badge/%ED%99%88%20%EC%9C%84%EC%A0%AF-Android%C2%B7iOS-2C7FF9?style=flat-square" />
   <img alt="라이트·다크" src="https://img.shields.io/badge/%ED%85%8C%EB%A7%88-%EB%9D%BC%EC%9D%B4%ED%8A%B8%C2%B7%EB%8B%A4%ED%81%AC-111111?style=flat-square" />
@@ -104,6 +104,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 ### 건강 앱 연동
 
 - 아이폰 건강 앱의 걸음·운동·물·스트레칭·마음챙김 기록이 목표에 닿으면, 연결해 둔 루틴이 자동으로 완료돼요.
+- 물 마시기 루틴은 **체크할 때마다 마신 양을 건강 앱에 기록**할 수 있어요 (`더 보기 › 체크할 때 건강 앱에 물 기록`, 250·300·500mL). 체크를 풀면 방금 쓴 기록도 지워요.
 - 건강 앱 권한이 없는 빌드에서는 연동 메뉴 자체가 보이지 않아요.
 
 ### 달성률
@@ -150,6 +151,7 @@ https://raw.githubusercontent.com/JHMOO/moa/altstore/source.json
 
 - **iOS 홈 화면 위젯** — 오늘의 루틴 체크와 달성률 위젯, 위젯에서 바로 체크
 - **건강 앱 연동** — 걸음·운동·물·스트레칭·마음챙김으로 자동 완료
+- **건강 앱에 물 기록** — 물 루틴을 체크하면 정한 양을 건강 앱에 남김
 - **쉬는 날** 지정과 달성률·위젯 반영
 - **하루 목표 횟수** (이상/이하) — 누를 때마다 +1
 - **카드 보기**와 **이번 주 띠**, **달성 카드 공유**

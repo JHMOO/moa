@@ -17,7 +17,10 @@ import type { WidgetToggle } from '../storage/androidWidget';
 import { loadState, saveState } from '../storage/routineStorage';
 import { addDays, fromDateKey, toDateKey, todayKey } from '../utils/date';
 import { hasTarget, isTargetMet, resolveCompletions } from '../utils/targets';
-import type { HealthLink, HealthMetric, TargetMode } from '../models/types';
+import type { HealthLink, HealthMetric, HealthWrite, TargetMode } from '../models/types';
+import { queueHealthWrites } from '../storage/healthWrite';
+import { planHealthWrites } from '../utils/healthSamples';
+import { normalizeHealthWrite } from '../utils/routineOptions';
 import { completionKey, getRoutineWeekProgress, getWeekDays } from '../utils/week';
 
 /** 루틴 추가/수정 시 화면에서 받아오는 값 */
@@ -36,6 +39,8 @@ export interface RoutineDraft {
   restDays?: number[];
   /** 건강 앱 연동 — null 이면 끈다 (생략하면 그대로 둔다) */
   health?: HealthLink | null;
+  /** 체크할 때 건강 앱에 물 기록 — null 이면 끈다 (생략하면 그대로 둔다) */
+  healthWrite?: HealthWrite | null;
 }
 
 /** 초안의 선택 필드(알림·단위)를 루틴에 반영한다 */
@@ -63,6 +68,11 @@ function applyOptional(routine: Routine, draft: RoutineDraft): Routine {
     const health = normalizeHealthLink(draft.health);
     if (health) next.health = health;
     else delete next.health;
+  }
+  if (draft.healthWrite !== undefined) {
+    const healthWrite = normalizeHealthWrite(draft.healthWrite);
+    if (healthWrite) next.healthWrite = healthWrite;
+    else delete next.healthWrite;
   }
   if (draft.restDays !== undefined) {
     const restDays = normalizeRestDays(draft.restDays);
@@ -200,6 +210,16 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
     setState(next);
   }, []);
 
+  /**
+   * 체크·횟수가 바뀐 뒤 — '체크할 때 건강 앱에 물 기록' 루틴이면 건강 앱에 쓰거나 지운다.
+   * 오늘 것만 본다 (지난 날짜를 고칠 때는 건강 앱을 건드리지 않는다).
+   * 기다리지 않는다: 실패해도 체크는 그대로다.
+   */
+  const syncHealthWrites = (prev: PersistedState, next: PersistedState) => {
+    if (!next.routines.some((routine) => routine.healthWrite)) return;
+    queueHealthWrites(planHealthWrites(prev, next, todayKey()));
+  };
+
   /** 오늘(또는 지정한 날)의 루틴 완료를 켜고 끈다. */
   const toggleCompletion = useCallback(
     (routineId: string, dateKey: string = todayKey()) => {
@@ -222,7 +242,9 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         completions[key] = Date.now();
       }
 
-      commit({ ...prev, completions, updatedAt: Date.now() });
+      const next = { ...prev, completions, updatedAt: Date.now() };
+      commit(next);
+      syncHealthWrites(prev, next);
 
       if (wasCompleted) {
         haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
@@ -266,7 +288,9 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         else delete completions[key];
       }
     }
-    commit({ ...prev, counts, completions, updatedAt: Date.now() });
+    const next = { ...prev, counts, completions, updatedAt: Date.now() };
+    commit(next);
+    syncHealthWrites(prev, next);
 
     const wasMet = isTargetMet(routine, before);
     const nowMet = isTargetMet(routine, count);
@@ -560,7 +584,11 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
       }
 
       if (!changed) return false;
-      commit({ ...prev, completions, counts, updatedAt: Date.now() });
+      const next = { ...prev, completions, counts, updatedAt: Date.now() };
+      commit(next);
+      // 위젯·실시간 현황에서 누른 체크는 확장 프로그램이 건강 앱에 쓰지 못하므로,
+      // 앱이 그 체크를 합치는 이 순간에 (합친 시각으로) 기록한다.
+      syncHealthWrites(prev, next);
       return true;
     },
     [commit],
@@ -635,7 +663,9 @@ export function useRoutineStore({ hapticsEnabled, todayDateKey }: RoutineStoreOp
         value !== undefined && completions[key] === undefined && !(routine && hasTarget(routine));
       if (markDone) completions = { ...completions, [key]: Date.now() };
 
-      commit({ ...prev, entries, completions, updatedAt: Date.now() });
+      const next = { ...prev, entries, completions, updatedAt: Date.now() };
+      commit(next);
+      syncHealthWrites(prev, next);
       haptic(() =>
         markDone
           ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
